@@ -5,6 +5,7 @@ import { ptBR } from 'date-fns/locale';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { Mark } from '@/components/brand/mark';
 import { AnimatedThemeToggle } from '@/components/ui/reacticx/micro-interactions/animated-theme-toggle';
 import { List } from '@/components/ui/reacticx/primitives/list';
 import { Switch } from '@/components/ui/reacticx/primitives/switch';
@@ -47,6 +48,7 @@ export default function ProfileScreen() {
   const today = useToday(session?.user.id);
 
   const settings = parseSettings(profile?.settings);
+  const name = profile?.display_name?.trim() || strings.tabs.profile;
   const reminder = `${pad(settings.reminderHour)}:${pad(settings.reminderMinute)}`;
   const program = today.data?.program ?? null;
   const followsSystem = preference === 'system';
@@ -66,6 +68,16 @@ export default function ProfileScreen() {
 
   return (
     <Screen title={strings.tabs.profile}>
+      <View className="flex-row items-center gap-3.5 rounded-lg bg-surface p-4">
+        <View className="h-16 w-16 items-center justify-center rounded-full bg-surface-muted">
+          <Mark size={30} bars={colors.text} stroke={colors.accent} />
+        </View>
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Headline numberOfLines={1}>{name}</Headline>
+          <Caption numberOfLines={1}>{session?.user.email ?? '-'}</Caption>
+        </View>
+      </View>
+
       <View className="gap-1.5 rounded-lg bg-surface p-4">
         <Label>{strings.today.phase}</Label>
 
@@ -87,16 +99,6 @@ export default function ProfileScreen() {
         <List.Section>
           <List.Section.Title>{strings.profile.aboutYou}</List.Section.Title>
           <List.Section.Content>
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="account-outline" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.profile.name}</List.Item.Title>
-              </List.Item.Content>
-              <List.Item.Value>{profile?.display_name ?? '-'}</List.Item.Value>
-            </List.Item>
-            <List.Separator />
             <List.Item>
               <List.Item.Icon>
                 <RowIcon name="human-male-height" />
@@ -209,18 +211,6 @@ export default function ProfileScreen() {
         <List.Section>
           <List.Section.Title>{strings.profile.account}</List.Section.Title>
           <List.Section.Content>
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="email-outline" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.auth.email}</List.Item.Title>
-                <List.Item.Subtitle numberOfLines={1}>
-                  {session?.user.email ?? '-'}
-                </List.Item.Subtitle>
-              </List.Item.Content>
-            </List.Item>
-            <List.Separator />
             <List.Item>
               <List.Item.Icon>
                 <RowIcon name="calendar-outline" />

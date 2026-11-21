@@ -19,6 +19,12 @@ export type SemanticColors = {
   background: string;
   surface: string;
   surfaceMuted: string;
+  /**
+   * Quieter than a card in both themes, which `surfaceMuted` cannot be: raising a
+   * surface in the dark means lightening it and in the light means darkening it. This
+   * is what a disabled control and an unselected block are painted with.
+   */
+  surfaceSunken: string;
   border: string;
   text: string;
   textMuted: string;
@@ -42,6 +48,7 @@ export const colors: Record<ColorSchemeName, SemanticColors> = {
     background: '#F2F2F7',
     surface: '#FFFFFF',
     surfaceMuted: '#E8E8ED',
+    surfaceSunken: '#E8E8ED',
     border: '#DCDCE2',
     text: '#111114',
     textMuted: '#6D6D73',
@@ -55,6 +62,7 @@ export const colors: Record<ColorSchemeName, SemanticColors> = {
     background: brand.iron,
     surface: '#1B1C20',
     surfaceMuted: '#26272D',
+    surfaceSunken: '#141518',
     border: '#303138',
     text: brand.chalk,
     textMuted: '#9A9BA1',
@@ -99,6 +107,13 @@ export const typeScale = {
 
 /** Touch targets in the session screen never go below this. */
 export const minTouchTarget = 56;
+
+/**
+ * The frosted bar floats over the page, so a screen ends this far above its own end.
+ * The device's own bottom inset is added on top of this, both on the bar and on the
+ * page, because the bar sits over the gesture area.
+ */
+export const tabBarHeight = 72;
 
 export function toRgbTriplet(hex: string): string {
   const value = hex.replace('#', '');

@@ -128,7 +128,24 @@ export default function TodayScreen() {
             <DayStrip days={days} />
           </Animated.View>
 
-          <Animated.View entering={enter(1)} className="gap-3">
+          {data.weekWorkouts.length > 0 ? (
+            <Animated.View entering={enter(1)} className="gap-3">
+              <Label>{strings.today.weekWorkouts}</Label>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: 20 }}
+                className="-mx-5 px-5"
+              >
+                {data.weekWorkouts.map((entry) => (
+                  <WorkoutCard key={entry.id} workout={entry} isToday={entry.id === workout?.id} />
+                ))}
+              </ScrollView>
+            </Animated.View>
+          ) : null}
+
+          <Animated.View entering={enter(2)} className="gap-3">
             <Label>{strings.today.todayWorkout}</Label>
 
             <Card>
@@ -193,23 +210,6 @@ export default function TodayScreen() {
               )}
             </Card>
           </Animated.View>
-
-          {data.weekWorkouts.length > 0 ? (
-            <Animated.View entering={enter(2)} className="gap-3">
-              <Label>{strings.today.weekWorkouts}</Label>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 12, paddingRight: 20 }}
-                className="-mx-5 px-5"
-              >
-                {data.weekWorkouts.map((entry) => (
-                  <WorkoutCard key={entry.id} workout={entry} isToday={entry.id === workout?.id} />
-                ))}
-              </ScrollView>
-            </Animated.View>
-          ) : null}
 
           <Animated.View entering={enter(3)}>
             <View className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4">

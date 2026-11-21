@@ -13,15 +13,15 @@ type Props = {
  *
  * The day's block is painted in the closed-down ember, not the open one, because a
  * letter has to sit on it and near-white on open ember is 2.9:1. Every other day is
- * a quiet tile: a solid black square on a near-white page is a hole, and it fought
- * the one block that was supposed to be loud.
+ * the same sunken tone a disabled action is painted with, so the two read as one
+ * material in both themes.
  */
 export function WorkoutBadge({ code, size = 44, today = false }: Props) {
   return (
     <View
       style={{ width: size, height: size }}
       className={`items-center justify-center rounded-sm ${
-        today ? 'bg-accent-fill' : 'bg-surface-muted'
+        today ? 'bg-accent-fill' : 'bg-surface-sunken'
       }`}
     >
       <Text

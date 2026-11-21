@@ -1,6 +1,9 @@
+import { useSegments } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { tabBarHeight } from '@/theme/tokens';
 
 import { Muted, ScreenTitle } from './typography';
 
@@ -27,6 +30,9 @@ export function Screen({
   above,
 }: Props) {
   const insets = useSafeAreaInsets();
+  // Inside the tabs the bar is frosted and floats, so the page has to end above it.
+  const underTabBar = useSegments()[0] === '(tabs)' ? tabBarHeight : 0;
+  const bottom = insets.bottom + underTabBar;
 
   const header = title ? (
     <View className="gap-2 px-5 pb-7">
@@ -51,7 +57,7 @@ export function Screen({
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: 28 }}
+          contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: bottom + 28 }}
         >
           {header}
           {body}
@@ -66,7 +72,7 @@ export function Screen({
       {footer ? (
         <View
           className="gap-2 bg-background px-5 pt-3"
-          style={{ paddingBottom: insets.bottom + 14 }}
+          style={{ paddingBottom: bottom + 14 }}
         >
           {footer}
         </View>

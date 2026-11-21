@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { signExerciseImages } from '@/features/exercises/media';
 import {
   daysBetween,
-  isoWeek,
+  calendarWeek,
   isoWeekday,
   localDateToday,
   type LocalDate,
@@ -169,7 +169,7 @@ export function useToday(userId: string | undefined) {
         throw error;
       }
 
-      const dates = isoWeek(localDate);
+      const dates = calendarWeek(localDate);
 
       if (!program) {
         return {

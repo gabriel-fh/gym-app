@@ -24,7 +24,7 @@ const TABULAR = { fontVariant: ['tabular-nums' as const] };
  * black on black.
  */
 const PALETTE =
-  /(^|\s)text-(text|text-muted|on-accent|accent|accent-fill|danger|success|background|surface)(\s|$)/;
+  /(^|\s)text-(text|text-muted|on-accent|accent|accent-fill|danger|success|background|surface|surface-muted|surface-sunken)(\s|$)/;
 
 function tone(fallback: string, className: string): string {
   return PALETTE.test(className) ? className : `${fallback} ${className}`;

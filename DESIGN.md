@@ -18,6 +18,7 @@ divergirem. Nunca escreva um hex solto num componente.
 | background | `#F2F2F7` | `#101113` |
 | surface | `#FFFFFF` | `#1B1C20` |
 | surfaceMuted | `#E8E8ED` | `#26272D` |
+| surfaceSunken | `#E8E8ED` | `#141518` |
 | border | `#DCDCE2` | `#303138` |
 | text | `#111114` | `#F3F1EA` |
 | textMuted | `#6D6D73` | `#9A9BA1` |
@@ -38,10 +39,13 @@ Regras:
   preenchimento de progresso, o traço vivo. É sempre forma e nunca carrega letra.
   `accentFill` é a tinta de uma ação ou de um bloco com letra em cima, porque
   near-white sobre brasa aberta dá 2.9:1 e sobre a fechada dá 4.4:1.
-- **Um botão desativado recebe a cor do fundo**, não um cinza inventado.
+- **`surfaceSunken` é o material do que está quieto:** um botão desativado e o
+  quadradinho da letra de um treino que não é o de hoje. `surfaceMuted` não serve
+  para isso, porque levantar uma superfície no escuro é clarear e no claro é
+  escurecer, então os dois invertem de um tema para o outro.
 - **A marca do treino** (o quadrado com a letra A, B ou C) é `accentFill` quando é o
-  treino de hoje e `surfaceMuted` quando não é. Um quadrado preto sólido numa página
-  quase branca é um buraco, e briga com o bloco que deveria ser o alto da tela.
+  treino de hoje e `surfaceSunken` quando não é, o mesmo material do botão desativado.
+  Os cartões da semana são todos brancos; quem diz qual é o dia é a letra, não o card.
 - Os tokens `ink`, `onInk` e companhia foram apagados. Não existe campo escuro.
 
 ## Tipo
@@ -81,6 +85,7 @@ Vêm dos blocos de ajustes do próprio Reacticx, que acertam isso num telefone.
 | Raio de controle | 14 |
 | Raio de campo e bloco pequeno | 8 |
 | Vão entre seções | 26 |
+| Altura da tab bar | 72 mais o inset do aparelho |
 | Alvo de toque na sessão de treino | 56 no mínimo |
 
 ## Ícones
@@ -105,6 +110,17 @@ Cada item aqui já esteve no app e foi removido porque na tela não funcionava.
 - Estado vazio feito de ladrilho, título e três bullets com ícone.
 - O plano do projeto dentro da interface: sem número de etapa, sem roadmap.
 - Mais de uma cor de destaque.
+
+## Tab bar
+
+Branca e translúcida, flutuando sobre a página, que corre por baixo dela. O blur é o
+`dimezisBlurView` do `expo-blur`, porque o caminho padrão do Android quase não borra,
+com um lavado de `surface` por cima: sem ele as palavras de baixo continuam legíveis e
+a barra parece defeito em vez de vidro. A aba em que você está é a única coisa da
+barra que carrega a brasa, ícone e rótulo.
+
+A altura soma o inset do aparelho, senão o rótulo é cortado na área do gesto. O mesmo
+valor entra no fim de toda tela de aba, pelo `Screen`.
 
 ## Movimento
 
