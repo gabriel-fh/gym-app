@@ -16,8 +16,13 @@ type Props<Value extends string> = {
   onToggle: (value: Value) => void;
   multiple?: boolean;
   label: string;
-  /** One per row, for options whose labels run long. */
+  /** One per row, for options whose labels run long. Tiles only. */
   columns?: 1 | 2;
+  /**
+   * `tile` is a setup choice, read once and left alone. `chip` is a value set inside a
+   * sheet, where ten options have to fit above the keyboard and the labels are a word.
+   */
+  size?: 'tile' | 'chip';
 };
 
 /**
@@ -32,14 +37,16 @@ export function Choice<Value extends string>({
   multiple = false,
   label,
   columns = 2,
+  size = 'tile',
 }: Props<Value>) {
   const colors = useThemeColors();
+  const chip = size === 'chip';
 
   return (
     <View
       accessibilityRole={multiple ? undefined : 'radiogroup'}
       accessibilityLabel={label}
-      className="flex-row flex-wrap gap-3"
+      className={`flex-row flex-wrap ${chip ? 'gap-2' : 'gap-3'}`}
     >
       {options.map((option) => {
         const isSelected = selected.includes(option.value);
@@ -51,28 +58,30 @@ export function Choice<Value extends string>({
             accessibilityState={{ checked: isSelected }}
             accessibilityLabel={option.label}
             onPress={() => onToggle(option.value)}
-            style={{ minHeight: minTouchTarget + 8 }}
-            className={`flex-row items-center gap-3 rounded-sm bg-surface px-4 ${
-              columns === 1 ? 'w-full' : 'grow basis-[45%]'
+            style={{ minHeight: chip ? 44 : minTouchTarget + 8 }}
+            className={`flex-row items-center px-4 ${
+              chip
+                ? 'gap-2 rounded-full bg-surface-muted'
+                : `gap-3 rounded-sm bg-surface ${columns === 1 ? 'w-full' : 'grow basis-[45%]'}`
             } ${isSelected ? 'border-[1.5px] border-accent' : 'border border-border'}`}
           >
             {option.icon ? (
               <MaterialCommunityIcons
                 name={option.icon}
-                size={22}
+                size={chip ? 18 : 22}
                 color={isSelected ? colors.text : colors.textMuted}
               />
             ) : null}
 
             <Text
-              className={`flex-1 text-text ${
+              className={`text-text ${chip ? '' : 'flex-1'} ${
                 isSelected ? 'font-bold' : 'font-medium'
               }`}
             >
               {option.label}
             </Text>
 
-            {isSelected ? (
+            {isSelected && !chip ? (
               <MaterialCommunityIcons name="check" size={18} color={colors.accent} />
             ) : null}
           </Pressable>

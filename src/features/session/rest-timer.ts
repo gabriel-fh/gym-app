@@ -77,6 +77,19 @@ export function adjustRest(state: RestState, deltaSeconds: number, now: number):
   return { ...state, endsAt };
 }
 
+/**
+ * Buys more rest from this instant. It differs from `adjustRest`, which moves the end
+ * the phase planned: once the alarm has gone off the planned end is in the past, and
+ * thirty seconds more has to mean thirty seconds from now, not thirty from then.
+ */
+export function extendRest(state: RestState, seconds: number, now: number): RestState {
+  if (state.status !== 'running') {
+    return state;
+  }
+
+  return { ...state, endsAt: Math.max(now, state.endsAt) + seconds * 1000 };
+}
+
 export function skipRest(): RestState {
   return { status: 'idle' };
 }

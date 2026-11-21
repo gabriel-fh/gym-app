@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 
 import RangeSlider from '@/components/ui/reacticx/molecules/range-slider';
-import { Caption, Label } from '@/components/ui/typography';
+import { Caption, Label } from './typography';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
@@ -14,7 +14,7 @@ type Props = {
 };
 
 /**
- * One question of the check-in: the name, the answer, and the bar that sets it.
+ * One rated question: the name, the answer, and the bar that sets it.
  *
  * The answer is a number and the word that number means. Naming only the two ends,
  * the way a form does, leaves every value in between unexplained and puts two lines
@@ -22,10 +22,10 @@ type Props = {
  * is the only reason the scale is there.
  *
  * The bar is the registry's `range-slider`: it has a tick per step, which a rating
- * from one to ten needs, and a tap anywhere on it commits, so the whole check-in is
- * three taps with a hand that has just let go of the bar.
+ * from one to ten needs, and a tap anywhere on it commits, so it can be
+ * answered with a hand that has just let go of the bar.
  */
-export function CheckInScale({ label, words, value, onChange }: Props) {
+export function Scale({ label, words, value, onChange }: Props) {
   const colors = useThemeColors();
   const answered = value !== null;
 
@@ -34,19 +34,21 @@ export function CheckInScale({ label, words, value, onChange }: Props) {
       <View className="flex-row items-baseline justify-between gap-3">
         <Label>{label}</Label>
 
-        <View className="flex-row items-baseline gap-2">
-          <Text
-            style={{
-              fontSize: typeScale.headline.size,
-              letterSpacing: typeScale.headline.tracking,
-              fontVariant: ['tabular-nums'],
-            }}
-            className={`font-bold ${answered ? 'text-text' : 'text-text-muted'}`}
-          >
-            {answered ? value : '—'}
-          </Text>
-          {answered ? <Caption>{words[value - 1]}</Caption> : null}
-        </View>
+        {answered ? (
+          <View className="flex-row items-baseline gap-2">
+            <Text
+              style={{
+                fontSize: typeScale.headline.size,
+                letterSpacing: typeScale.headline.tracking,
+                fontVariant: ['tabular-nums'],
+              }}
+              className="font-bold text-text"
+            >
+              {value}
+            </Text>
+            <Caption>{words[value - 1]}</Caption>
+          </View>
+        ) : null}
       </View>
 
       <RangeSlider

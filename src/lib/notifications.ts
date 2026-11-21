@@ -14,6 +14,11 @@ import { brand } from '@/theme/tokens';
 
 export const REST_CHANNEL_ID = 'rest-timer';
 
+/** Category identifiers cannot carry `:` or `-`, or the actions never show up. */
+export const REST_CATEGORY_ID = 'rest_timer';
+export const REST_EXTEND_ACTION = 'rest_extend';
+export const REST_EXTEND_SECONDS = 30;
+
 export const REST_SOUNDS = {
   twoBeeps: 'rest_done.wav',
   soft: 'rest_done_soft.wav',
@@ -49,6 +54,18 @@ export async function ensureRestChannel(sound: RestSound = 'twoBeeps'): Promise<
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
     lightColor: brand.ember,
   });
+}
+
+/**
+ * The one button the alarm carries: thirty seconds more, for the set that is not
+ * going to happen yet. It opens the app on purpose. An action that stays in the
+ * shade is dropped silently whenever the process was killed, and a button that
+ * does nothing half the time is worse than a button that costs a screen.
+ */
+export async function ensureRestCategory(): Promise<void> {
+  await Notifications.setNotificationCategoryAsync(REST_CATEGORY_ID, [
+    { identifier: REST_EXTEND_ACTION, buttonTitle: strings.notifications.restExtend },
+  ]);
 }
 
 export async function getNotificationPermission(): Promise<boolean> {
@@ -90,6 +107,8 @@ type ScheduleOptions = {
   title: string;
   body: string;
   sound?: RestSound;
+  /** Set only by the rest alarm: the test alarm has nothing to postpone. */
+  category?: string;
   data?: Record<string, unknown>;
 };
 
@@ -99,9 +118,14 @@ export async function scheduleAlarm({
   title,
   body,
   sound = 'twoBeeps',
+  category,
   data,
 }: ScheduleOptions): Promise<string> {
   await ensureRestChannel(sound);
+
+  if (category) {
+    await ensureRestCategory();
+  }
 
   return Notifications.scheduleNotificationAsync({
     content: {
@@ -109,6 +133,7 @@ export async function scheduleAlarm({
       body,
       sound: REST_SOUNDS[sound],
       color: brand.ember,
+      categoryIdentifier: category,
       data: data ?? {},
     },
     trigger: {

@@ -1,7 +1,12 @@
 import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 
-import { cancelAlarm, scheduleAlarm, type RestSound } from '@/lib/notifications';
+import {
+  cancelAlarm,
+  scheduleAlarm,
+  REST_CATEGORY_ID,
+  type RestSound,
+} from '@/lib/notifications';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { enqueue } from '@/lib/sync-queue';
 import { strings } from '@/strings';
@@ -18,6 +23,7 @@ import {
   markWarmupDone,
   nextSet,
   nudgeRest,
+  stretchRest,
   resumeExercise,
   skipExercise,
   undoLastSet,
@@ -82,6 +88,8 @@ type Actions = {
   saveNote: (exerciseId: string, note: string) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
+  /** Buys more rest from now, which is what the alarm's own button does. */
+  extend: (seconds: number) => Promise<void>;
   stopRest: () => Promise<void>;
   finish: (status: FinishStatus, checkIn: CheckIn) => Promise<void>;
   discard: () => Promise<void>;
@@ -112,8 +120,27 @@ async function scheduleRest(
       ? `${upcoming.name}, série ${nextSet(upcoming).setNumber}`
       : strings.session.restOverLast,
     sound,
+    category: REST_CATEGORY_ID,
     data: upcoming ? { exerciseId: upcoming.id } : {},
   });
+}
+
+/** Drops the alarm the rest had and books the one its new end needs. */
+async function reschedule(
+  previous: SessionDraft,
+  moved: SessionDraft,
+  sound: RestSound,
+): Promise<SessionDraft> {
+  await clearAlarm(previous);
+
+  if (moved.rest.status !== 'running') {
+    return moved;
+  }
+
+  const seconds = Math.round((moved.rest.endsAt - Date.now()) / 1000);
+  const notificationId = seconds > 0 ? await scheduleRest(moved, seconds, sound) : null;
+
+  return { ...moved, rest: { ...moved.rest, notificationId } };
 }
 
 export const useSessionStore = create<State & Actions>((set, get) => ({
@@ -279,20 +306,17 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     const { draft, sound } = get();
     if (!draft || draft.rest.status !== 'running') return;
 
-    await clearAlarm(draft);
+    const next = await reschedule(draft, nudgeRest(draft, deltaSeconds, Date.now()), sound);
 
-    const moved = nudgeRest(draft, deltaSeconds, Date.now());
-    let notificationId: string | null = null;
+    write(next);
+    set({ draft: next });
+  },
 
-    if (moved.rest.status === 'running') {
-      const seconds = Math.round((moved.rest.endsAt - Date.now()) / 1000);
-      if (seconds > 0) {
-        notificationId = await scheduleRest(moved, seconds, sound);
-      }
-    }
+  extend: async (seconds) => {
+    const { draft, sound } = get();
+    if (!draft || draft.rest.status !== 'running') return;
 
-    const next =
-      moved.rest.status === 'running' ? { ...moved, rest: { ...moved.rest, notificationId } } : moved;
+    const next = await reschedule(draft, stretchRest(draft, seconds, Date.now()), sound);
 
     write(next);
     set({ draft: next });

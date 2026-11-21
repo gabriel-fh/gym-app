@@ -1,4 +1,4 @@
-import { adjustRest, skipRest, startRest, type RestState } from './rest-timer';
+import { adjustRest, extendRest, skipRest, startRest, type RestState } from './rest-timer';
 import { isComplete, setsDone, type SessionDraft, type SessionExercise, type SetLog } from './model';
 
 /**
@@ -222,6 +222,10 @@ export function beginRest(
 
 export function nudgeRest(draft: SessionDraft, deltaSeconds: number, now: number): SessionDraft {
   return withRest(draft, adjustRest(draft.rest, deltaSeconds, now));
+}
+
+export function stretchRest(draft: SessionDraft, seconds: number, now: number): SessionDraft {
+  return withRest(draft, extendRest(draft.rest, seconds, now));
 }
 
 export function endRest(draft: SessionDraft): SessionDraft {

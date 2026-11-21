@@ -169,7 +169,7 @@ preenchida conforme a série entra, e o traço em brasa cruzando a fileira quand
 estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
 
 **O descanso é a linha que já o nomeia, não um painel.** Parado, a linha mostra o que
-a fase pede e um play; rodando, ela conta ali mesmo e o play vira um X. Não existe um
+a fase pede e um play; rodando, ela conta ali mesmo e o play vira um stop. Não existe um
 segundo lugar na tela dizendo o mesmo número. Na tela do exercício ela cresce enquanto
 corre, porque ali o descanso é o que está acontecendo; na lista ela continua uma linha,
 porque ali é uma linha de um plano.
@@ -184,6 +184,31 @@ descanso. Um toque volta para o treino.
 
 O alarme do descanso carrega o id do exercício, então tocar nele cai no exercício
 certo, não na tela onde o app foi deixado.
+
+**O alarme tem um botão só: `+30 s`.** Ele abre o app de propósito. Uma ação que fica
+na gaveta é descartada em silêncio sempre que o processo foi morto, e um botão que não
+faz nada metade das vezes é pior que um botão que custa uma tela. Os trinta segundos
+contam de agora, não do fim que a fase planejou: quando o alarme toca esse fim já
+passou, e somar trinta a ele devolveria vinte e poucos.
+
+**Uma série registrada se corrige onde ela está.** Tocar na linha da série abre a folha
+de edição com reps ou tempo, carga e RIR. A contagem é anotada no segundo seguinte à
+série, que é o pior segundo do dia para ser preciso, então errar custa um toque e não
+um desfazer seguido de um refazer. É também o único lugar onde o RIR é marcado: uma
+fileira de chips no rodapé seriam três coisas a mais para ler antes de cada série, e o
+número vale mais escrito depois da série do que chutado antes dela.
+
+**"Tive um problema" só pergunta o que o problema tem.** Dor tem região e intensidade;
+uma barra ocupada não tem região, e perguntar mesmo assim é formulário por formulário.
+De intensidade 5 para cima a folha diz uma frase: o que fazer agora, sem diagnóstico.
+O app não é consultório, e um app alarmado é um app fechado. Nada disso sai das linhas
+do próprio usuário: dor é dado de saúde, então nunca entra em relatório de erro, log
+ou rastro de falha.
+
+**Os chips são o `Choice` em outra densidade, não outro componente.** Ladrilho é
+escolha de configuração, lida uma vez e deixada em paz; chip é valor marcado dentro de
+uma folha, onde onze regiões do corpo precisam caber acima do teclado. Mesma regra nos
+dois: o selecionado é marcado por borda mais grossa e por peso, nunca só por cor.
 
 **O valor de uma série não compete com o cronômetro.** O stepper da série usa o passo
 `inline`, 32, porque é um número ajustado na mão logo depois da série. O passo

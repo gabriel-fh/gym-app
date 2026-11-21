@@ -6,10 +6,10 @@ import {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { forwardRef, useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { CheckInScale } from '@/features/session/check-in-scale';
+import { Scale } from '@/components/ui/scale';
 import { Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -60,19 +60,19 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
           </View>
 
           <View className="gap-5 rounded-md bg-surface p-4">
-            <CheckInScale
+            <Scale
               label={strings.session.effort}
               words={strings.session.effortWords}
               value={effort}
               onChange={setEffort}
             />
-            <CheckInScale
+            <Scale
               label={strings.session.energy}
               words={strings.session.fiveWords}
               value={energy}
               onChange={setEnergy}
             />
-            <CheckInScale
+            <Scale
               label={strings.session.sleep}
               words={strings.session.fiveWords}
               value={sleep}

@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
+import { IssueSheet } from '@/features/issues/issue-sheet';
+import { queueIssue } from '@/features/issues/persist';
 import { isSessionComplete, progress } from '@/features/session/actions';
 import { ExerciseBlock } from '@/features/session/exercise-block';
 import { FinishSheet } from '@/features/session/finish-sheet';
@@ -74,6 +76,7 @@ export default function SessionScreen() {
   const draft = useSessionStore((state) => state.draft);
   const store = useSessionStore();
   const checkIn = useRef<BottomSheetModal>(null);
+  const issueSheet = useRef<BottomSheetModal | null>(null);
   const [minutes, setMinutes] = useState(0);
 
   useEffect(() => {
@@ -104,6 +107,15 @@ export default function SessionScreen() {
         </Pressable>
 
         <View className="flex-1" />
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={strings.issues.title}
+          onPress={() => issueSheet.current?.present()}
+          className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+        >
+          <MaterialCommunityIcons name="flag-outline" size={21} color={colors.textMuted} />
+        </Pressable>
 
         <Elapsed startedAt={draft.startedAt} />
       </View>
@@ -181,6 +193,23 @@ export default function SessionScreen() {
           void store
             .finish(complete ? 'completed' : 'partial', values)
             .then(() => router.replace('/'))
+        }
+      />
+
+      <IssueSheet
+        ref={issueSheet}
+        onClose={() => issueSheet.current?.dismiss()}
+        onReport={(input) =>
+          queueIssue(
+            {
+              userId: draft.userId,
+              programId: draft.programId,
+              sessionId: draft.id,
+              exerciseId: null,
+              localDate: draft.localDate,
+            },
+            input,
+          )
         }
       />
     </View>

@@ -1,6 +1,7 @@
 import {
   ADJUST_STEP_SECONDS,
   adjustRest,
+  extendRest,
   formatClock,
   isClockImplausible,
   read,
@@ -99,5 +100,26 @@ describe('rest timer', () => {
     expect(formatClock(90)).toBe('01:30');
     expect(formatClock(600)).toBe('10:00');
     expect(formatClock(-5)).toBe('00:00');
+  });
+});
+
+describe('extendRest', () => {
+  it('buys the full time from now once the alarm has already gone off', () => {
+    const state = startRest(90, NOW);
+    const late = NOW + 100_000;
+
+    // The planned end is ten seconds in the past: adjusting it would give twenty.
+    expect(read(adjustRest(state, 30, late), late).remainingSeconds).toBe(20);
+    expect(read(extendRest(state, 30, late), late).remainingSeconds).toBe(30);
+  });
+
+  it('pushes the end out while the rest is still running', () => {
+    const state = startRest(90, NOW);
+
+    expect(read(extendRest(state, 30, NOW + 30_000), NOW + 30_000).remainingSeconds).toBe(90);
+  });
+
+  it('leaves a rest that is not running alone', () => {
+    expect(extendRest({ status: 'idle' }, 30, NOW)).toEqual({ status: 'idle' });
   });
 });

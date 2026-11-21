@@ -141,7 +141,7 @@ mapear para os tokens.
 
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
-| `animated-theme-toggle` | Botão de tema com transição | — | **Instalado.** |
+| `animated-theme-toggle` | Botão de tema com transição |  | **Instalado.** |
 | `circular-status-bar-iphone-duo` | Barra de status do iPhone desenhada em arco, animada | `size`, `color`, `speed`, `loop`, `progress` | Nenhum |
 | `elastic-slider` | Slider que estica ao passar dos limites, com acessórios nas pontas | `Root`, `Track`, `Fill`, `Leading`, `Trailing`, `Value`. `min`, `max`, `step`, `isStepped` | Testado e descartado para o check-in. Esticar além do limite não significa nada numa escala de 1 a 10, ele não tem tique por passo, e o `Root` põe os dois rótulos das pontas e a trilha numa linha de larguras intrínsecas, que uma palavra longa joga para fora da tela |
 | `expandable-view` | Bloco que cresce de um tamanho a outro ao toque, com raio animado | `Root`, slots, `Close`. `collapsedWidth/Height`, `expandedWidth/Height` | **Candidato.** Cartão do exercício abrindo para o histórico da última vez |
@@ -166,7 +166,7 @@ mapear para os tokens.
 | `disclosure-group` | Gatilho que revela uma lista, com altura máxima, rolagem e blur | `Trigger`, `Items`, `Item`. `maxHeight`, `scrollable`, `useBlur` | Lista de treinos para escolher num dia de descanso |
 | `context-menu` | Menu de contexto por toque longo, com preview do alvo, posicionamento automático e itens destrutivos | `Root`, `Trigger`, `Content`, `Item`, `Item.Icon/Label/Subtitle`, `Label`, `Separator` | **Forte candidato.** Toque longo num exercício: pular, trocar imagem, registrar problema |
 | `split-view` | Dois painéis com alça arrastável, pontos de encaixe e projeção de arremesso | `Root`, `Top`, `Handle`, `Bottom`. `snapPoints`, `minTopHeight`, `velocityThreshold` | Sessão: lista de exercícios em cima, timer fixo embaixo |
-| `animated-chip` | Grupo de chips em que o selecionado expande e mostra o rótulo | `Group`, `Item`, `Icon`, `Label`. `reserveWidth`, `haptics`, `activeColor` | **Forte candidato.** Chips de RIR (0,1,2,3+), tipo de problema, foco do treino |
+| `animated-chip` | Grupo de chips em que o selecionado expande e mostra o rótulo | `Group`, `Item`, `Icon`, `Label`. `reserveWidth`, `haptics`, `activeColor` | Lido e descartado para RIR e tipo de problema. O chip não selecionado encolhe até só o ícone, então os rótulos das outras opções ficam invisíveis até você escolher uma, e escolher entre Dificuldade e Equipamento exige ler as duas. Exige um ícone por item e não quebra linha, o que também o tira das onze regiões do corpo |
 | `morph-fab` | Botão flutuante que se abre em itens com fusão goo, 4 direções e 3 alinhamentos | `Root`, `Trigger`, `Item`, `Item.Icon/Label`, `Blob`. `gooStrength`, `stagger` | Ações rápidas na sessão. O efeito goo é decorativo, avaliar |
 | `morphing-tabbar` | Barra de abas com fundo que transforma, vidro e sombra opcionais | `Root`, `List`, `Trigger`, `Label`. `enableGlass`, `enableShadow` | Não. Vidro e sombra contra o brief. Desligar os dois esvazia o componente |
 | `gooey-search-tabs` | Busca que colapsa em abas, com indicador e fusão goo | `Root`, `Tabs`, `Tab`, `TabIcon`, `TabLabel`, `Trigger` | Catálogo de exercícios, se virar tela própria |
@@ -200,13 +200,13 @@ mapear para os tokens.
 | `circular-list` | Lista circular de imagens, reversível | `data: string[]`, `reverse`, `scaleEnabled` | Não |
 | `vertical-flow-carousel` | Carrossel vertical com rotação, escala e blur nos inativos | `itemHeight`, `rotationAngle`, `scaleInactive`, `snapEnabled` | Não |
 | `vertical-page-carousel` | Páginas verticais com escala, rotação e opacidade por faixa | `itemHeight`, `cardMargin`, `scaleRange` | Não |
-| `Pagination` | Indicadores de página. Não publica arquivo de tipos; ver `get_component_source` | — | Pontos do carrossel de treinos da semana |
+| `Pagination` | Indicadores de página. Não publica arquivo de tipos; ver `get_component_source` |  | Pontos do carrossel de treinos da semana |
 
 ### Carregamento
 
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
-| `Shimmer` | Brilho de esqueleto | — | **Instalado.** |
+| `Shimmer` | Brilho de esqueleto |  | **Instalado.** |
 | `circle-loader` | Pontos em círculo pulsando | `dotColor`, `dotRadius`, `dotSpacing`, `duration` | Carregamento curto |
 | `circular-loader` | Anel com gradiente girando, blur opcional | `size`, `strokeWidth`, `gradientLength`, `enableBlur` | Gradiente; evitar |
 | `spinner-arc` | Arco com gradiente girando | `arcLength`, `colorStart`, `colorEnd`, `speed` | Com uma cor só, serve |
@@ -252,7 +252,7 @@ mapear para os tokens.
 | `circular-progress` | Anel de progresso dirigido por `SharedValue`, com ícone central | `progress`, `size`, `strokeWidth`, `renderIcon`, `gap` | **Instalado.** Timer de descanso |
 | `progress` | Barra de progresso com percentual, indeterminado, pulso e gradiente | `progress`, `showPercentage`, `indeterminate`, `pulsate` | **Instalado.** Progresso da fase |
 | `rolling-counter` | Contador que rola dígito a dígito, com stagger, motion blur e bordas desvanecidas | `IReusableDigit`, `ICounter`. `stagger`, `fadeEdges`, `motionBlur` | **Instalado.** Contagem de séries e reps |
-| `segmented-control` | Seletor segmentado com presets | — | **Instalado.** |
+| `segmented-control` | Seletor segmentado com presets |  | **Instalado, e não usado.** Cobre a si mesmo com um `BlurView` de intensidade 0, que no Android desenha uma caixa escura: é o mesmo defeito já corrigido na navbar do parallax. Soma um pulo de escala de 1,3x e `marginVertical: 20` fixo, e a seção de design proíbe vidro decorativo |
 | `check-box` | Caixa de marcação com traço desenhado | `checked`, `stroke`, `showBorder`, `size` | **Instalado.** Checklist de aquecimento |
 | `theme-switch` | Troca de tema com 13 tipos de revelação (círculo, persiana, cortina, íris, relógio), Provider com paleta própria | `ThemeProvider`, `ThemeSwitcher`. `animationType`, `easing`, `touchX/Y` | **Candidato ao Perfil.** Usar só a revelação; a paleta é a nossa, de `tokens.ts` |
 | `morph-loader` | Loader que transforma entre formas arredondadas (Material shapes) | `shapes`, `rotationDuration`, `morphDuration`, `easing` | Carregamento com personalidade, uma cor só |

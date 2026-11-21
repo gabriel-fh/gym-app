@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,9 +11,13 @@ import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
+import { IssueSheet } from '@/features/issues/issue-sheet';
+import { queueIssue } from '@/features/issues/persist';
 import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
+import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
 import { RestRow } from '@/features/session/rest-row';
+import { SetSheet } from '@/features/session/set-sheet';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -84,6 +89,16 @@ export default function ExerciseScreen() {
   const [editingLoad, setEditingLoad] = useState(false);
   const [lastPress, setLastPress] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
+  const [editing, setEditing] = useState<SetLog | null>(null);
+
+  const setSheet = useRef<BottomSheetModal | null>(null);
+  const issueSheet = useRef<BottomSheetModal | null>(null);
+
+  // The sheet is mounted only while a set is open, so it presents itself on mount.
+  const openSheet = useCallback((node: BottomSheetModal | null) => {
+    setSheet.current = node;
+    node?.present();
+  }, []);
 
   const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
   const [key, setKey] = useState(signature);
@@ -241,7 +256,13 @@ export default function ExerciseScreen() {
             ) : (
               <View className="gap-2.5 rounded-lg bg-surface p-4">
                 {exercise.sets.map((set) => (
-                  <View key={set.id} className="flex-row items-center gap-3">
+                  <Pressable
+                    key={set.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${strings.session.editSet} ${set.setNumber}`}
+                    onPress={() => setEditing(set)}
+                    className="flex-row items-center gap-3 py-1 active:opacity-60"
+                  >
                     <Caption style={{ fontVariant: ['tabular-nums'] }} className="w-6">
                       {set.setNumber}
                     </Caption>
@@ -252,6 +273,7 @@ export default function ExerciseScreen() {
                         ? ` · ${set.side === 'left' ? strings.session.left : strings.session.right}`
                         : ''}
                       {set.addedLoadKg ? ` · ${set.addedLoadKg} kg` : ''}
+                      {set.rir !== null ? ` · ${strings.session.rir} ${set.rir}` : ''}
                     </Body>
 
                     <Caption style={{ fontVariant: ['tabular-nums'] }}>
@@ -260,7 +282,13 @@ export default function ExerciseScreen() {
                         minute: '2-digit',
                       })}
                     </Caption>
-                  </View>
+
+                    <MaterialCommunityIcons
+                      name="pencil-outline"
+                      size={15}
+                      color={colors.textMuted}
+                    />
+                  </Pressable>
                 ))}
               </View>
             )}
@@ -314,7 +342,14 @@ export default function ExerciseScreen() {
             />
           </View>
 
-
+          <Button
+            label={strings.issues.title}
+            variant="ghost"
+            size="md"
+            fullWidth={false}
+            icon="flag-outline"
+            onPress={() => issueSheet.current?.present()}
+          />
         </View>
       </AnimatedScrollView>
 
@@ -368,6 +403,36 @@ export default function ExerciseScreen() {
           </>
         )}
       </View>
+
+      {editing ? (
+        <SetSheet
+          key={editing.id}
+          ref={openSheet}
+          exercise={exercise}
+          set={editing}
+          onSave={(change) => store.edit(exercise.id, editing.id, change)}
+          onClose={() => setSheet.current?.dismiss()}
+          onDismiss={() => setEditing(null)}
+        />
+      ) : null}
+
+      <IssueSheet
+        ref={issueSheet}
+        exerciseName={exercise.name}
+        onClose={() => issueSheet.current?.dismiss()}
+        onReport={(input) =>
+          queueIssue(
+            {
+              userId: draft.userId,
+              programId: draft.programId,
+              sessionId: draft.id,
+              exerciseId: exercise.exerciseId,
+              localDate: draft.localDate,
+            },
+            input,
+          )
+        }
+      />
     </View>
   );
 }
