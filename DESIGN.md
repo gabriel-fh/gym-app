@@ -288,6 +288,12 @@ barra é tocada.
 **O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
 barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
 
+**Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
+estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
+própria ao lado do catálogo, com a mesma forma da anotação. A original continua lá, e a
+minha tem precedência enquanto existir. O arquivo sobe para `user/<id>/`, o único
+prefixo que a política do bucket deixa o app escrever.
+
 **O peso é uma leitura com data, então mora no dia.** O registro fica na folha do dia,
 uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
 clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista.

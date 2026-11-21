@@ -34,6 +34,8 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   phase_notes: 'id',
   // One note per exercise, so the pair is the key and there is no id to carry.
   exercise_notes: 'user_id,exercise_id',
+  // One picture per movement, the same key as the note beside it.
+  exercise_images: 'user_id,exercise_id',
   day_changes: 'id',
   profiles: 'id',
 };

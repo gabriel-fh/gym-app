@@ -61,10 +61,11 @@ Branch `etapa-2/treino`. É a etapa que me deixa treinar com o app.
 
 Branch `etapa-3/calendario-e-progresso`.
 
-- Calendário do mês com a letra do treino e os estados distintos sem depender só de cor
-- Bottom sheet do dia, registro de treino passado, hábitos, avaliações
-- Progresso por exercício, meta de barras, aderência, sequência, peso, recordes
-- Histórico de fases e "Trocar imagem"
+- [x] Calendário do mês com a letra do treino e os estados distintos sem depender só de cor
+- [x] Bottom sheet do dia, registro de treino passado, hábitos, avaliações
+- [x] Progresso por exercício, aderência, sequência, peso e recordes
+- Meta de barras: esperando a definição do `pull_up_ladder` no `goals` da fase
+- [x] Histórico de fases e "Trocar imagem"
 
 ## Etapa 4: fases
 

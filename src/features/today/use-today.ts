@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { signExerciseImages } from '@/features/exercises/media';
+import { resolveImagePaths, signExerciseImages } from '@/features/exercises/media';
 import {
   daysBetween,
   calendarWeek,
@@ -118,7 +118,7 @@ async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
     supabase
       .from('program_workout_exercises')
       .select(
-        'id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, exercises(name, image_path)',
+        'id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, exercises(id, name, image_path)',
       )
       .eq('program_workout_id', workoutId)
       .order('position', { ascending: true }),
@@ -129,7 +129,15 @@ async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
   }
 
   const rows = exercises.data ?? [];
-  const signed = await signExerciseImages(rows.map((row) => row.exercises?.image_path ?? null));
+  const paths = await resolveImagePaths(
+    rows.flatMap((row) =>
+      row.exercises ? [{ exerciseId: row.exercises.id, imagePath: row.exercises.image_path }] : [],
+    ),
+  );
+
+  const signed = await signExerciseImages(
+    rows.map((row) => (row.exercises ? (paths[row.exercises.id] ?? null) : null)),
+  );
 
   return {
     id: workout.data.id,
@@ -140,7 +148,10 @@ async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
     exercises: rows.map((row) => ({
       id: row.id,
       name: row.exercises?.name ?? '',
-      imageUrl: row.exercises?.image_path ? (signed[row.exercises.image_path] ?? null) : null,
+      imageUrl:
+        row.exercises && paths[row.exercises.id]
+          ? (signed[paths[row.exercises.id] as string] ?? null)
+          : null,
       prescription: describe(row),
     })),
   };

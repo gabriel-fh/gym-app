@@ -94,7 +94,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          id: string
+          id?: string
           item_key: string
           kind: Database["public"]["Enums"]["assessment_kind"]
           local_date: string
@@ -139,7 +139,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          id: string
+          id?: string
           local_date: string
           updated_at?: string
           user_id: string
@@ -246,6 +246,38 @@ export type Database = {
             columns: ["program_id"]
             isOneToOne: false
             referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exercise_images: {
+        Row: {
+          created_at: string
+          exercise_id: string
+          image_path: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          exercise_id: string
+          image_path: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          exercise_id?: string
+          image_path?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exercise_images_exercise_id_fkey"
+            columns: ["exercise_id"]
+            isOneToOne: false
+            referencedRelation: "exercises"
             referencedColumns: ["id"]
           },
         ]
@@ -359,7 +391,7 @@ export type Database = {
           count?: number
           created_at?: string
           habit_id: string
-          id: string
+          id?: string
           local_date: string
           updated_at?: string
           user_id: string
