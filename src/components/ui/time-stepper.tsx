@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { minTouchTarget } from '@/theme/tokens';
+import { Headline } from './typography';
 
 type Props = {
   hour: number;
@@ -22,9 +23,9 @@ function Step({ sign, onPress, label }: { sign: string; onPress: () => void; lab
       accessibilityLabel={label}
       onPress={onPress}
       style={{ minHeight: minTouchTarget, minWidth: minTouchTarget }}
-      className="items-center justify-center rounded-md border border-border bg-surface active:opacity-70"
+      className="items-center justify-center rounded-md bg-surface-muted active:opacity-70"
     >
-      <Text className="font-bold text-2xl text-text">{sign}</Text>
+      <Headline>{sign}</Headline>
     </Pressable>
   );
 }

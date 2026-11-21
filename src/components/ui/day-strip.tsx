@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { dayOfMonth, isoWeekday, type LocalDate } from '@/lib/local-date';
+import { typeScale } from '@/theme/tokens';
 
 import { Caption } from './typography';
 
@@ -26,12 +27,22 @@ const CELL: Record<DayState, string> = {
   missed: 'bg-transparent',
 };
 
+// A day that owed a workout and did not get one keeps its number in full ink; a rest
+// day recedes. The difference is weight, not hue.
 const NUMBER: Record<DayState, string> = {
   done: 'text-background',
   today: 'text-on-accent',
   planned: 'text-text',
   rest: 'text-text-muted',
-  missed: 'text-text-muted',
+  missed: 'text-text',
+};
+
+const WEIGHT: Record<DayState, string> = {
+  done: 'font-bold',
+  today: 'font-bold',
+  planned: 'font-medium',
+  rest: 'font-sans',
+  missed: 'font-medium',
 };
 
 /**
@@ -46,17 +57,15 @@ export function DayStrip({ days }: Props) {
 
         return (
           <View key={day.date} className="items-center gap-2">
-            <Caption className="text-[13px]">{WEEKDAY_INITIAL[weekday - 1]}</Caption>
+            <Caption>{WEEKDAY_INITIAL[weekday - 1]}</Caption>
 
             <View
               accessibilityLabel={`Dia ${dayOfMonth(day.date)}`}
-              className={`h-11 w-11 items-center justify-center rounded-full ${CELL[day.state]}`}
+              className={`h-10 w-10 items-center justify-center rounded-full ${CELL[day.state]}`}
             >
               <Text
-                style={{ fontVariant: ['tabular-nums'] }}
-                className={`text-[17px] ${
-                  day.state === 'today' || day.state === 'done' ? 'font-bold' : 'font-medium'
-                } ${NUMBER[day.state]}`}
+                style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.body.size }}
+                className={`${WEIGHT[day.state]} ${NUMBER[day.state]}`}
               >
                 {dayOfMonth(day.date)}
               </Text>

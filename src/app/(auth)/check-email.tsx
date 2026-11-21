@@ -23,7 +23,7 @@ export default function CheckEmailScreen() {
     >
       <View className="gap-6 py-2">
         <IconBadge name="email-fast-outline" size={64} accent />
-        <Muted className="text-[17px]">{strings.auth.confirmBody}</Muted>
+        <Muted>{strings.auth.confirmBody}</Muted>
       </View>
     </Screen>
   );

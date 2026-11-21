@@ -23,9 +23,10 @@ module.exports = {
         success: 'rgb(var(--color-success) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['SpaceGrotesk_400Regular'],
-        medium: ['SpaceGrotesk_500Medium'],
-        bold: ['SpaceGrotesk_700Bold'],
+        sans: ['Archivo_400Regular'],
+        medium: ['Archivo_500Medium'],
+        semibold: ['Archivo_600SemiBold'],
+        bold: ['Archivo_700Bold'],
       },
       borderRadius: {
         sm: '6px',

@@ -35,7 +35,7 @@ export function Screen({
         <ScreenTitle className="flex-1">{title}</ScreenTitle>
         {headerRight}
       </View>
-      {subtitle ? <Muted className="text-[17px]">{subtitle}</Muted> : null}
+      {subtitle ? <Muted>{subtitle}</Muted> : null}
     </View>
   ) : null;
 

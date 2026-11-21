@@ -26,6 +26,18 @@ These are the habits the first pass fell into, listed so they do not come back.
 - A row of identical abstract marks standing in for information. The week is
   dates, the way a calendar is read.
 - A border under a shadow, and shadows on things at rest.
+- **A coloured edge across the top of a card.** A four-pixel ember stripe is a
+  border doing a signal's job, and it put three oranges on one card: the stripe,
+  the letter block and the word. The day's block is the ink field; that is the
+  whole mark.
+- **The round filled tile behind a row's icon.** It made every settings row 72 dp
+  tall and said nothing the label did not. A drawn glyph in the icon slot, at the
+  muted tone.
+- **An empty state built from a tile, a heading and a row of icon bullets.** It is
+  ornament standing where the content will be. Say what the screen will hold.
+- **A greeting.** This is a tool with one user, who knows his own name.
+- The same thing said twice on one screen at two sizes.
+- The project's own plan in the interface. No stage numbers, no roadmap.
 - Nested cards.
 
 ## Color
@@ -72,23 +84,33 @@ same block still lifts off the ground.
 
 ## Type
 
-Space Grotesk, one family, embedded in the binary by the `expo-font` plugin so
-the first frame is never a fallback face.
+**Archivo**, one family, four weights, embedded in the binary by the `expo-font`
+plugin so the first frame is never a fallback face.
 
-Two steps do the visible work and the rest stays out of the way. The scale lives
-in `typeScale` and the components in `src/components/ui/typography.tsx`.
+It is a grotesque drawn for signage and for small text, which is exactly the two
+jobs this app has: a count read from the floor at a metre and a half, and a table
+of settings read in the hand. Its figures are lining, tabular and open. The face
+it replaced was a display grotesque that turned the 1 and the G into ornament at
+every size, and read as a designer's pick rather than a tool's.
+
+Five steps, far enough apart that the eye never has to measure: **56, 28, 19, 16,
+13**. The scale lives in `typeScale` and nothing in the app sets a size outside
+it. The components are in `src/components/ui/typography.tsx`.
 
 | Role | Size / line | Weight | Notes |
 | --- | --- | --- | --- |
-| Display | 44 / 46 | bold | tracking -1.6, tabular. One per screen, almost always a count |
-| Screen title | 30 / 34 | bold | tracking -0.9 |
-| Headline | 20 / 26 | bold | tracking -0.3 |
-| Body | 16 / 24 | regular | |
-| Caption | 14 / 20 | regular | |
-| Label | 14 / 20 | medium | sentence case, names a group or a field |
+| Display | 56 / 58 | bold | tracking -2.2, tabular. One per screen, always a count |
+| Screen title | 28 / 32 | bold | tracking -0.8 |
+| Headline | 19 / 25 | semibold | tracking -0.3. Bold at this size shouts |
+| Body | 16 / 23 | regular | tracking -0.1 |
+| Caption | 13 / 18 | regular | |
+| Label | 13 / 18 | medium | sentence case, names a group or a field |
 
-Every number the eye reads down a column or watches change is tabular. The timer
-in stage 2 is the extreme case of the same rule.
+A literal size in a `className` is a defect. The one earlier pass left nine sizes
+scattered across the app, which is how a scale stops being one.
+
+Every number the eye reads down a column or watches change is tabular. The rest
+clock is the extreme case of the same rule.
 
 ## Shape and space
 
@@ -136,7 +158,7 @@ ours now. Only a component that does a job enters; decoration does not.
 
 | Component | Why it is here |
 | --- | --- |
-| `list` | Grouped rows with icon, value and chevron. It is what replaced the wall of hairlines on Perfil. Adapted: 56 dp rows, radius 10, our palette, Space Grotesk, tabular values, and the iOS shadow removed. |
+| `list` | Grouped rows with icon, value and chevron. It is the whole of Perfil: about you, alarm, appearance, account. Adapted: 56 dp rows, radius 10, our palette and scale, tabular values, the iOS shadow removed, and the hairline around the card removed in favour of the tone step the rest of the app uses. |
 | `progress` | The phase's week progress. |
 | `circular-progress` | The rest ring in stage 2. |
 | `segmented-control` | The settings picker in stage 5. |
@@ -145,6 +167,10 @@ ours now. Only a component that does a job enters; decoration does not.
 | `Toast` | Transient feedback that does not interrupt. |
 | `rolling-counter` | Counts that change during a session. |
 | `icon-tile`, `squircle-view` | Pulled in as dependencies of the above. |
+
+`docs/reacticx-catalogo.md` maps the whole registry, all 165 of them, with what
+each one is and whether it has a job here. It is read before any new component is
+written.
 
 ESLint keeps its full rule set on everything this project writes; the registry
 folder turns off the rules that fight Reanimated's shared-value idiom, and

@@ -15,8 +15,8 @@ type Props = {
 };
 
 /**
- * A surface is separated from the ground by a step in tone, never by a line and never
- * by a shadow. Cards do not nest.
+ * A surface is separated from the ground by a step in tone, never by a line, never by
+ * a shadow and never by a coloured edge across its top. Cards do not nest.
  */
 export function Card({
   children,

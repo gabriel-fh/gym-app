@@ -78,10 +78,17 @@ export const colors: Record<ColorSchemeName, SemanticColors> = {
   },
 };
 
+/**
+ * Archivo. A grotesque drawn for signage and for small text, which is the two jobs this
+ * app has: a count read from the floor at a metre and a half, and a table of settings
+ * read in the hand. Its figures are lining, tabular and open, where a display grotesque
+ * turns the 1 and the G into ornament.
+ */
 export const fontFamily = {
-  regular: 'SpaceGrotesk_400Regular',
-  medium: 'SpaceGrotesk_500Medium',
-  bold: 'SpaceGrotesk_700Bold',
+  regular: 'Archivo_400Regular',
+  medium: 'Archivo_500Medium',
+  semibold: 'Archivo_600SemiBold',
+  bold: 'Archivo_700Bold',
 } as const;
 
 export const radius = {
@@ -96,15 +103,16 @@ export const radius = {
 } as const;
 
 /**
- * Two sizes do the visible work and the rest stays out of the way. The display step is
- * for one thing per screen, usually a count.
+ * Five steps, far enough apart that the eye never has to measure: 56, 28, 19, 16, 13.
+ * The display step is for one thing per screen, always a count. Nothing in the app sets
+ * a size outside this table.
  */
 export const typeScale = {
-  display: { size: 44, lineHeight: 46, tracking: -1.6 },
-  title: { size: 30, lineHeight: 34, tracking: -0.9 },
-  headline: { size: 20, lineHeight: 26, tracking: -0.3 },
-  body: { size: 16, lineHeight: 24, tracking: 0 },
-  caption: { size: 14, lineHeight: 20, tracking: 0 },
+  display: { size: 56, lineHeight: 58, tracking: -2.2 },
+  title: { size: 28, lineHeight: 32, tracking: -0.8 },
+  headline: { size: 19, lineHeight: 25, tracking: -0.3 },
+  body: { size: 16, lineHeight: 23, tracking: -0.1 },
+  caption: { size: 13, lineHeight: 18, tracking: 0 },
 } as const;
 
 /** Touch targets in the session screen never go below this. */

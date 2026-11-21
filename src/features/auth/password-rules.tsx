@@ -34,7 +34,7 @@ export function PasswordRules({ value }: { value: string }) {
             />
             <Text
               accessibilityLabel={`${rule.label}${met ? ', pronto' : ''}`}
-              className={`font-sans text-sm ${met ? 'text-text' : 'text-text-muted'}`}
+              className={`font-sans ${met ? 'text-text' : 'text-text-muted'}`}
             >
               {rule.label}
             </Text>

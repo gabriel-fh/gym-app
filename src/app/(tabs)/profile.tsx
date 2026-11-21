@@ -1,15 +1,15 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Constants from 'expo-constants';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Mark } from '@/components/brand/mark';
-import { Button } from '@/components/ui/button';
-import { Choice } from '@/components/ui/choice';
-import { IconBadge } from '@/components/ui/icon-badge';
+import { AnimatedThemeToggle } from '@/components/ui/reacticx/micro-interactions/animated-theme-toggle';
 import { List } from '@/components/ui/reacticx/primitives/list';
+import { Switch } from '@/components/ui/reacticx/primitives/switch';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Label, Muted } from '@/components/ui/typography';
+import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { parseSettings } from '@/features/settings/settings';
 import {
@@ -18,12 +18,24 @@ import {
   type ThemePreference,
 } from '@/features/settings/theme-preference';
 import { useToday } from '@/features/today/use-today';
+import { fromLocalDate } from '@/lib/local-date';
 import { scheduleTestAlarm } from '@/lib/notifications';
 import { strings } from '@/strings';
 import { useScheme, useThemeColors } from '@/theme';
 
+type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+
 function pad(value: number): string {
   return value.toString().padStart(2, '0');
+}
+
+/**
+ * A drawn glyph in the row's icon slot. The round filled tile that used to sit here
+ * made every row 72 dp tall and said nothing the label did not already say.
+ */
+function RowIcon({ name }: { name: IconName }) {
+  const colors = useThemeColors();
+  return <MaterialCommunityIcons name={name} size={21} color={colors.textMuted} />;
 }
 
 export default function ProfileScreen() {
@@ -31,32 +43,47 @@ export default function ProfileScreen() {
   const scheme = useScheme();
   const colors = useThemeColors();
   const [tested, setTested] = useState(false);
-  const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
+  const [preference, setPreference] = useState<ThemePreference>(getThemePreference);
   const today = useToday(session?.user.id);
 
   const settings = parseSettings(profile?.settings);
   const reminder = `${pad(settings.reminderHour)}:${pad(settings.reminderMinute)}`;
   const name = profile?.display_name?.trim() || strings.tabs.profile;
+  const program = today.data?.program ?? null;
+  const followsSystem = preference === 'system';
+
+  const applyTheme = (next: ThemePreference) => {
+    setPreference(next);
+    setThemePreference(next);
+  };
+
+  const span = program
+    ? `${format(fromLocalDate(program.starts_on), "d 'de' MMM", { locale: ptBR })} a ${format(
+        fromLocalDate(program.ends_on),
+        "d 'de' MMM",
+        { locale: ptBR },
+      )}`
+    : null;
 
   return (
     <Screen title={name} subtitle={session?.user.email ?? undefined}>
-      <View className="flex-row items-center gap-4 rounded-md border border-border bg-surface p-5">
-        <View className="h-14 w-14 items-center justify-center rounded-sm bg-surface-muted">
-          <Mark size={30} bars={colors.text} stroke={colors.accent} />
-        </View>
-        <View className="flex-1 gap-1">
-          <Label>{strings.today.phase}</Label>
-          <Body className="font-medium" numberOfLines={1}>
-            {today.data?.program?.name ?? strings.profile.noPhase}
-          </Body>
-          {today.data?.program && today.data.weekNumber ? (
-            <Caption>
+      <View className="gap-2 rounded-lg bg-ink p-5">
+        <Label className="text-on-ink-muted">{strings.today.phase}</Label>
+
+        <Headline className="text-on-ink" numberOfLines={2}>
+          {program?.name ?? strings.profile.noPhase}
+        </Headline>
+
+        {program ? (
+          <View className="flex-row items-baseline justify-between gap-4 pt-2">
+            <Body className="text-on-ink" style={{ fontVariant: ['tabular-nums'] }}>
               {strings.today.weekOf
-                .replace('%s', String(today.data.weekNumber))
-                .replace('%s', String(today.data.program.weeks))}
-            </Caption>
-          ) : null}
-        </View>
+                .replace('%s', String(today.data?.weekNumber ?? 1))
+                .replace('%s', String(program.weeks))}
+            </Body>
+            <Caption className="text-on-ink-muted">{span}</Caption>
+          </View>
+        ) : null}
       </View>
 
       <List theme={scheme}>
@@ -65,7 +92,7 @@ export default function ProfileScreen() {
           <List.Section.Content>
             <List.Item>
               <List.Item.Icon>
-                <IconBadge name="account-outline" size={28} />
+                <RowIcon name="account-outline" />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.profile.name}</List.Item.Title>
@@ -75,7 +102,7 @@ export default function ProfileScreen() {
             <List.Separator />
             <List.Item>
               <List.Item.Icon>
-                <IconBadge name="human-male-height" size={28} />
+                <RowIcon name="human-male-height" />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.profile.height}</List.Item.Title>
@@ -87,7 +114,7 @@ export default function ProfileScreen() {
             <List.Separator />
             <List.Item>
               <List.Item.Icon>
-                <IconBadge name="dumbbell" size={28} />
+                <RowIcon name="dumbbell" />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.profile.equipment}</List.Item.Title>
@@ -104,7 +131,7 @@ export default function ProfileScreen() {
           <List.Section.Content>
             <List.Item>
               <List.Item.Icon>
-                <IconBadge name="bell-outline" size={28} />
+                <RowIcon name="bell-outline" />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.onboarding.reminderTime}</List.Item.Title>
@@ -119,7 +146,7 @@ export default function ProfileScreen() {
               }}
             >
               <List.Item.Icon>
-                <IconBadge name="alarm-check" size={28} accent />
+                <RowIcon name="alarm-check" />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.onboarding.testAlarm}</List.Item.Title>
@@ -130,7 +157,55 @@ export default function ProfileScreen() {
               <List.Item.Chevron />
             </List.Item>
           </List.Section.Content>
-          <List.Section.Footer>{strings.profile.settingsLater}</List.Section.Footer>
+        </List.Section>
+
+        <List.Section>
+          <List.Section.Title>{strings.profile.appearance}</List.Section.Title>
+          <List.Section.Content>
+            <List.Item>
+              <List.Item.Icon>
+                <RowIcon name="theme-light-dark" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.profile.followSystem}</List.Item.Title>
+                <List.Item.Subtitle numberOfLines={2}>
+                  {strings.profile.followSystemHint}
+                </List.Item.Subtitle>
+              </List.Item.Content>
+              <Switch
+                checked={followsSystem}
+                onCheckedChange={(checked) => applyTheme(checked ? 'system' : scheme)}
+                theme={scheme}
+                trackColor={colors.accentFill}
+                testID="follow-system"
+              />
+            </List.Item>
+
+            {followsSystem ? null : (
+              <>
+                <List.Separator />
+                <List.Item>
+                  <List.Item.Icon>
+                    <RowIcon name="brightness-6" />
+                  </List.Item.Icon>
+                  <List.Item.Content>
+                    <List.Item.Title>
+                      {preference === 'dark'
+                        ? strings.onboarding.themeDark
+                        : strings.onboarding.themeLight}
+                    </List.Item.Title>
+                    <List.Item.Subtitle>{strings.profile.themeHint}</List.Item.Subtitle>
+                  </List.Item.Content>
+                  <AnimatedThemeToggle
+                    isDark={preference === 'dark'}
+                    onToggle={() => applyTheme(preference === 'dark' ? 'light' : 'dark')}
+                    size={28}
+                    color={colors.text}
+                  />
+                </List.Item>
+              </>
+            )}
+          </List.Section.Content>
         </List.Section>
 
         <List.Section>
@@ -138,19 +213,7 @@ export default function ProfileScreen() {
           <List.Section.Content>
             <List.Item>
               <List.Item.Icon>
-                <IconBadge name="email-outline" size={28} />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.auth.email}</List.Item.Title>
-                <List.Item.Subtitle numberOfLines={1}>
-                  {session?.user.email ?? '-'}
-                </List.Item.Subtitle>
-              </List.Item.Content>
-            </List.Item>
-            <List.Separator />
-            <List.Item>
-              <List.Item.Icon>
-                <IconBadge name="calendar-outline" size={28} />
+                <RowIcon name="calendar-outline" />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.profile.memberSince}</List.Item.Title>
@@ -161,38 +224,22 @@ export default function ProfileScreen() {
                   : '-'}
               </List.Item.Value>
             </List.Item>
+            <List.Separator />
+            <List.Item destructive onPress={signOut}>
+              <List.Item.Icon>
+                <MaterialCommunityIcons name="logout" size={21} color={colors.danger} />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.auth.signOut}</List.Item.Title>
+              </List.Item.Content>
+            </List.Item>
           </List.Section.Content>
         </List.Section>
       </List>
 
-      <View className="gap-3">
-        <Label>{strings.profile.appearance}</Label>
-        <Choice
-          label={strings.profile.appearance}
-          options={[
-            { value: 'system', label: strings.onboarding.themeSystem, icon: 'cellphone-cog' },
-            { value: 'dark', label: strings.onboarding.themeDark, icon: 'weather-night' },
-            { value: 'light', label: strings.onboarding.themeLight, icon: 'white-balance-sunny' },
-          ]}
-          selected={[theme]}
-          columns={1}
-          onToggle={(value) => {
-            setTheme(value);
-            setThemePreference(value);
-          }}
-        />
-      </View>
-
-      <View className="gap-3 pt-2">
-        <Button
-          label={strings.auth.signOut}
-          variant="danger"
-          size="md"
-          icon="logout"
-          onPress={signOut}
-        />
-        <Muted className="text-center text-sm">{strings.app.name}</Muted>
-      </View>
+      <Caption className="pt-1 text-center">
+        {`${strings.app.name} ${Constants.expoConfig?.version ?? ''}`.trim()}
+      </Caption>
     </Screen>
   );
 }

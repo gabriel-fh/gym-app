@@ -71,7 +71,7 @@ not a chat bolted onto a tracker.
   is the single source of every icon and splash, at `assets/brand/mark.svg`.
 - Colors: Iron `#101113`, Chalk `#F3F1EA`, Ember `#FF4F1F`, Paper `#F4F2EC`. Ember is
   the only accent, and in the light theme it never carries small text.
-- Typeface: Space Grotesk, embedded in the binary, with tabular numerals.
+- Typeface: Archivo, embedded in the binary, with tabular numerals.
 - Voice: short, direct, pt-BR, no marketing copy inside the app, no cheerleading.
 
 ## Evidence on Hand

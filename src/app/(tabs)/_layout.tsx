@@ -4,7 +4,7 @@ import { Tabs } from 'expo-router';
 import { ErrorScreen } from '@/components/ui/error-screen';
 import { recordError } from '@/lib/error-reporting';
 import { useThemeColors } from '@/theme';
-import { minTouchTarget } from '@/theme/tokens';
+import { fontFamily, minTouchTarget, typeScale } from '@/theme/tokens';
 import { strings } from '@/strings';
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
@@ -38,7 +38,7 @@ export default function TabsLayout() {
           height: minTouchTarget + 24,
           paddingTop: 6,
         },
-        tabBarLabelStyle: { fontFamily: 'SpaceGrotesk_500Medium', fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: fontFamily.medium, fontSize: typeScale.caption.size },
       }}
     >
       {TABS.map((tab) => (

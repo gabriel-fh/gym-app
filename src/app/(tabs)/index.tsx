@@ -10,13 +10,14 @@ import { DayStrip, type DayCell } from '@/components/ui/day-strip';
 import { ExerciseThumb } from '@/components/ui/exercise-thumb';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Display, Headline, Label, Muted } from '@/components/ui/typography';
+import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { daysBetween, fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
+import { typeScale } from '@/theme/tokens';
 
 const KIND_ICON = {
   workout: 'dumbbell',
@@ -32,40 +33,35 @@ function enter(index: number) {
     .reduceMotion(ReduceMotion.System);
 }
 
+function meta(minutes: number | null, count: number): string {
+  return [minutes ? `${minutes} min` : null, `${count} ${strings.today.exercises}`]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * One workout of the week, in the carousel. The day's workout wears the ember letter;
+ * the ink field is spent on the card below, which is the one that asks something.
+ */
 function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: boolean }) {
   return (
     <View
-      className={`w-56 gap-3 rounded-lg p-4 ${isToday ? 'bg-ink' : 'bg-surface'}`}
+      className="w-52 gap-3 rounded-lg bg-surface p-4"
       accessibilityLabel={`Treino ${workout.code}, ${workout.name}`}
     >
-      <View className="flex-row items-center justify-between">
-        <WorkoutBadge code={workout.code} size={38} onInk={isToday} />
-        {isToday ? (
-          <Text className="font-bold text-[13px] text-accent">{strings.today.todayLabel}</Text>
-        ) : null}
-      </View>
+      <WorkoutBadge code={workout.code} size={34} onInk={isToday} />
 
-      <Body
-        className={`font-medium ${isToday ? 'text-on-ink' : 'text-text'}`}
-        numberOfLines={2}
-      >
+      <Body className="font-medium" numberOfLines={2}>
         {workout.name}
       </Body>
 
-      <Caption className={isToday ? 'text-on-ink-muted' : 'text-text-muted'}>
-        {[
-          workout.estimatedMinutes ? `${workout.estimatedMinutes} min` : null,
-          `${workout.exerciseCount} ${strings.today.exercises}`,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </Caption>
+      <Caption>{meta(workout.estimatedMinutes, workout.exerciseCount)}</Caption>
     </View>
   );
 }
 
 export default function TodayScreen() {
-  const { session, profile } = useSession();
+  const { session } = useSession();
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
 
@@ -96,20 +92,18 @@ export default function TodayScreen() {
   const untilStart =
     data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
 
-  const greeting = profile?.display_name?.trim()
-    ? `Olá, ${profile.display_name.trim()}`
-    : strings.tabs.today;
-
-  const dateLabel = data
-    ? format(fromLocalDate(data.localDate), "EEEE, d 'de' MMMM", { locale: ptBR })
-    : '';
+  const date = data ? fromLocalDate(data.localDate) : null;
+  const weekday = date ? format(date, 'EEEE', { locale: ptBR }) : '';
 
   return (
-    <Screen title={greeting} subtitle={dateLabel}>
+    <Screen
+      title={weekday ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : strings.tabs.today}
+      subtitle={date ? format(date, "d 'de' MMMM", { locale: ptBR }) : undefined}
+    >
       {today.isLoading ? (
-        <View className="gap-4">
-          <View className="h-28 rounded-lg bg-surface" />
-          <View className="h-64 rounded-lg bg-surface" />
+        <View className="gap-6">
+          <View className="h-20 rounded-lg bg-surface" />
+          <View className="h-72 rounded-lg bg-surface" />
         </View>
       ) : !data?.program ? (
         <Card>
@@ -119,85 +113,60 @@ export default function TodayScreen() {
         </Card>
       ) : (
         <>
-          <Animated.View entering={enter(0)} className="gap-5">
-            <View className="flex-row items-end justify-between">
-              <View className="flex-row items-baseline gap-2">
-                <Display>{0}</Display>
-                <Text className="pb-1 font-bold text-[22px] text-text-muted">
-                  {`/ ${trainingDays}`}
-                </Text>
-              </View>
-              <Label className="pb-2">{strings.today.weekCount}</Label>
+          <Animated.View entering={enter(0)} className="gap-4">
+            <View className="flex-row items-baseline justify-between">
+              <Label className="text-text">
+                {strings.today.weekOf
+                  .replace('%s', String(data.weekNumber ?? 1))
+                  .replace('%s', String(data.program.weeks))}
+              </Label>
+              <Caption style={{ fontVariant: ['tabular-nums'] }}>
+                {strings.today.weekCount.replace('%s', '0').replace('%s', String(trainingDays))}
+              </Caption>
             </View>
 
             <DayStrip days={days} />
           </Animated.View>
 
-          {data.weekWorkouts.length > 0 ? (
-            <Animated.View entering={enter(1)} className="gap-3">
-              <Label>{strings.today.weekWorkouts}</Label>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 12, paddingRight: 20 }}
-                className="-mx-5 px-5"
-              >
-                {data.weekWorkouts.map((entry) => (
-                  <WorkoutCard
-                    key={entry.id}
-                    workout={entry}
-                    isToday={entry.id === workout?.id}
-                  />
-                ))}
-              </ScrollView>
-            </Animated.View>
-          ) : null}
-
-          <Animated.View entering={enter(2)} className="gap-3">
-            <Label>{strings.today.todayLabel}</Label>
+          <Animated.View entering={enter(1)} className="gap-3">
+            <Label>{strings.today.todayWorkout}</Label>
 
             <Card tone="ink">
               {workout ? (
                 <>
                   <View className="flex-row items-center gap-4">
-                    <WorkoutBadge code={workout.code} size={48} onInk />
-                    <View className="flex-1 gap-1">
-                      <Headline className="text-on-ink">{workout.name}</Headline>
+                    <WorkoutBadge code={workout.code} size={46} onInk />
+                    <View className="flex-1 gap-0.5">
+                      <Headline className="text-on-ink" numberOfLines={2}>
+                        {workout.name}
+                      </Headline>
                       <Caption className="text-on-ink-muted">
-                        {[
-                          workout.estimatedMinutes ? `${workout.estimatedMinutes} min` : null,
-                          `${workout.exercises.length} ${strings.today.exercises}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+                        {meta(workout.estimatedMinutes, workout.exercises.length)}
                       </Caption>
                     </View>
                   </View>
 
-                  <View className="gap-3.5 pt-1">
+                  <View className="gap-4">
                     {workout.exercises.slice(0, 3).map((exercise) => (
                       <View key={exercise.id} className="flex-row items-center gap-3.5">
-                        <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={50} />
+                        <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={48} />
                         <View className="flex-1 gap-0.5">
-                          <Body className="font-medium text-on-ink" numberOfLines={1}>
+                          <Body className="text-on-ink" numberOfLines={1}>
                             {exercise.name}
                           </Body>
-                          <Caption className="text-on-ink-muted">
-                            {exercise.prescription}
-                          </Caption>
+                          <Caption className="text-on-ink-muted">{exercise.prescription}</Caption>
                         </View>
                       </View>
                     ))}
 
                     {workout.exercises.length > 3 ? (
-                      <Caption className="pl-[64px] text-on-ink-muted">
+                      <Caption className="pl-[62px] text-on-ink-muted">
                         {`mais ${workout.exercises.length - 3}`}
                       </Caption>
                     ) : null}
                   </View>
 
-                  <View className="gap-2 pt-2">
+                  <View className="gap-2 pt-1">
                     <Button
                       label={strings.today.start}
                       icon="play"
@@ -211,8 +180,8 @@ export default function TodayScreen() {
                 </>
               ) : (
                 <View className="flex-row items-center gap-4">
-                  <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={50} onInk />
-                  <View className="flex-1 gap-1">
+                  <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} onInk />
+                  <View className="flex-1 gap-0.5">
                     <Headline className="text-on-ink">
                       {data.item?.title ?? strings.today.restDay}
                     </Headline>
@@ -225,24 +194,40 @@ export default function TodayScreen() {
             </Card>
           </Animated.View>
 
+          {data.weekWorkouts.length > 0 ? (
+            <Animated.View entering={enter(2)} className="gap-3">
+              <Label>{strings.today.weekWorkouts}</Label>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: 20 }}
+                className="-mx-5 px-5"
+              >
+                {data.weekWorkouts.map((entry) => (
+                  <WorkoutCard key={entry.id} workout={entry} isToday={entry.id === workout?.id} />
+                ))}
+              </ScrollView>
+            </Animated.View>
+          ) : null}
+
           <Animated.View entering={enter(3)}>
             <View className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4">
               <View className="flex-1 flex-row items-center gap-3">
-                <MaterialCommunityIcons
-                  name="flag-outline"
-                  size={19}
-                  color={colors.textMuted}
-                />
-                <Body className="flex-1 font-medium" numberOfLines={1}>
+                <MaterialCommunityIcons name="flag-outline" size={18} color={colors.textMuted} />
+                <Body className="flex-1" numberOfLines={1}>
                   {data.program.name}
                 </Body>
               </View>
 
-              <Caption>
+              <Text
+                style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.caption.size }}
+                className="font-medium text-text-muted"
+              >
                 {data.started
                   ? `${Math.max(0, data.daysLeft ?? 0)} ${strings.today.daysLeft}`
                   : `${Math.max(0, untilStart)} ${strings.today.untilStart}`}
-              </Caption>
+              </Text>
             </View>
           </Animated.View>
         </>

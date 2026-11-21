@@ -17,7 +17,7 @@ export function FormError({ message }: { message: string | null }) {
       className="flex-row items-start gap-3 rounded-sm bg-surface-muted p-4"
     >
       <MaterialCommunityIcons name="alert-circle-outline" size={20} color={colors.danger} />
-      <Text className="flex-1 font-medium text-[15px] leading-5 text-text">{message}</Text>
+      <Text className="flex-1 font-medium text-text">{message}</Text>
     </View>
   );
 }

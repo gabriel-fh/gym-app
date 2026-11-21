@@ -18,10 +18,10 @@ export function WorkoutBadge({ code, size = 44, onInk = false }: Props) {
   return (
     <View
       style={{ width: size, height: size }}
-      className={`items-center justify-center rounded-md ${onInk ? 'bg-accent' : 'bg-ink'}`}
+      className={`items-center justify-center rounded-sm ${onInk ? 'bg-accent' : 'bg-ink'}`}
     >
       <Text
-        style={{ fontSize: Math.round(size * 0.45), letterSpacing: -0.5 }}
+        style={{ fontSize: Math.round(size * 0.42), letterSpacing: -0.6 }}
         className={`font-bold ${onInk ? 'text-on-accent' : 'text-on-ink'}`}
       >
         {code}

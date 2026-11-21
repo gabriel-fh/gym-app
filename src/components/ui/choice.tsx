@@ -65,7 +65,7 @@ export function Choice<Value extends string>({
             ) : null}
 
             <Text
-              className={`flex-1 text-[15px] text-text ${
+              className={`flex-1 text-text ${
                 isSelected ? 'font-bold' : 'font-medium'
               }`}
             >
