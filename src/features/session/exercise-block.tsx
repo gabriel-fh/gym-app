@@ -1,21 +1,23 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/ui/exercise-thumb';
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { minTouchTarget, typeScale } from '@/theme/tokens';
 
 import { prescriptionOf, setsDone, type SessionExercise } from './model';
-import { formatClock } from './rest-timer';
+import { RestRow } from './rest-row';
+import type { RestState } from './rest-timer';
 
 type Props = {
   exercise: SessionExercise;
+  rest: RestState;
   onOpen: () => void;
   onToggle: () => void;
   onStartRest: () => void;
+  onStopRest: () => void;
 };
 
 /**
@@ -49,11 +51,18 @@ function Check({ done, onPress, label }: { done: boolean; onPress: () => void; l
  * long the rest after each one is. Tapping the block opens it; the rest row starts the
  * clock without opening anything.
  */
-export function ExerciseBlock({ exercise, onOpen, onToggle, onStartRest }: Props) {
+export function ExerciseBlock({
+  exercise,
+  rest,
+  onOpen,
+  onToggle,
+  onStartRest,
+  onStopRest,
+}: Props) {
   const colors = useThemeColors();
   const done = setsDone(exercise);
   const skipped = exercise.status === 'skipped';
-  const rest = exercise.target.restSeconds ?? 0;
+  const restSeconds = exercise.target.restSeconds ?? 0;
 
   return (
     <View className="overflow-hidden rounded-lg bg-surface">
@@ -88,25 +97,15 @@ export function ExerciseBlock({ exercise, onOpen, onToggle, onStartRest }: Props
         </Pressable>
       </View>
 
-      {rest > 0 && !skipped ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${strings.session.restBetween}, ${formatClock(rest)}`}
-          onPress={onStartRest}
-          style={{ minHeight: minTouchTarget }}
-          className="flex-row items-center gap-3 border-t border-background px-4 active:opacity-70"
-        >
-          <Text
-            style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-            className="font-medium text-text"
-          >
-            {formatClock(rest)}
-          </Text>
-
-          <Caption className="flex-1">{strings.session.restBetween}</Caption>
-
-          <MaterialCommunityIcons name="play" size={24} color={colors.text} />
-        </Pressable>
+      {restSeconds > 0 && !skipped ? (
+        <RestRow
+          plannedSeconds={restSeconds}
+          rest={rest}
+          exerciseId={exercise.id}
+          onStart={onStartRest}
+          onStop={onStopRest}
+          inset
+        />
       ) : null}
     </View>
   );

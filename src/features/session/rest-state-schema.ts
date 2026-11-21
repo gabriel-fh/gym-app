@@ -12,6 +12,8 @@ export const restStateSchema = z.union([
     endsAt: z.number(),
     plannedSeconds: z.number().int().min(0),
     notificationId: z.string().nullable(),
+    /** The exercise this rest belongs to. One rest runs, on one block. */
+    exerciseId: z.string().nullable().default(null),
   }),
 ]);
 

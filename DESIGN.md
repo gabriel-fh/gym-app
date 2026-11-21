@@ -148,8 +148,14 @@ abre o exercício, e é lá que a série é registrada: foto grande, os dois blo
 preenchida conforme a série entra, e o traço em brasa cruzando a fileira quando todas
 estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
 
-O descanso é uma barra presa ao rodapé, em qualquer uma das duas telas. Ele não toma a
-tela: saber o que vem a seguir faz parte de descansar.
+**O descanso é a linha que já o nomeia, não um painel.** Parado, a linha mostra o que
+a fase pede e um play; rodando, ela conta ali mesmo e o play vira um X. Não existe um
+segundo lugar na tela dizendo o mesmo número. Na tela do exercício ela cresce enquanto
+corre, porque ali o descanso é o que está acontecendo; na lista ela continua uma linha,
+porque ali é uma linha de um plano.
+
+**O descanso pertence ao exercício que o começou.** O estado carrega o id, então só o
+bloco dono conta. Todos os blocos contando juntos é todos os blocos mentindo.
 
 **Voltar é voltar, não é desistir.** Sair da tela de treino não encerra nada: a sessão
 continua, e uma faixa em brasa embaixo da status bar diz isso de onde quer que eu

@@ -2,21 +2,20 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { Tally } from '@/components/ui/tally';
-import { Body, Caption, Headline, Label } from '@/components/ui/typography';
+import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
 import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
-import { RestBar } from '@/features/session/rest-bar';
-import { formatClock } from '@/features/session/rest-timer';
+import { RestRow } from '@/features/session/rest-row';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { minTouchTarget, typeScale } from '@/theme/tokens';
+import { typeScale } from '@/theme/tokens';
 
 /** A fact about the exercise, in a block of its own, the way a gym app prints it. */
 function Fact({
@@ -133,9 +132,7 @@ export default function ExerciseScreen() {
           <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
         </Pressable>
 
-        <Body numberOfLines={1} className="flex-1 font-medium">
-          {exercise.name}
-        </Body>
+        <View className="flex-1" />
       </View>
 
       <ScrollView
@@ -144,7 +141,7 @@ export default function ExerciseScreen() {
         contentContainerStyle={{ paddingBottom: 20 }}
       >
         <View className="gap-6 px-5">
-          <View className="overflow-hidden rounded-lg bg-surface-muted" style={{ aspectRatio: 4 / 3 }}>
+          <View className="overflow-hidden rounded-lg bg-surface-muted" style={{ aspectRatio: 16 / 10 }}>
             {exercise.imageUrl ? (
               <Image
                 source={{ uri: exercise.imageUrl }}
@@ -160,16 +157,17 @@ export default function ExerciseScreen() {
             )}
           </View>
 
-          <Headline>{exercise.name}</Headline>
-
-          <View className="flex-row gap-3">
-            <Fact label={strings.session.setsAndReps} value={prescriptionOf(exercise)} />
-            <Fact
-              label={`${strings.session.load} (kg)`}
-              value={String(load)}
-              onPress={() => setEditingLoad((open) => !open)}
-            />
+          <View className="gap-1">
+            <ScreenTitle numberOfLines={3}>{exercise.name}</ScreenTitle>
+            <Caption>{prescriptionOf(exercise)}</Caption>
           </View>
+
+          {/* The rest has its own row below; a card repeating it would say it twice. */}
+          <Fact
+            label={`${strings.session.load} (kg)`}
+            value={String(load)}
+            onPress={() => setEditingLoad((open) => !open)}
+          />
 
           {editingLoad ? (
             <ValueStepper
@@ -182,22 +180,14 @@ export default function ExerciseScreen() {
           ) : null}
 
           {rest > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={strings.session.restStart}
-              onPress={() => void store.restFor(exercise.id)}
-              style={{ minHeight: minTouchTarget }}
-              className="flex-row items-center gap-3 rounded-md bg-surface px-4 active:opacity-70"
-            >
-              <Text
-                style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-                className="font-medium text-text"
-              >
-                {formatClock(rest)}
-              </Text>
-              <Caption className="flex-1">{strings.session.restBetween}</Caption>
-              <MaterialCommunityIcons name="play" size={24} color={colors.text} />
-            </Pressable>
+            <RestRow
+              plannedSeconds={rest}
+              rest={draft.rest}
+              exerciseId={exercise.id}
+              onStart={() => void store.restFor(exercise.id)}
+              onStop={() => void store.stopRest()}
+              prominent
+            />
           ) : null}
 
           <View className="gap-3">
@@ -234,6 +224,27 @@ export default function ExerciseScreen() {
                 ))}
               </View>
             )}
+
+            {exercise.status === 'skipped' ? null : (
+              <View className="flex-row items-center justify-between">
+                <Button
+                  label={strings.session.undo}
+                  variant="ghost"
+                  size="md"
+                  fullWidth={false}
+                  icon="undo"
+                  onPress={() => void store.undo()}
+                />
+                <Button
+                  label={strings.session.skip}
+                  variant="ghost"
+                  size="md"
+                  fullWidth={false}
+                  icon="debug-step-over"
+                  onPress={askSkip}
+                />
+              </View>
+            )}
           </View>
 
           {exercise.cues.length > 0 ? (
@@ -263,26 +274,7 @@ export default function ExerciseScreen() {
             />
           </View>
 
-          {exercise.status === 'skipped' ? null : (
-            <View className="flex-row items-center justify-between">
-              <Button
-                label={strings.session.undo}
-                variant="ghost"
-                size="md"
-                fullWidth={false}
-                icon="undo"
-                onPress={() => void store.undo()}
-              />
-              <Button
-                label={strings.session.skip}
-                variant="ghost"
-                size="md"
-                fullWidth={false}
-                icon="debug-step-over"
-                onPress={askSkip}
-              />
-            </View>
-          )}
+
         </View>
       </ScrollView>
 
@@ -298,13 +290,6 @@ export default function ExerciseScreen() {
           shadowOffset: { width: 0, height: -4 },
         }}
       >
-        <RestBar
-          rest={draft.rest}
-          upNext={`${exercise.name}, ${strings.session.setOpen.replace('%s', String(upcoming.setNumber))}`}
-          onAdjust={(delta) => void store.nudge(delta)}
-          onSkip={() => void store.stopRest()}
-        />
-
         {exercise.status === 'skipped' ? (
           <Button
             label={strings.session.resume}

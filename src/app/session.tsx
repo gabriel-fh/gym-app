@@ -9,10 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
-import { currentExercise, isSessionComplete, nextSet, progress } from '@/features/session/actions';
+import { isSessionComplete, progress } from '@/features/session/actions';
 import { ExerciseBlock } from '@/features/session/exercise-block';
 import { FinishSheet } from '@/features/session/finish-sheet';
-import { RestBar } from '@/features/session/rest-bar';
 import { formatClock } from '@/features/session/rest-timer';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
@@ -89,12 +88,6 @@ export default function SessionScreen() {
 
   const counts = progress(draft);
   const complete = isSessionComplete(draft);
-  const upcoming = currentExercise(draft);
-
-  const upNext = upcoming
-    ? `${upcoming.name}, ${strings.session.setOpen.replace('%s', String(nextSet(upcoming).setNumber))}`
-    : strings.session.restOverLast;
-
   // Read when the sheet opens, not on every render: the clock is not a pure value.
   const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} · ${minutes} ${strings.session.minutes}`;
 
@@ -140,13 +133,15 @@ export default function SessionScreen() {
             <ExerciseBlock
               key={exercise.id}
               exercise={exercise}
-              onOpen={() => router.push(`/exercise/${exercise.id}`)}
+              onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })}
               onToggle={() =>
                 exercise.status === 'done'
                   ? store.resume(exercise.id)
                   : void store.markDone(exercise.id)
               }
+              rest={draft.rest}
               onStartRest={() => void store.restFor(exercise.id)}
+              onStopRest={() => void store.stopRest()}
             />
           ))}
         </View>
@@ -164,13 +159,6 @@ export default function SessionScreen() {
           shadowOffset: { width: 0, height: -4 },
         }}
       >
-        <RestBar
-          rest={draft.rest}
-          upNext={upNext}
-          onAdjust={(delta) => void store.nudge(delta)}
-          onSkip={() => void store.stopRest()}
-        />
-
         <Button
           label={strings.session.finishDay}
           icon="flag-checkered"

@@ -215,8 +215,9 @@ export function beginRest(
   seconds: number,
   now: number,
   notificationId: string | null,
+  exerciseId: string | null,
 ): SessionDraft {
-  return withRest(draft, startRest(seconds, now, notificationId));
+  return withRest(draft, startRest(seconds, now, notificationId, exerciseId));
 }
 
 export function nudgeRest(draft: SessionDraft, deltaSeconds: number, now: number): SessionDraft {

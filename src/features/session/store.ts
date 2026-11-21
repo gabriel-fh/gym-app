@@ -166,7 +166,10 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
       notificationId = await scheduleRest(logged, seconds, sound);
     }
 
-    const rested = seconds > 0 ? beginRest(logged, seconds, Date.now(), notificationId) : logged;
+    const rested =
+      seconds > 0
+        ? beginRest(logged, seconds, Date.now(), notificationId, exercise.id)
+        : logged;
 
     write(rested);
     queueAll(rested);
@@ -230,7 +233,7 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     await clearAlarm(draft);
 
     const notificationId = await scheduleRest(draft, seconds, sound);
-    const next = beginRest(draft, seconds, Date.now(), notificationId);
+    const next = beginRest(draft, seconds, Date.now(), notificationId, exerciseId);
 
     write(next);
     set({ draft: next });

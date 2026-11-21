@@ -18,6 +18,11 @@ export type RestState =
       plannedSeconds: number;
       /** The scheduled notification, so it can be cancelled or replaced. */
       notificationId: string | null;
+      /**
+       * The exercise whose rest this is. One rest runs at a time, and it belongs to the
+       * block that started it: every block counting down at once is every block lying.
+       */
+      exerciseId: string | null;
     };
 
 export type RestReading = {
@@ -37,6 +42,7 @@ export function startRest(
   plannedSeconds: number,
   now: number,
   notificationId: string | null = null,
+  exerciseId: string | null = null,
 ): RestState {
   const seconds = clampRest(plannedSeconds);
 
@@ -45,6 +51,7 @@ export function startRest(
     endsAt: now + seconds * 1000,
     plannedSeconds: seconds,
     notificationId,
+    exerciseId,
   };
 }
 

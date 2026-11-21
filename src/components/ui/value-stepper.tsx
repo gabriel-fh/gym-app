@@ -73,7 +73,7 @@ export function ValueStepper({
 }: Props) {
   const big = size === 'display';
   const box = big ? minTouchTarget : 48;
-  const numeral = big ? typeScale.display : { size: 32, lineHeight: 34, tracking: -1 };
+  const numeral = big ? typeScale.display : { size: 40, lineHeight: 42, tracking: -1.4 };
 
   return (
     <View accessibilityLabel={label} className="flex-row items-center justify-between gap-4">

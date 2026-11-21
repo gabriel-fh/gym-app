@@ -14,7 +14,7 @@ export function useAlarmDeepLink(): void {
       const exerciseId = typeof data?.exerciseId === 'string' ? data.exerciseId : null;
 
       if (exerciseId) {
-        router.push(`/exercise/${exerciseId}`);
+        router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } });
       }
     };
 
