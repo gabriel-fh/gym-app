@@ -21,6 +21,18 @@ export type DaySession = {
   notes: string | null;
 };
 
+export type DayHabit = {
+  id: string;
+  name: string;
+  description: string | null;
+  /** How many times the phase asks for it in a day. */
+  min: number;
+  max: number;
+  minutes: number | null;
+  /** How many are in, for this date. */
+  count: number;
+};
+
 export type Day = {
   date: LocalDate;
   programId: string | null;
@@ -29,6 +41,7 @@ export type Day = {
   notes: string | null;
   workout: DayWorkout | null;
   session: DaySession | null;
+  habits: DayHabit[];
 };
 
 /**
@@ -51,7 +64,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
         .limit(1)
         .maybeSingle();
 
-      const [override, weekly, session] = await Promise.all([
+      const [override, weekly, session, habits, logs] = await Promise.all([
         program
           ? supabase
               .from('program_schedule_overrides')
@@ -76,7 +89,17 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           .order('started_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
+        program
+          ? supabase
+              .from('habits')
+              .select('id, name, description, times_per_day_min, times_per_day_max, minutes')
+              .eq('program_id', program.id)
+              .order('position', { ascending: true })
+          : Promise.resolve({ data: [] }),
+        supabase.from('habit_logs').select('habit_id, count').eq('local_date', on),
       ]);
+
+      const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
 
       const entry = override.data ?? weekly.data ?? null;
 
@@ -135,6 +158,15 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               exercises: workout.data.program_workout_exercises?.[0]?.count ?? 0,
             }
           : null,
+        habits: (habits.data ?? []).map((row) => ({
+          id: row.id,
+          name: row.name,
+          description: row.description,
+          min: row.times_per_day_min,
+          max: row.times_per_day_max,
+          minutes: row.minutes,
+          count: counts.get(row.id) ?? 0,
+        })),
         session: session.data
           ? {
               id: session.data.id,

@@ -253,6 +253,12 @@ então nada depende de enxergar o tom: cheio, contorno, fundo quieto, ponto, nad
 **Hoje é o círculo cheio em brasa,** o mesmo da fileira da semana na tela Hoje, por cima
 do estado e não no lugar dele: um dia pode ser hoje e estar feito ao mesmo tempo.
 
+**Os hábitos da fase vivem no dia, não numa tela própria.** Um hábito é uma contagem
+por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
+vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta
+dois controles e um número para dizer isso. Tocar na última pastilha cheia devolve ela,
+que é a única forma de desfazer um toque sem querer.
+
 **Tocar numa data abre o dia.** A folha diz o que a fase pediu e o que saiu dali. Um dia
 passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como feito": um
 treino que aconteceu e não foi registrado na hora continua tendo acontecido. Ele entra

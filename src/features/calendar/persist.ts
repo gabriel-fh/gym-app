@@ -41,3 +41,22 @@ export function logPastWorkout(input: PastWorkout): string {
 
   return id;
 }
+
+/**
+ * How many times a habit was done on a date. The row is keyed by the habit and the
+ * day, not by an id, so marking it again replaces the count instead of stacking a
+ * second row for the same day.
+ */
+export function queueHabit(input: {
+  userId: string;
+  habitId: string;
+  date: LocalDate;
+  count: number;
+}): void {
+  enqueue('habit_logs', `${input.habitId}:${input.date}`, {
+    user_id: input.userId,
+    habit_id: input.habitId,
+    local_date: input.date,
+    count: input.count,
+  });
+}

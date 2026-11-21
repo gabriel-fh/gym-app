@@ -6,7 +6,7 @@ import {
 } from '@gorhom/bottom-sheet';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { forwardRef, useCallback } from 'react';
+import { forwardRef, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
@@ -17,12 +17,14 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius } from '@/theme/tokens';
 
+import { HabitRow } from './habit-row';
 import type { Day } from './use-day';
 
 type Props = {
   date: LocalDate | null;
   day: Day | undefined;
   onMarkDone: () => void;
+  onHabit: (habitId: string, count: number) => void;
   onDismiss: () => void;
 };
 
@@ -32,12 +34,48 @@ function title(date: LocalDate): string {
 }
 
 /**
+ * The habits of the phase on this day. The counts are held here and written as they
+ * change, so a pip fills under the thumb instead of waiting for the server to agree.
+ */
+function Habits({
+  habits,
+  onHabit,
+}: {
+  habits: Day['habits'];
+  onHabit: (habitId: string, count: number) => void;
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>(() =>
+    Object.fromEntries(habits.map((habit) => [habit.id, habit.count])),
+  );
+
+  return (
+    <View className="gap-3">
+      <Label>{strings.calendar.habits}</Label>
+
+      <View className="gap-1 rounded-md bg-surface-muted px-4 py-1">
+        {habits.map((habit) => (
+          <HabitRow
+            key={habit.id}
+            habit={habit}
+            count={counts[habit.id] ?? habit.count}
+            onChange={(count) => {
+              setCounts((current) => ({ ...current, [habit.id]: count }));
+              onHabit(habit.id, count);
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
  * One day of the month, opened from its cell: what the phase asked of it, what came of
  * it, and the one action a past day still accepts. A workout that happened and was
  * never logged is still a workout that happened.
  */
 export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
-  { date, day, onMarkDone, onDismiss },
+  { date, day, onMarkDone, onHabit, onDismiss },
   ref,
 ) {
   const colors = useThemeColors();
@@ -107,6 +145,10 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
               </Caption>
               {day.session.notes ? <Body>{day.session.notes}</Body> : null}
             </View>
+          ) : null}
+
+          {day && day.habits.length > 0 ? (
+            <Habits key={date ?? 'none'} habits={day.habits} onHabit={onHabit} />
           ) : null}
 
           {canMark ? (
