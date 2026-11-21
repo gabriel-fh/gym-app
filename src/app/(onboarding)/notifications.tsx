@@ -59,7 +59,7 @@ export default function NotificationsScreen() {
       }
     >
       <View className="gap-6">
-        <IconBadge name="bell-ring-outline" size={64} accent />
+        <IconBadge name="bell-ring-outline" size={64} />
         <Muted className="text-[17px]">{strings.onboarding.notificationBody}</Muted>
 
         {denied ? (

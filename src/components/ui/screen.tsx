@@ -11,15 +11,26 @@ type Props = {
   /** Pinned within reach of the thumb. It is held by space, not by a rule. */
   footer?: ReactNode;
   scroll?: boolean;
-  /** Something that sits beside the title, such as the phase badge. */
+  /** Something that sits beside the title, such as the step counter. */
   headerRight?: ReactNode;
+  /** A stamp above the title, such as the brand lockup. */
+  above?: ReactNode;
 };
 
-export function Screen({ title, subtitle, children, footer, scroll = true, headerRight }: Props) {
+export function Screen({
+  title,
+  subtitle,
+  children,
+  footer,
+  scroll = true,
+  headerRight,
+  above,
+}: Props) {
   const insets = useSafeAreaInsets();
 
   const header = title ? (
     <View className="gap-2 px-5 pb-7">
+      {above ? <View className="pb-5">{above}</View> : null}
       <View className="flex-row items-start justify-between gap-4">
         <ScreenTitle className="flex-1">{title}</ScreenTitle>
         {headerRight}

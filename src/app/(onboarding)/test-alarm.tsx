@@ -107,7 +107,6 @@ export default function TestAlarmScreen() {
         <IconBadge
           name={stage === 'scheduled' ? 'alarm-check' : stage === 'help' ? 'alarm-off' : 'alarm'}
           size={64}
-          accent={stage !== 'help'}
         />
 
         {stage === 'help' ? (

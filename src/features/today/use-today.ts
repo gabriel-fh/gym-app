@@ -27,6 +27,8 @@ export type TodayItem = {
 export type Today = {
   localDate: LocalDate;
   program: Program | null;
+  /** The seven weekdays of the phase, Monday first, so rest days are real. */
+  week: Enums<'day_kind'>[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
   daysLeft: number | null;
@@ -88,7 +90,15 @@ export function useToday(userId: string | undefined) {
       }
 
       if (!program) {
-        return { localDate, program: null, weekNumber: null, daysLeft: null, started: false, item: null };
+        return {
+          localDate,
+          program: null,
+          week: [],
+          weekNumber: null,
+          daysLeft: null,
+          started: false,
+          item: null,
+        };
       }
 
       const elapsed = daysBetween(program.starts_on, localDate);
@@ -98,6 +108,19 @@ export function useToday(userId: string | undefined) {
         : null;
       const daysLeft = daysBetween(localDate, program.ends_on);
 
+      const { data: weekly } = await supabase
+        .from('program_schedule')
+        .select('weekday, kind, title, notes, program_workout_id')
+        .eq('program_id', program.id)
+        .order('weekday', { ascending: true });
+
+      const week = Array.from(
+        { length: 7 },
+        (_, index) =>
+          weekly?.find((entry) => entry.weekday === index + 1)?.kind ??
+          ('rest' as Enums<'day_kind'>),
+      );
+
       // A date can depart from the weekly pattern, so the exception wins.
       const override = await supabase
         .from('program_schedule_overrides')
@@ -106,16 +129,8 @@ export function useToday(userId: string | undefined) {
         .eq('on_date', localDate)
         .maybeSingle();
 
-      const entry = override.data
-        ? override.data
-        : (
-            await supabase
-              .from('program_schedule')
-              .select('kind, title, notes, program_workout_id')
-              .eq('program_id', program.id)
-              .eq('weekday', isoWeekday(localDate))
-              .maybeSingle()
-          ).data;
+      const entry =
+        override.data ?? weekly?.find((row) => row.weekday === isoWeekday(localDate)) ?? null;
 
       const item: TodayItem | null = entry
         ? {
@@ -126,7 +141,7 @@ export function useToday(userId: string | undefined) {
           }
         : null;
 
-      return { localDate, program, weekNumber, daysLeft, started, item };
+      return { localDate, program, week, weekNumber, daysLeft, started, item };
     },
   });
 }

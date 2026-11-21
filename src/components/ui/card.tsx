@@ -5,7 +5,7 @@ type Props = {
   children: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
-  /** The day's own card: the ember edge marks it without tinting the surface. */
+  /** The day that asks something of me: an ember tab across the top. */
   marked?: boolean;
   className?: string;
 };
@@ -17,11 +17,9 @@ type Props = {
 export function Card({ children, onPress, accessibilityLabel, marked, className = '' }: Props) {
   const body = (
     <View
-      className={`overflow-hidden rounded-md border bg-surface ${
-        marked ? 'border-accent' : 'border-border'
-      } ${className}`}
+      className={`overflow-hidden rounded-md border border-border bg-surface ${className}`}
     >
-      {marked ? <View className="h-1 w-full bg-accent" /> : null}
+      {marked ? <View className="h-[3px] w-full bg-accent" /> : null}
       <View className="gap-3 p-5">{children}</View>
     </View>
   );

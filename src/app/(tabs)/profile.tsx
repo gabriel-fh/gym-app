@@ -1,3 +1,5 @@
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -9,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Muted, SectionLabel } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { parseSettings } from '@/features/settings/settings';
+import { useToday } from '@/features/today/use-today';
 import { scheduleTestAlarm } from '@/lib/notifications';
 import { strings } from '@/strings';
 import { useScheme, useThemeColors } from '@/theme';
@@ -22,6 +25,7 @@ export default function ProfileScreen() {
   const scheme = useScheme();
   const colors = useThemeColors();
   const [tested, setTested] = useState(false);
+  const today = useToday(session?.user.id);
 
   const settings = parseSettings(profile?.settings);
   const reminder = `${pad(settings.reminderHour)}:${pad(settings.reminderMinute)}`;
@@ -34,10 +38,17 @@ export default function ProfileScreen() {
           <Mark size={30} bars={colors.text} stroke={colors.accent} />
         </View>
         <View className="flex-1 gap-1">
-          <SectionLabel>{strings.profile.memberSince}</SectionLabel>
-          <Body className="font-medium">
-            {profile?.created_at ? profile.created_at.slice(0, 10) : '-'}
+          <SectionLabel>{strings.today.phase}</SectionLabel>
+          <Body className="font-medium" numberOfLines={1}>
+            {today.data?.program?.name ?? strings.profile.noPhase}
           </Body>
+          {today.data?.program && today.data.weekNumber ? (
+            <Muted className="text-sm">
+              {strings.today.weekOf
+                .replace('%s', String(today.data.weekNumber))
+                .replace('%s', String(today.data.program.weeks))}
+            </Muted>
+          ) : null}
         </View>
       </View>
 
@@ -50,7 +61,7 @@ export default function ProfileScreen() {
                 <IconBadge name="account-outline" size={28} />
               </List.Item.Icon>
               <List.Item.Content>
-                <List.Item.Title>{strings.onboarding.displayName}</List.Item.Title>
+                <List.Item.Title>{strings.profile.name}</List.Item.Title>
               </List.Item.Content>
               <List.Item.Value>{profile?.display_name ?? '-'}</List.Item.Value>
             </List.Item>
@@ -72,7 +83,7 @@ export default function ProfileScreen() {
                 <IconBadge name="dumbbell" size={28} />
               </List.Item.Icon>
               <List.Item.Content>
-                <List.Item.Title>{strings.onboarding.equipmentTitle}</List.Item.Title>
+                <List.Item.Title>{strings.profile.equipment}</List.Item.Title>
                 <List.Item.Subtitle numberOfLines={2}>
                   {profile?.equipment.length ? profile.equipment.join(', ') : '-'}
                 </List.Item.Subtitle>
@@ -113,6 +124,37 @@ export default function ProfileScreen() {
             </List.Item>
           </List.Section.Content>
           <List.Section.Footer>{strings.profile.settingsLater}</List.Section.Footer>
+        </List.Section>
+
+        <List.Section>
+          <List.Section.Title>{strings.profile.account}</List.Section.Title>
+          <List.Section.Content>
+            <List.Item>
+              <List.Item.Icon>
+                <IconBadge name="email-outline" size={28} />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.auth.email}</List.Item.Title>
+                <List.Item.Subtitle numberOfLines={1}>
+                  {session?.user.email ?? '-'}
+                </List.Item.Subtitle>
+              </List.Item.Content>
+            </List.Item>
+            <List.Separator />
+            <List.Item>
+              <List.Item.Icon>
+                <IconBadge name="calendar-outline" size={28} />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.profile.memberSince}</List.Item.Title>
+              </List.Item.Content>
+              <List.Item.Value>
+                {profile?.created_at
+                  ? format(new Date(profile.created_at), 'dd/MM/yyyy', { locale: ptBR })
+                  : '-'}
+              </List.Item.Value>
+            </List.Item>
+          </List.Section.Content>
         </List.Section>
       </List>
 

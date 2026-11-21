@@ -40,23 +40,7 @@ export default function SignInScreen() {
     <Screen
       title={strings.auth.signInTitle}
       subtitle={strings.auth.signInSubtitle}
-      headerRight={<BrandLockup name={strings.app.name} />}
-      footer={
-        <>
-          <Button
-            label={strings.auth.signIn}
-            onPress={submit}
-            loading={form.formState.isSubmitting}
-            testID="sign-in-submit"
-          />
-          <Button
-            label={strings.auth.noAccount}
-            variant="ghost"
-            size="md"
-            onPress={() => router.push('/sign-up')}
-          />
-        </>
-      }
+      above={<BrandLockup name={strings.app.name} />}
     >
       <View className="gap-5">
         <Controller
@@ -70,6 +54,7 @@ export default function SignInScreen() {
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
+              placeholder="voce@email.com"
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -102,7 +87,7 @@ export default function SignInScreen() {
         />
       </View>
 
-      <View className="-mt-3 flex-row">
+      <View className="-mt-4 flex-row">
         <Button
           label={strings.auth.forgotPassword}
           variant="ghost"
@@ -113,6 +98,21 @@ export default function SignInScreen() {
       </View>
 
       <FormError message={failure} />
+
+      <View className="gap-2">
+        <Button
+          label={strings.auth.signIn}
+          onPress={submit}
+          loading={form.formState.isSubmitting}
+          testID="sign-in-submit"
+        />
+        <Button
+          label={strings.auth.noAccount}
+          variant="ghost"
+          size="md"
+          onPress={() => router.push('/sign-up')}
+        />
+      </View>
     </Screen>
   );
 }

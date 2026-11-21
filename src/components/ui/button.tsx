@@ -69,8 +69,8 @@ export function Button({
       onPress={onPress}
       testID={testID}
       style={{ height: height[size] }}
-      className={`flex-row items-center justify-center gap-2 rounded-md px-6 ${
-        fullWidth ? 'w-full' : 'self-start'
+      className={`flex-row items-center justify-center gap-2 rounded-md ${
+        fullWidth ? 'w-full px-6' : variant === 'ghost' ? 'self-start px-0' : 'self-start px-6'
       } ${container[variant]} ${inactive ? 'opacity-40' : ''}`}
     >
       {loading ? (

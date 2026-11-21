@@ -32,7 +32,8 @@ export default function AboutYouScreen() {
         <View className="flex-row gap-4">
           <View className="flex-1">
             <TextField
-              label={`${strings.onboarding.heightCm} (${strings.common.optional})`}
+              label={strings.profile.height}
+              placeholder="cm"
               icon="human-male-height"
               value={draft.heightCm}
               onChangeText={(heightCm) => draft.set({ heightCm: heightCm.replace(/[^0-9]/g, '') })}
@@ -43,7 +44,8 @@ export default function AboutYouScreen() {
           </View>
           <View className="flex-1">
             <TextField
-              label={`${strings.onboarding.weightKg} (${strings.common.optional})`}
+              label={strings.profile.weight}
+              placeholder="kg"
               icon="scale-bathroom"
               value={draft.weightKg}
               onChangeText={(weightKg) => draft.set({ weightKg: weightKg.replace(/[^0-9.,]/g, '') })}

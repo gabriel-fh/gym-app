@@ -49,23 +49,7 @@ export default function SignUpScreen() {
     <Screen
       title={strings.auth.signUpTitle}
       subtitle={strings.auth.signUpSubtitle}
-      headerRight={<BrandLockup name={strings.app.name} />}
-      footer={
-        <>
-          <Button
-            label={strings.auth.signUp}
-            onPress={submit}
-            loading={form.formState.isSubmitting}
-            testID="sign-up-submit"
-          />
-          <Button
-            label={strings.auth.hasAccount}
-            variant="ghost"
-            size="md"
-            onPress={() => router.back()}
-          />
-        </>
-      }
+      above={<BrandLockup name={strings.app.name} />}
     >
       <View className="gap-5">
         <Controller
@@ -79,6 +63,7 @@ export default function SignUpScreen() {
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
+              placeholder="voce@email.com"
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -113,6 +98,21 @@ export default function SignUpScreen() {
       <PasswordRules value={password ?? ''} />
 
       <FormError message={failure} />
+
+      <View className="gap-2">
+        <Button
+          label={strings.auth.signUp}
+          onPress={submit}
+          loading={form.formState.isSubmitting}
+          testID="sign-up-submit"
+        />
+        <Button
+          label={strings.auth.hasAccount}
+          variant="ghost"
+          size="md"
+          onPress={() => router.back()}
+        />
+      </View>
     </Screen>
   );
 }

@@ -12,7 +12,7 @@ import { Body, Muted, Numeral, SectionLabel } from '@/components/ui/typography';
 import { WeekStrip, type DayMark } from '@/components/ui/week-strip';
 import { useSession } from '@/features/auth/session-provider';
 import { useToday, type TodayItem } from '@/features/today/use-today';
-import { fromLocalDate, isoWeekday } from '@/lib/local-date';
+import { daysBetween, fromLocalDate, isoWeekday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
@@ -51,18 +51,34 @@ export default function TodayScreen() {
   const data = today.data;
   const weekday = data ? isoWeekday(data.localDate) : 1;
 
-  // Seven marks, Monday first. Until sessions exist, only today is live.
+  // Seven marks, Monday first, read from the phase's own schedule. Days already
+  // trained are filled once sessions exist, in stage 2.
   const days: DayMark[] = Array.from({ length: 7 }, (_, index) => {
     const day = index + 1;
+    const kind = data?.week[index] ?? 'rest';
+
     if (day === weekday) {
       return 'today';
     }
-    return day > weekday ? 'planned' : 'rest';
+
+    return kind === 'rest' ? 'rest' : 'planned';
   });
 
   const greeting = profile?.display_name?.trim()
     ? `Olá, ${profile.display_name.trim()}`
     : strings.tabs.today;
+
+  const detail = data?.item ? itemDetail(data.item) : null;
+
+  const untilStart =
+    data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
+
+  const countdown =
+    untilStart <= 0
+      ? strings.today.startsToday
+      : untilStart === 1
+        ? strings.today.startsTomorrow
+        : strings.today.startsIn.replace('%s', String(untilStart));
 
   const dateLabel = data
     ? format(fromLocalDate(data.localDate), "EEEE, d 'de' MMMM", { locale: ptBR })
@@ -96,7 +112,12 @@ export default function TodayScreen() {
                     ? strings.today.weekOf
                         .replace('%s', String(data.weekNumber ?? 1))
                         .replace('%s', String(data.program.weeks))
-                    : strings.today.startsOn.replace('%s', data.program.starts_on)}
+                    : strings.today.startsOn.replace(
+                        '%s',
+                        format(fromLocalDate(data.program.starts_on), "d 'de' MMMM", {
+                          locale: ptBR,
+                        }),
+                      )}
                 </SectionLabel>
                 <Body className="font-bold text-2xl leading-7">
                   {data.item ? itemHeadline(data.item) : strings.today.noPhaseTitle}
@@ -107,44 +128,56 @@ export default function TodayScreen() {
               </View>
             </View>
 
-            {data.item ? (
+            {detail ? (
               <View className="flex-row items-center gap-2 pt-1">
                 <MaterialCommunityIcons
                   name="information-outline"
                   size={16}
                   color={colors.textMuted}
                 />
-                <Muted className="flex-1 text-[15px]">{itemDetail(data.item) ?? '-'}</Muted>
+                <Muted className="flex-1 text-[15px]">{detail}</Muted>
               </View>
             ) : null}
 
-            <Button
-              label={data.item?.workout ? strings.today.soon : strings.common.close}
-              variant={data.item?.workout ? 'primary' : 'ghost'}
-              disabled
-              onPress={() => undefined}
-            />
+            {data.item?.workout ? (
+              <View className="gap-2 pt-1">
+                <Button
+                  label={strings.today.start}
+                  icon="play"
+                  disabled
+                  onPress={() => undefined}
+                />
+                <Muted className="text-center text-sm">{strings.today.soon}</Muted>
+              </View>
+            ) : null}
           </Card>
 
           <WeekStrip days={days} label={strings.today.week} />
 
-          <View className="gap-3 rounded-md border border-border bg-surface p-5">
-            <View className="flex-row items-baseline justify-between">
-              <SectionLabel>{data.program.name}</SectionLabel>
-              <View className="flex-row items-baseline gap-1">
-                <Numeral className="text-lg">{Math.max(0, data.daysLeft ?? 0)}</Numeral>
-                <Muted className="text-sm">dias</Muted>
-              </View>
-            </View>
-            <AnimatedProgressBar
-              progress={
-                data.weekNumber && data.program.weeks ? data.weekNumber / data.program.weeks : 0
-              }
-              height={6}
-              borderRadius={3}
-              progressColor={colors.accent}
-              trackColor={colors.surfaceMuted}
-            />
+          <View className="gap-4 rounded-md border border-border bg-surface p-5">
+            <SectionLabel>{data.program.name}</SectionLabel>
+
+            {data.started ? (
+              <>
+                <View className="flex-row items-baseline gap-2">
+                  <Numeral className="text-3xl">{Math.max(0, data.daysLeft ?? 0)}</Numeral>
+                  <Muted className="text-[15px]">{strings.today.daysLeft}</Muted>
+                </View>
+                <AnimatedProgressBar
+                  progress={
+                    data.weekNumber && data.program.weeks
+                      ? data.weekNumber / data.program.weeks
+                      : 0
+                  }
+                  height={6}
+                  borderRadius={3}
+                  progressColor={colors.accent}
+                  trackColor={colors.surfaceMuted}
+                />
+              </>
+            ) : (
+              <Body className="font-medium text-[17px]">{countdown}</Body>
+            )}
           </View>
         </>
       )}
