@@ -1,5 +1,6 @@
 import {
   barRatioFor,
+  paceOf,
   buildWeeks,
   historiesOf,
   normalise,
@@ -201,5 +202,24 @@ describe('barRatioFor', () => {
 
   it('usa a mesma razão de quatro em diante, quando o slot já é estreito', () => {
     expect(barRatioFor(4)).toBe(barRatioFor(8));
+  });
+});
+
+describe('paceOf', () => {
+  const weeks = [
+    { number: 1, from: '2026-11-23', to: '2026-11-29', planned: 5, done: 3 },
+    { number: 2, from: '2026-11-30', to: '2026-12-06', planned: 5, done: 5 },
+  ];
+
+  it('soma semana a semana e abre as duas linhas no zero', () => {
+    const pace = paceOf(weeks);
+
+    expect(pace.planned).toEqual([0, 5, 10]);
+    expect(pace.done).toEqual([0, 3, 8]);
+    expect(pace.total).toBe(10);
+  });
+
+  it('devolve só o ponto de partida quando não há semana', () => {
+    expect(paceOf([])).toEqual({ planned: [0], done: [0], total: 0 });
   });
 });

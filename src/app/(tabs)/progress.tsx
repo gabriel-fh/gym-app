@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import BarChart from '@/components/ui/reacticx/charts/bar-chart';
 import type { IBarChartPoint } from '@/components/ui/reacticx/charts/bar-chart/types';
@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
-import { barRatioFor } from '@/features/progress/model';
+import { barRatioFor, paceOf } from '@/features/progress/model';
 import { usePhases } from '@/features/progress/use-phases';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
@@ -106,6 +106,7 @@ export default function ProgressScreen() {
 
   const weights = data?.weights ?? [];
   const demands = data?.demands ?? [];
+  const pace = paceOf(weeks);
   const histories = data?.histories ?? [];
   const history = histories.find((entry) => entry.exerciseId === movement) ?? histories[0] ?? null;
 
@@ -163,6 +164,59 @@ export default function ProgressScreen() {
           </BarChart.Root>
         ) : null}
       </View>
+
+      {pace.total > 0 ? (
+        <View className="gap-3 rounded-lg bg-surface p-4">
+          <View className="gap-0.5">
+            <Label>{strings.progress.pace}</Label>
+            <Caption numberOfLines={2}>{strings.progress.paceHint}</Caption>
+          </View>
+
+          {/*
+            Two series over one scale, so the lines are two Roots of the same size and
+            the same bounds, one over the other: the chart takes a single series.
+          */}
+          <View style={{ height: 170 }}>
+            <LineChart.Root
+              data={pace.planned.map((value, index) => ({ x: index, y: value }))}
+              curve="linear"
+              minY={0}
+              maxY={pace.total}
+              horizontalPadding={14}
+              verticalPadding={14}
+              style={{ height: 170 }}
+            >
+              <LineChart.Grid count={3} color={colors.border} thickness={1} />
+              <LineChart.Line color={colors.textMuted} thickness={2} />
+            </LineChart.Root>
+
+            <View style={StyleSheet.absoluteFill}>
+              <LineChart.Root
+                data={pace.done.map((value, index) => ({ x: index, y: value }))}
+                curve="linear"
+                minY={0}
+                maxY={pace.total}
+                horizontalPadding={14}
+                verticalPadding={14}
+                style={{ height: 170 }}
+              >
+                <LineChart.Area colors={[colors.accent]} opacity={0.14} />
+                <LineChart.Line color={colors.accent} thickness={2} />
+                <LineChart.Indicator
+                  color={colors.accent}
+                  radius={5}
+                  borderColor={colors.surface}
+                />
+              </LineChart.Root>
+            </View>
+          </View>
+
+          <View className="flex-row justify-center gap-5">
+            <Key color={colors.textMuted} label={strings.progress.asked} />
+            <Key color={colors.accent} label={strings.progress.did} />
+          </View>
+        </View>
+      ) : null}
 
       <View className="gap-3 rounded-lg bg-surface p-4">
         <View className="gap-0.5">
