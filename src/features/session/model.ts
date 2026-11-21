@@ -108,6 +108,18 @@ export function describeTarget(exercise: SessionExercise): string {
   );
 }
 
+/**
+ * The whole prescription on one line, the way the list shows it: "5x 2", "3x 8 a 12",
+ * "3x 30 a 60 s". It is the line the gym apps print under the exercise's name, and it
+ * answers the only question the list has to answer.
+ */
+export function prescriptionOf(exercise: SessionExercise): string {
+  const sets = exercise.target.sets;
+  const prefix = sets ? `${sets}x ` : '';
+
+  return `${prefix}${describeTarget(exercise)}`;
+}
+
 /** The value the stepper opens on, so the common case needs no adjustment. */
 export function defaultValue(exercise: SessionExercise): number {
   const { target } = exercise;

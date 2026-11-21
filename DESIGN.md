@@ -133,6 +133,24 @@ de vez em quando, não interruptores. Abrem num bottom sheet a partir do nome, p
 `@gorhom/bottom-sheet`, que é o que o brief fixa para todo bottom sheet. A altura vem
 de `profiles`, o peso vem da última linha de `body_metrics`.
 
+## Sessão de treino
+
+O treino do dia aparece inteiro numa tela, não um exercício por vez. Cada exercício é
+um bloco: caixa de marcar, foto, nome, a prescrição numa linha (`5x 2 reps`), a marca
+de contagem e, embaixo, a linha de descanso com o tempo e o play. O botão de finalizar
+fica preso no rodapé.
+
+É um plano que se percorre, não um assistente que decide onde você está. Tocar no bloco
+abre o exercício, e é lá que a série é registrada: foto grande, os dois blocos de fato
+(séries e repetições, carga), o descanso, as séries de hoje, o stepper e um botão.
+
+**A marca de contagem é a marca do app fazendo o seu trabalho.** Uma barra por série,
+preenchida conforme a série entra, e o traço em brasa cruzando a fileira quando todas
+estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
+
+O descanso é uma barra presa ao rodapé, em qualquer uma das duas telas. Ele não toma a
+tela: saber o que vem a seguir faz parte de descansar.
+
 ## Movimento
 
 Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`

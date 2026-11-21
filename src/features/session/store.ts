@@ -13,6 +13,7 @@ import {
   endRest,
   focusExercise,
   logSet,
+  markExerciseDone,
   markWarmupDone,
   nextSet,
   nudgeRest,
@@ -71,6 +72,9 @@ type Actions = {
   undo: () => Promise<void>;
   edit: (exerciseId: string, setId: string, change: Parameters<typeof editSet>[3]) => void;
   skip: (exerciseId: string, reason: string | null) => Promise<void>;
+  markDone: (exerciseId: string) => Promise<void>;
+  /** Starts the rest that belongs to one exercise, without logging anything. */
+  restFor: (exerciseId: string) => Promise<void>;
   resume: (exerciseId: string) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
@@ -190,6 +194,35 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     const next = endRest(skipExercise(draft, exerciseId, reason));
     write(next);
     queueAll(next);
+    set({ draft: next });
+  },
+
+  markDone: async (exerciseId) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    await clearAlarm(draft);
+
+    const next = endRest(markExerciseDone(draft, exerciseId));
+    write(next);
+    queueAll(next);
+    set({ draft: next });
+  },
+
+  restFor: async (exerciseId) => {
+    const { draft, sound } = get();
+    if (!draft) return;
+
+    const exercise = draft.exercises.find((entry) => entry.id === exerciseId);
+    const seconds = exercise?.target.restSeconds ?? 0;
+    if (seconds <= 0) return;
+
+    await clearAlarm(draft);
+
+    const notificationId = await scheduleRest(seconds, sound, upNext(draft));
+    const next = beginRest(draft, seconds, Date.now(), notificationId);
+
+    write(next);
     set({ draft: next });
   },
 

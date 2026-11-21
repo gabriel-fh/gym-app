@@ -142,6 +142,15 @@ export function skipExercise(
   }));
 }
 
+/**
+ * Closes an exercise by hand, whatever its sets say. A day where the bar was slippery
+ * and four sets was the honest answer is still a day that was done, and the count that
+ * was logged stays exactly as it was logged.
+ */
+export function markExerciseDone(draft: SessionDraft, exerciseId: string): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({ ...entry, status: 'done', skipReason: null }));
+}
+
 export function resumeExercise(draft: SessionDraft, exerciseId: string): SessionDraft {
   return replace(draft, exerciseId, (entry) => ({
     ...entry,
