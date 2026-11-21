@@ -71,10 +71,10 @@ Branch `etapa-3/calendario-e-progresso`.
 
 Branch `etapa-4/fases`.
 
-- Semanas, progressão por semana, repetir e adiantar semana
-- Fechamento sem IA: avaliação final, comentário, relatório calculado em código
-- Aceite de fase proposta, Realtime e aviso de fase nova
-- Diário da fase
+- [x] Semanas, progressão por semana, repetir e adiantar semana
+- [x] Fechamento sem IA: avaliação final, comentário, relatório calculado em código
+- [x] Aceite de fase proposta, Realtime e aviso de fase nova
+- [x] Diário da fase
 
 ## Etapa 5: notificações e configurações
 
