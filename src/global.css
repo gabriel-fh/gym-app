@@ -5,37 +5,29 @@
 /* Mirrors src/theme/tokens.ts. Change both together: tokens.test.ts compares them. */
 @layer base {
   :root {
-    --color-background: 244 242 236;
+    --color-background: 242 242 247;
     --color-surface: 255 255 255;
-    --color-surface-muted: 233 229 219;
-    --color-border: 220 216 205;
-    --color-text: 16 17 19;
-    --color-text-muted: 93 95 99;
+    --color-surface-muted: 232 232 237;
+    --color-border: 220 220 226;
+    --color-text: 17 17 20;
+    --color-text-muted: 109 109 115;
     --color-accent: 255 79 31;
     --color-accent-fill: 217 59 18;
     --color-on-accent: 255 246 242;
-    --color-ink: 16 17 19;
-    --color-ink-muted: 36 39 44;
-    --color-on-ink: 243 241 234;
-    --color-on-ink-muted: 154 156 161;
-    --color-danger: 180 35 24;
-    --color-success: 21 112 74;
+    --color-danger: 217 45 32;
+    --color-success: 18 122 70;
   }
 
   .dark:root {
     --color-background: 16 17 19;
-    --color-surface: 26 28 32;
-    --color-surface-muted: 36 39 44;
-    --color-border: 47 50 56;
+    --color-surface: 27 28 32;
+    --color-surface-muted: 38 39 45;
+    --color-border: 48 49 56;
     --color-text: 243 241 234;
-    --color-text-muted: 154 156 161;
+    --color-text-muted: 154 155 161;
     --color-accent: 255 79 31;
     --color-accent-fill: 217 59 18;
     --color-on-accent: 255 246 242;
-    --color-ink: 32 35 41;
-    --color-ink-muted: 42 46 53;
-    --color-on-ink: 243 241 234;
-    --color-on-ink-muted: 154 156 161;
     --color-danger: 255 138 122;
     --color-success: 95 191 139;
   }

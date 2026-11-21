@@ -73,7 +73,7 @@ export function Button({
       style={{ height: height[size] }}
       className={`flex-row items-center justify-center gap-2.5 rounded-md ${
         fullWidth ? 'w-full px-6' : variant === 'ghost' ? 'self-start px-0' : 'self-start px-5'
-      } ${inactive ? 'bg-surface-muted' : container[variant]}`}
+      } ${inactive ? 'bg-background' : container[variant]}`}
     >
       {loading ? (
         <ActivityIndicator color={tint} />

@@ -1,182 +1,148 @@
 # Design
 
-The world is a **ledger of iron**. The app mark is a tally: four strokes and a
-fifth that crosses them, the way a set is counted on a wall. Everything else
-follows from that gesture. The app is a counting surface in a room with weights
-in it, read at arm's length with chalk on the hands, not a card feed.
+Um app de treino para uma pessoa só, usado com o celular no chão a um metro e meio.
+A tela serve a tarefa. Nada aqui existe para ser admirado.
 
-Mode: **Operate**. The screen serves the task. Expression lives in precision, in
-the numerals and in one accent used as a stroke.
+A versão anterior deste arquivo foi descartada: era prosa justificando escolhas que
+não funcionavam na tela, e algumas delas viraram defeito (um bloco preto no tema
+claro, texto preto sobre preto, nove tamanhos de fonte espalhados pelo app).
 
-## What this world refuses
+## Cor
 
-These are the habits the first pass fell into, listed so they do not come back.
+Os valores vivem em `src/theme/tokens.ts`. `src/global.css` repete os mesmos valores
+como variáveis CSS para o NativeWind, e `src/theme/tokens.test.ts` quebra se os dois
+divergirem. Nunca escreva um hex solto num componente.
 
-- **The small upper-case letter-spaced label.** It is the clearest single tell of
-  a generated interface. Groups and fields are named in sentence case at 14.
-- Pill-shaped everything. The corner is 6 for a control, 12 for a card, 16 at the
-  most. Nothing in the app is a blob.
-- **Hairlines as texture, and borders as elevation.** A surface is separated from
-  the ground by a step in tone. The only rules left are the ones inside a grouped
-  table, which is a table and keeps a table's conventions.
-- A screen made of label-and-value text rows with nothing drawn on it. A workout
-  shows the still of each movement.
-- **Ember under a letter.** Open ember with near-black on it reads as a hazard
-  sign. The signal never carries text; the closed-down fill does.
-- A row of identical abstract marks standing in for information. The week is
-  dates, the way a calendar is read.
-- A border under a shadow, and shadows on things at rest.
-- **A coloured edge across the top of a card.** A four-pixel ember stripe is a
-  border doing a signal's job, and it put three oranges on one card: the stripe,
-  the letter block and the word. The day's block is the ink field; that is the
-  whole mark.
-- **The round filled tile behind a row's icon.** It made every settings row 72 dp
-  tall and said nothing the label did not. A drawn glyph in the icon slot, at the
-  muted tone.
-- **An empty state built from a tile, a heading and a row of icon bullets.** It is
-  ornament standing where the content will be. Say what the screen will hold.
-- **A greeting.** This is a tool with one user, who knows his own name.
-- The same thing said twice on one screen at two sizes.
-- The project's own plan in the interface. No stage numbers, no roadmap.
-- Nested cards.
-
-## Color
-
-Tokens live in `src/theme/tokens.ts` and are mirrored into `src/global.css`;
-`src/theme/tokens.test.ts` fails if the two drift.
-
-| Role | Light | Dark |
+| Papel | Claro | Escuro |
 | --- | --- | --- |
-| background | Paper `#F4F2EC` | Iron `#101113` |
-| surface | `#FFFFFF` | `#191B1E` |
-| surfaceMuted | `#EAE7DF` | `#22252A` |
-| border | `#D9D6CC` | `#34373C` |
-| text | Iron `#101113` | Chalk `#F3F1EA` |
-| textMuted | `#5D5F63` | `#9A9CA1` |
-| accent | Ember `#FF4F1F` | Ember `#FF4F1F` |
-| accentFill | Ember Deep `#D93B12` | Ember Deep `#D93B12` |
+| background | `#F2F2F7` | `#101113` |
+| surface | `#FFFFFF` | `#1B1C20` |
+| surfaceMuted | `#E8E8ED` | `#26272D` |
+| border | `#DCDCE2` | `#303138` |
+| text | `#111114` | `#F3F1EA` |
+| textMuted | `#6D6D73` | `#9A9BA1` |
+| accent | `#FF4F1F` | `#FF4F1F` |
+| accentFill | `#D93B12` | `#D93B12` |
 | onAccent | `#FFF6F2` | `#FFF6F2` |
-| ink | Iron `#101113` | `#202329` |
-| inkMuted | `#24272C` | `#2A2E35` |
-| onInk | Chalk `#F3F1EA` | Chalk `#F3F1EA` |
-| onInkMuted | `#9A9CA1` | `#9A9CA1` |
+| danger | `#D92D20` | `#FF8A7A` |
+| success | `#127A46` | `#5FBF8B` |
 
-Ember is the only accent and it has two jobs that never swap.
+Regras:
 
-- **`accent` is the signal.** Today's date cell, the edge of the day that asks
-  something, a progress fill, the focused field's ring. It is always a shape and
-  there is never a letter on top of it.
-- **`accentFill` is the paint of the primary action.** The same hue closed down
-  until near-white on it reaches 4.4:1, which open ember never does without
-  resorting to near-black, and ember under near-black is a hazard sign.
+- **O fundo é quase branco, os blocos são brancos.** No tema claro o fundo é `#F2F2F7`
+  e os cartões são `#FFFFFF`. É o degrau de tom que separa um do outro: sem linha,
+  sem sombra, sem borda colorida.
+- **Nada de bloco preto no tema claro.** Um retângulo `#111114` numa página quase
+  branca não pertence ali. Peso vem de tamanho, de foto e da única ação em brasa.
+- **Brasa tem dois trabalhos que nunca trocam.** `accent` é sinal: o dia de hoje, o
+  preenchimento de progresso, o traço vivo. É sempre forma e nunca carrega letra.
+  `accentFill` é a tinta de uma ação ou de um bloco com letra em cima, porque
+  near-white sobre brasa aberta dá 2.9:1 e sobre a fechada dá 4.4:1.
+- **Um botão desativado recebe a cor do fundo**, não um cinza inventado.
+- **A marca do treino** (o quadrado com a letra A, B ou C) é `accentFill` quando é o
+  treino de hoje e `surfaceMuted` quando não é. Um quadrado preto sólido numa página
+  quase branca é um buraco, e briga com o bloco que deveria ser o alto da tela.
+- Os tokens `ink`, `onInk` e companhia foram apagados. Não existe campo escuro.
 
-A disabled action is not a faded accent: it is `surfaceMuted` with muted text.
+## Tipo
 
-**Ember never touches grey.** It is painted on a field, the ink block or the page
-ground, and what sits on it is near-white. An ember tile with a near-black glyph
-is a hazard sign, and an ember glyph on a grey tile goes muddy. Both are out.
+**Archivo**, uma família, quatro pesos, embutida no binário pelo plugin `expo-font`.
+É uma grotesca desenhada para sinalização e para texto pequeno, que são os dois
+trabalhos deste app.
 
-**The ink field is how the light theme gets weight.** The one block that carries
-a screen is painted in `ink`, so in the light theme the page has a dark thing on
-it rather than one more white rectangle, and the accent has somewhere to live
-that is not grey. In the dark theme `ink` sits a step above `surface`, so the
-same block still lifts off the ground.
+Cinco passos. Nenhum componente escreve um tamanho fora desta tabela, e um literal
+num `className` é defeito.
 
-## Type
-
-**Archivo**, one family, four weights, embedded in the binary by the `expo-font`
-plugin so the first frame is never a fallback face.
-
-It is a grotesque drawn for signage and for small text, which is exactly the two
-jobs this app has: a count read from the floor at a metre and a half, and a table
-of settings read in the hand. Its figures are lining, tabular and open. The face
-it replaced was a display grotesque that turned the 1 and the G into ornament at
-every size, and read as a designer's pick rather than a tool's.
-
-Five steps, far enough apart that the eye never has to measure: **56, 28, 19, 16,
-13**. The scale lives in `typeScale` and nothing in the app sets a size outside
-it. The components are in `src/components/ui/typography.tsx`.
-
-| Role | Size / line | Weight | Notes |
+| Papel | Tamanho / linha | Peso | Onde |
 | --- | --- | --- | --- |
-| Display | 56 / 58 | bold | tracking -2.2, tabular. One per screen, always a count |
-| Screen title | 28 / 32 | bold | tracking -0.8 |
-| Headline | 19 / 25 | semibold | tracking -0.3. Bold at this size shouts |
-| Body | 16 / 23 | regular | tracking -0.1 |
-| Caption | 13 / 18 | regular | |
-| Label | 13 / 18 | medium | sentence case, names a group or a field |
+| Display | 56 / 58 | bold | um por tela, sempre um número (o cronômetro) |
+| Título de tela | 28 / 32 | bold | o cabeçalho |
+| Headline | 18 / 24 | semibold | nomeia o bloco que abre |
+| Body | 16 / 22 | regular | o texto e o título de linha de lista |
+| Caption | 13 / 18 | regular | secundário, rótulo de grupo (medium) |
 
-A literal size in a `className` is a defect. The one earlier pass left nine sizes
-scattered across the app, which is how a scale stops being one.
+Todo número que o olho lê em coluna ou vê mudar é tabular.
 
-Every number the eye reads down a column or watches change is tabular. The rest
-clock is the extreme case of the same rule.
+Tamanho grande sem motivo é o defeito mais caro aqui. Um nome numa linha de ajustes é
+16, não 20. Um rótulo de grupo é 13, não 14.
 
-## Shape and space
+## Medida
 
-- Radius: `sm` 6 for controls and rows, `md` 10 for cards and the primary
-  action, `lg` 14 at the most, `full` only for a chip.
-- Touch target 56 dp for anything pressed during a workout, 48 dp minimum
-  elsewhere, 8 dp between targets.
-- Screen gutter 20. Gap between blocks 24. Card padding 20.
-- The footer that holds the primary action is held by space, not by a rule.
+Vêm dos blocos de ajustes do próprio Reacticx, que acertam isso num telefone.
 
-## Signature elements
-
-- **The week** (`src/components/ui/day-strip.tsx`). Seven dates, the way a gym
-  app is read: the day of the month in a cell whose fill says what the day is.
-  Ink for a day trained, ember for today, surface for what is still ahead, bare
-  for rest. How full the cell is carries the state, so none of it rests on
-  colour. Above it, the week's count in the display step: **0 / 5**.
-- **The still of the movement** (`src/components/ui/exercise-thumb.tsx`). Every
-  exercise on the day's card carries its photograph from the private bucket,
-  signed in one batch. Three of the catalogue's exercises have no match in the
-  open set and show a drawn mark, never a broken frame.
-- **The letter of the workout** (`src/components/ui/workout-badge.tsx`). A, B or
-  C in a filled block, ember on the ink field and ink on the page ground. It is
-  the workout's identity everywhere it appears.
-- **The step bars** (`src/components/ui/steps.tsx`). Strokes counting the
-  first-run flow.
-- **The icon block** (`src/components/ui/icon-badge.tsx`). A drawn icon on a
-  square. It replaces illustration, which this world does not have.
-
-## Icons
-
-`@expo/vector-icons/MaterialCommunityIcons`, one family across the app, one
-weight. No emoji, ever, and no unicode glyph standing in for an icon.
-
-## Motion
-
-Only to explain a change of state, 150 to 250 ms, and reduced motion is honored.
-The splash hands over to the app by drawing the mark bar by bar; nothing else in
-the app has an entrance.
-
-## Components from Reacticx
-
-Copied into `src/components/ui/reacticx` and adapted to these tokens. The code is
-ours now. Only a component that does a job enters; decoration does not.
-
-| Component | Why it is here |
+| | |
 | --- | --- |
-| `list` | Grouped rows with icon, value and chevron. It is the whole of Perfil: about you, alarm, appearance, account. Adapted: 56 dp rows, radius 10, our palette and scale, tabular values, the iOS shadow removed, and the hairline around the card removed in favour of the tone step the rest of the app uses. |
-| `progress` | The phase's week progress. |
-| `circular-progress` | The rest ring in stage 2. |
-| `segmented-control` | The settings picker in stage 5. |
-| `check-box` | The warmup checklist in stage 2. |
-| `Shimmer` | Skeletons while data loads, instead of a spinner. |
-| `Toast` | Transient feedback that does not interrupt. |
-| `rolling-counter` | Counts that change during a session. |
-| `icon-tile`, `squircle-view` | Pulled in as dependencies of the above. |
+| Altura de linha de lista | 50 |
+| Glifo numa linha | 19 |
+| Vão entre glifo e texto | 13 |
+| Padding lateral de linha | 16 |
+| Padding de cartão | 16 |
+| Raio de cartão | 20 |
+| Raio de controle | 14 |
+| Raio de campo e bloco pequeno | 8 |
+| Vão entre seções | 26 |
+| Alvo de toque na sessão de treino | 56 no mínimo |
 
-`docs/reacticx-catalogo.md` maps the whole registry, all 165 of them, with what
-each one is and whether it has a job here. It is read before any new component is
-written.
+## Ícones
 
-ESLint keeps its full rule set on everything this project writes; the registry
-folder turns off the rules that fight Reanimated's shared-value idiom, and
-`eslint.config.js` says why.
+`@expo/vector-icons/MaterialCommunityIcons`, uma família no app inteiro, um peso.
+Numa linha de lista o ícone é um glifo solto em `textMuted`, nunca um ladrilho
+redondo com fundo. Sem emoji e sem glifo unicode fazendo papel de ícone.
 
-## States
+## O que este app não faz
 
-Every screen draws loading, empty, error and offline. An empty state teaches what
-the screen will hold rather than saying there is nothing here.
+Cada item aqui já esteve no app e foi removido porque na tela não funcionava.
+
+- Bloco preto no tema claro.
+- Borda colorida atravessando o topo de um cartão.
+- Ladrilho redondo e cinza atrás do ícone de uma linha.
+- Hairline em volta de um bloco que já se separa por tom.
+- Sombra em coisa parada.
+- Cartão dentro de cartão.
+- Rótulo em caixa alta pequena com entre-letra aberto.
+- Saudação. É uma ferramenta, com um usuário, que sabe o próprio nome.
+- A mesma coisa dita duas vezes na mesma tela, em dois tamanhos.
+- Estado vazio feito de ladrilho, título e três bullets com ícone.
+- O plano do projeto dentro da interface: sem número de etapa, sem roadmap.
+- Mais de uma cor de destaque.
+
+## Movimento
+
+Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`
+sempre respeitado. O toque num cartão recua 1,5% com mola e dá um háptico leve, pelo
+`Pressable` do Reacticx. O splash entrega o app desenhando a marca barra por barra;
+fora isso nada tem entrada própria.
+
+## Componentes do Reacticx
+
+`docs/reacticx-catalogo.md` mapeia os 165 componentes do registro, o que cada um é e
+se tem trabalho aqui. **É lido antes de escrever qualquer componente novo.**
+
+Copiados e adaptados aos tokens em `src/components/ui/reacticx`:
+
+| Componente | Por que está aqui |
+| --- | --- |
+| `pressable` | O toque padrão do app: recuo e háptico. |
+| `list` | O Perfil inteiro. Adaptado às medidas acima e sem a borda que vinha do iOS. |
+| `switch` | Interruptores, no tamanho `sm`. |
+| `progress`, `circular-progress` | Progresso da fase e anel de descanso. |
+| `rolling-counter` | Contagens que mudam durante a sessão. |
+| `check-box` | Checklist de aquecimento. |
+| `segmented-control` | Seletor das configurações. |
+| `Shimmer` | Esqueleto de carregamento, no lugar de um spinner. |
+| `Toast` | Aviso que não interrompe. |
+| `icon-tile`, `squircle-view` | Dependências dos acima. |
+| `animated-theme-toggle` | Troca de tema no Perfil. |
+
+Componente decorativo não entra, mesmo existindo no registro.
+
+## Estados
+
+Toda tela desenha carregando, vazio, erro e sem conexão. Um estado vazio diz o que a
+tela vai guardar, em vez de dizer que não há nada.
+
+## Acessibilidade
+
+Claro e escuro recebem o mesmo cuidado, AA nos dois. O app precisa continuar usável
+com a fonte do sistema no tamanho máximo e com o TalkBack. Seleção e estado nunca
+dependem só de cor.

@@ -40,8 +40,8 @@ function meta(minutes: number | null, count: number): string {
 }
 
 /**
- * One workout of the week, in the carousel. The day's workout wears the ember letter;
- * the ink field is spent on the card below, which is the one that asks something.
+ * One workout of the week, in the carousel. The day's workout wears the ember letter
+ * and the others a quiet tile, so the eye finds today without reading.
  */
 function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: boolean }) {
   return (
@@ -49,7 +49,7 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
       className="w-52 gap-3 rounded-lg bg-surface p-4"
       accessibilityLabel={`Treino ${workout.code}, ${workout.name}`}
     >
-      <WorkoutBadge code={workout.code} size={34} onInk={isToday} />
+      <WorkoutBadge code={workout.code} size={34} today={isToday} />
 
       <Body className="font-medium" numberOfLines={2}>
         {workout.name}
@@ -131,16 +131,16 @@ export default function TodayScreen() {
           <Animated.View entering={enter(1)} className="gap-3">
             <Label>{strings.today.todayWorkout}</Label>
 
-            <Card tone="ink">
+            <Card>
               {workout ? (
                 <>
                   <View className="flex-row items-center gap-4">
-                    <WorkoutBadge code={workout.code} size={46} onInk />
+                    <WorkoutBadge code={workout.code} size={46} today />
                     <View className="flex-1 gap-0.5">
-                      <Headline className="text-on-ink" numberOfLines={2}>
+                      <Headline numberOfLines={2}>
                         {workout.name}
                       </Headline>
-                      <Caption className="text-on-ink-muted">
+                      <Caption>
                         {meta(workout.estimatedMinutes, workout.exercises.length)}
                       </Caption>
                     </View>
@@ -151,16 +151,16 @@ export default function TodayScreen() {
                       <View key={exercise.id} className="flex-row items-center gap-3.5">
                         <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={48} />
                         <View className="flex-1 gap-0.5">
-                          <Body className="text-on-ink" numberOfLines={1}>
+                          <Body numberOfLines={1}>
                             {exercise.name}
                           </Body>
-                          <Caption className="text-on-ink-muted">{exercise.prescription}</Caption>
+                          <Caption>{exercise.prescription}</Caption>
                         </View>
                       </View>
                     ))}
 
                     {workout.exercises.length > 3 ? (
-                      <Caption className="pl-[62px] text-on-ink-muted">
+                      <Caption className="pl-[62px]">
                         {`mais ${workout.exercises.length - 3}`}
                       </Caption>
                     ) : null}
@@ -173,20 +173,20 @@ export default function TodayScreen() {
                       disabled
                       onPress={() => undefined}
                     />
-                    <Caption className="text-center text-on-ink-muted">
+                    <Caption className="text-center">
                       {strings.today.soon}
                     </Caption>
                   </View>
                 </>
               ) : (
                 <View className="flex-row items-center gap-4">
-                  <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} onInk />
+                  <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} />
                   <View className="flex-1 gap-0.5">
-                    <Headline className="text-on-ink">
+                    <Headline>
                       {data.item?.title ?? strings.today.restDay}
                     </Headline>
                     {data.item?.notes ? (
-                      <Caption className="text-on-ink-muted">{data.item.notes}</Caption>
+                      <Caption>{data.item.notes}</Caption>
                     ) : null}
                   </View>
                 </View>

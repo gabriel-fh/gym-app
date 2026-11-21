@@ -27,8 +27,8 @@ const CELL: Record<DayState, string> = {
   missed: 'bg-transparent',
 };
 
-// A day that owed a workout and did not get one keeps its number in full ink; a rest
-// day recedes. The difference is weight, not hue.
+// A day that owed a workout and did not get one keeps its number at full strength; a
+// rest day recedes. The difference is weight, not hue.
 const NUMBER: Record<DayState, string> = {
   done: 'text-background',
   today: 'text-on-accent',

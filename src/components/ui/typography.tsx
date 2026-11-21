@@ -17,6 +17,20 @@ function step(name: Step) {
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 /**
+ * A palette class passed in by the caller has to beat the component's own, and in
+ * NativeWind the winner is decided by the order the rules land in the sheet, not by
+ * the order of the string. So the default is dropped when the caller names a colour.
+ * Without this an override lost to the component's own class and the line rendered
+ * black on black.
+ */
+const PALETTE =
+  /(^|\s)text-(text|text-muted|on-accent|accent|accent-fill|danger|success|background|surface)(\s|$)/;
+
+function tone(fallback: string, className: string): string {
+  return PALETTE.test(className) ? className : `${fallback} ${className}`;
+}
+
+/**
  * The one count a screen is built around: the rest clock, the week's tally. One per
  * screen, never two, and always a number.
  */
@@ -24,7 +38,7 @@ export function Display({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('display'), TABULAR, style]}
-      className={`font-bold text-text ${className}`}
+      className={`font-bold ${tone('text-text', className)}`}
       {...rest}
     />
   );
@@ -35,7 +49,7 @@ export function ScreenTitle({ className = '', style, ...rest }: Props) {
     <Text
       accessibilityRole="header"
       style={[step('title'), style]}
-      className={`font-bold text-text ${className}`}
+      className={`font-bold ${tone('text-text', className)}`}
       {...rest}
     />
   );
@@ -46,7 +60,7 @@ export function Headline({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('headline'), style]}
-      className={`font-semibold text-text ${className}`}
+      className={`font-semibold ${tone('text-text', className)}`}
       {...rest}
     />
   );
@@ -60,7 +74,7 @@ export function Label({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('caption'), style]}
-      className={`font-medium text-text-muted ${className}`}
+      className={`font-medium ${tone('text-text-muted', className)}`}
       {...rest}
     />
   );
@@ -68,7 +82,11 @@ export function Label({ className = '', style, ...rest }: Props) {
 
 export function Body({ className = '', style, ...rest }: Props) {
   return (
-    <Text style={[step('body'), style]} className={`font-sans text-text ${className}`} {...rest} />
+    <Text
+      style={[step('body'), style]}
+      className={`font-sans ${tone('text-text', className)}`}
+      {...rest}
+    />
   );
 }
 
@@ -76,7 +94,7 @@ export function Muted({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('body'), style]}
-      className={`font-sans text-text-muted ${className}`}
+      className={`font-sans ${tone('text-text-muted', className)}`}
       {...rest}
     />
   );
@@ -86,7 +104,7 @@ export function Caption({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('caption'), style]}
-      className={`font-sans text-text-muted ${className}`}
+      className={`font-sans ${tone('text-text-muted', className)}`}
       {...rest}
     />
   );
@@ -94,7 +112,5 @@ export function Caption({ className = '', style, ...rest }: Props) {
 
 /** Any number the eye reads down a column or watches change. */
 export function Numeral({ className = '', style, ...rest }: Props) {
-  return (
-    <Text style={[TABULAR, style]} className={`font-bold text-text ${className}`} {...rest} />
-  );
+  return <Text style={[TABULAR, style]} className={`font-bold ${tone('text-text', className)}`} {...rest} />;
 }

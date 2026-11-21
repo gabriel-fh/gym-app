@@ -22,7 +22,7 @@ export function EmptyState({ title, body, items }: Props) {
       </View>
 
       {items?.length ? (
-        <View className="gap-3 rounded-lg bg-surface p-5">
+        <View className="gap-3 rounded-lg bg-surface p-4">
           {items.map((item) => (
             <Body key={item} className="text-text-muted">
               {item}

@@ -35,7 +35,7 @@ function pad(value: number): string {
  */
 function RowIcon({ name }: { name: IconName }) {
   const colors = useThemeColors();
-  return <MaterialCommunityIcons name={name} size={21} color={colors.textMuted} />;
+  return <MaterialCommunityIcons name={name} size={19} color={colors.textMuted} />;
 }
 
 export default function ProfileScreen() {
@@ -48,7 +48,6 @@ export default function ProfileScreen() {
 
   const settings = parseSettings(profile?.settings);
   const reminder = `${pad(settings.reminderHour)}:${pad(settings.reminderMinute)}`;
-  const name = profile?.display_name?.trim() || strings.tabs.profile;
   const program = today.data?.program ?? null;
   const followsSystem = preference === 'system';
 
@@ -66,22 +65,20 @@ export default function ProfileScreen() {
     : null;
 
   return (
-    <Screen title={name} subtitle={session?.user.email ?? undefined}>
-      <View className="gap-2 rounded-lg bg-ink p-5">
-        <Label className="text-on-ink-muted">{strings.today.phase}</Label>
+    <Screen title={strings.tabs.profile}>
+      <View className="gap-1.5 rounded-lg bg-surface p-4">
+        <Label>{strings.today.phase}</Label>
 
-        <Headline className="text-on-ink" numberOfLines={2}>
-          {program?.name ?? strings.profile.noPhase}
-        </Headline>
+        <Headline numberOfLines={2}>{program?.name ?? strings.profile.noPhase}</Headline>
 
         {program ? (
-          <View className="flex-row items-baseline justify-between gap-4 pt-2">
-            <Body className="text-on-ink" style={{ fontVariant: ['tabular-nums'] }}>
+          <View className="flex-row items-baseline justify-between gap-4 pt-1.5">
+            <Body style={{ fontVariant: ['tabular-nums'] }}>
               {strings.today.weekOf
                 .replace('%s', String(today.data?.weekNumber ?? 1))
                 .replace('%s', String(program.weeks))}
             </Body>
-            <Caption className="text-on-ink-muted">{span}</Caption>
+            <Caption>{span}</Caption>
           </View>
         ) : null}
       </View>
@@ -173,6 +170,7 @@ export default function ProfileScreen() {
                 </List.Item.Subtitle>
               </List.Item.Content>
               <Switch
+                size="sm"
                 checked={followsSystem}
                 onCheckedChange={(checked) => applyTheme(checked ? 'system' : scheme)}
                 theme={scheme}
@@ -199,7 +197,7 @@ export default function ProfileScreen() {
                   <AnimatedThemeToggle
                     isDark={preference === 'dark'}
                     onToggle={() => applyTheme(preference === 'dark' ? 'light' : 'dark')}
-                    size={28}
+                    size={22}
                     color={colors.text}
                   />
                 </List.Item>
@@ -211,6 +209,18 @@ export default function ProfileScreen() {
         <List.Section>
           <List.Section.Title>{strings.profile.account}</List.Section.Title>
           <List.Section.Content>
+            <List.Item>
+              <List.Item.Icon>
+                <RowIcon name="email-outline" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.auth.email}</List.Item.Title>
+                <List.Item.Subtitle numberOfLines={1}>
+                  {session?.user.email ?? '-'}
+                </List.Item.Subtitle>
+              </List.Item.Content>
+            </List.Item>
+            <List.Separator />
             <List.Item>
               <List.Item.Icon>
                 <RowIcon name="calendar-outline" />
@@ -227,7 +237,7 @@ export default function ProfileScreen() {
             <List.Separator />
             <List.Item destructive onPress={signOut}>
               <List.Item.Icon>
-                <MaterialCommunityIcons name="logout" size={21} color={colors.danger} />
+                <MaterialCommunityIcons name="logout" size={19} color={colors.danger} />
               </List.Item.Icon>
               <List.Item.Content>
                 <List.Item.Title>{strings.auth.signOut}</List.Item.Title>

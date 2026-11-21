@@ -26,11 +26,6 @@ export type SemanticColors = {
   /** Fills that carry text. Never the signal itself. */
   accentFill: string;
   onAccent: string;
-  /** The field the one block that matters is painted with. */
-  ink: string;
-  inkMuted: string;
-  onInk: string;
-  onInkMuted: string;
   danger: string;
   success: string;
 };
@@ -38,52 +33,39 @@ export type SemanticColors = {
 /**
  * Ember is the only accent, and it has two jobs that never swap. As `accent` it is a
  * signal: today, progress, the live stroke, always as shape, never under a letter. As
- * `accentFill` it is the closed-down tone that a primary action is painted with, and the
- * text on it is near-white, because ember under black reads as a hazard sign.
+ * `accentFill` it is the closed-down tone that carries near-white text at 4.4:1.
  */
 export const colors: Record<ColorSchemeName, SemanticColors> = {
   light: {
-    background: brand.paper,
+    // Near white, not white: the cards are the white things and they have to lift off
+    // something. Taken from the Reacticx settings blocks, which get this exactly right.
+    background: '#F2F2F7',
     surface: '#FFFFFF',
-    surfaceMuted: '#E9E5DB',
-    border: '#DCD8CD',
-    text: brand.iron,
-    textMuted: '#5D5F63',
+    surfaceMuted: '#E8E8ED',
+    border: '#DCDCE2',
+    text: '#111114',
+    textMuted: '#6D6D73',
     accent: brand.ember,
     accentFill: brand.emberDeep,
     onAccent: '#FFF6F2',
-    ink: brand.iron,
-    inkMuted: '#24272C',
-    onInk: brand.chalk,
-    onInkMuted: '#9A9CA1',
-    danger: '#B42318',
-    success: '#15704A',
+    danger: '#D92D20',
+    success: '#127A46',
   },
   dark: {
     background: brand.iron,
-    surface: '#1A1C20',
-    surfaceMuted: '#24272C',
-    border: '#2F3238',
+    surface: '#1B1C20',
+    surfaceMuted: '#26272D',
+    border: '#303138',
     text: brand.chalk,
-    textMuted: '#9A9CA1',
+    textMuted: '#9A9BA1',
     accent: brand.ember,
     accentFill: brand.emberDeep,
     onAccent: '#FFF6F2',
-    ink: '#202329',
-    inkMuted: '#2A2E35',
-    onInk: brand.chalk,
-    onInkMuted: '#9A9CA1',
     danger: '#FF8A7A',
     success: '#5FBF8B',
   },
 };
 
-/**
- * Archivo. A grotesque drawn for signage and for small text, which is the two jobs this
- * app has: a count read from the floor at a metre and a half, and a table of settings
- * read in the hand. Its figures are lining, tabular and open, where a display grotesque
- * turns the 1 and the G into ornament.
- */
 export const fontFamily = {
   regular: 'Archivo_400Regular',
   medium: 'Archivo_500Medium',
@@ -92,12 +74,12 @@ export const fontFamily = {
 } as const;
 
 export const radius = {
-  /** Inputs, rows and blocks. */
-  sm: 6,
-  /** Cards and the primary action. */
-  md: 12,
-  /** The widest a surface goes; nothing in the app is a blob. */
-  lg: 16,
+  /** Inputs, rows and small blocks. */
+  sm: 8,
+  /** Controls and the primary action. */
+  md: 14,
+  /** Cards. */
+  lg: 20,
   /** Chips, day cells and counters only, never a full-width control. */
   full: 999,
 } as const;
@@ -110,9 +92,9 @@ export const radius = {
 export const typeScale = {
   display: { size: 56, lineHeight: 58, tracking: -2.2 },
   title: { size: 28, lineHeight: 32, tracking: -0.8 },
-  headline: { size: 19, lineHeight: 25, tracking: -0.3 },
-  body: { size: 16, lineHeight: 23, tracking: -0.1 },
-  caption: { size: 13, lineHeight: 18, tracking: 0 },
+  headline: { size: 18, lineHeight: 24, tracking: -0.4 },
+  body: { size: 16, lineHeight: 22, tracking: -0.3 },
+  caption: { size: 13, lineHeight: 18, tracking: -0.1 },
 } as const;
 
 /** Touch targets in the session screen never go below this. */

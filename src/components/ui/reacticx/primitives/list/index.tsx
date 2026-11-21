@@ -334,10 +334,10 @@ const styles = StyleSheet.create({
     gap: LIST_SECTION_GAP,
   },
   section: {
-    gap: 6,
+    gap: 9,
   },
   sectionTitle: {
-    fontFamily: fontFamily.medium,
+    fontFamily: fontFamily.semibold,
     fontSize: typeScale.caption.size,
     lineHeight: typeScale.caption.lineHeight,
     paddingLeft: 2,
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   title: {
-    fontFamily: fontFamily.medium,
+    fontFamily: fontFamily.regular,
     fontSize: typeScale.body.size,
     lineHeight: typeScale.body.lineHeight,
     letterSpacing: typeScale.body.tracking,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   },
   value: {
     fontFamily: fontFamily.regular,
-    fontSize: typeScale.body.size,
+    fontSize: 15,
     // Values are read down a column: 18:30 under 178 under 74,5.
     fontVariant: ["tabular-nums"],
     textAlign: "right",

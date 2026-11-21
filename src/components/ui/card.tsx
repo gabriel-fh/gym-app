@@ -7,12 +7,6 @@ type Props = {
   children: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
-  /**
-   * The one block that carries the screen. It is painted in the ink field, which in
-   * the light theme makes it the dark thing on the page rather than one more white
-   * rectangle, and gives the accent somewhere to live that is not grey.
-   */
-  tone?: 'surface' | 'ink';
   className?: string;
 };
 
@@ -25,19 +19,20 @@ const PRESS = { scale: 0.985, useSpring: true, damping: 18, stiffness: 320 } as 
 /**
  * A surface is separated from the ground by a step in tone, never by a line, never by
  * a shadow and never by a coloured edge across its top. Cards do not nest.
+ *
+ * There is one card treatment, not two. The dark field that used to mark the block
+ * that matters put a black slab on a paper page, and what it marked it also hid.
+ * Weight comes from size, from the photographs and from the one ember action.
  */
 export function Card({
   children,
   onPress,
   accessibilityLabel,
-  tone = 'surface',
   className = '',
 }: Props) {
   const body = (
-    <View
-      className={`overflow-hidden rounded-lg ${tone === 'ink' ? 'bg-ink' : 'bg-surface'} ${className}`}
-    >
-      <View className="gap-4 p-5">{children}</View>
+    <View className={`overflow-hidden rounded-lg bg-surface ${className}`}>
+      <View className="gap-4 p-4">{children}</View>
     </View>
   );
 
