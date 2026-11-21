@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useThemeColors } from '@/theme';
 import { minTouchTarget } from '@/theme/tokens';
@@ -23,6 +23,12 @@ type Props<Value extends string> = {
    * sheet, where ten options have to fit above the keyboard and the labels are a word.
    */
   size?: 'tile' | 'chip';
+  /**
+   * Chips on one line that scrolls sideways. Six long names wrapped over four rows
+   * push what they filter off the screen, and a filter below its own chart is not a
+   * filter any more.
+   */
+  scroll?: boolean;
 };
 
 /**
@@ -38,9 +44,64 @@ export function Choice<Value extends string>({
   label,
   columns = 2,
   size = 'tile',
+  scroll = false,
 }: Props<Value>) {
   const colors = useThemeColors();
   const chip = size === 'chip';
+
+  const items = options.map((option) => {
+    const isSelected = selected.includes(option.value);
+
+    return (
+      <Pressable
+        key={option.value}
+        accessibilityRole={multiple ? 'checkbox' : 'radio'}
+        accessibilityState={{ checked: isSelected }}
+        accessibilityLabel={option.label}
+        onPress={() => onToggle(option.value)}
+        style={{ minHeight: chip ? 44 : minTouchTarget + 8 }}
+        className={`flex-row items-center px-4 ${
+          chip
+            ? 'gap-2 rounded-full bg-surface-muted'
+            : `gap-3 rounded-sm bg-surface ${columns === 1 ? 'w-full' : 'grow basis-[45%]'}`
+        } ${isSelected ? 'border-[1.5px] border-accent' : 'border border-border'}`}
+      >
+        {option.icon ? (
+          <MaterialCommunityIcons
+            name={option.icon}
+            size={chip ? 18 : 22}
+            color={isSelected ? colors.text : colors.textMuted}
+          />
+        ) : null}
+
+        <Text
+          className={`text-text ${chip ? '' : 'flex-1'} ${
+            isSelected ? 'font-bold' : 'font-medium'
+          }`}
+        >
+          {option.label}
+        </Text>
+
+        {isSelected && !chip ? (
+          <MaterialCommunityIcons name="check" size={18} color={colors.accent} />
+        ) : null}
+      </Pressable>
+    );
+  });
+
+  if (scroll) {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole={multiple ? undefined : 'radiogroup'}
+        accessibilityLabel={label}
+        contentContainerStyle={{ gap: 8, paddingRight: 16 }}
+      >
+        {items}
+      </ScrollView>
+    );
+  }
 
   return (
     <View
@@ -48,45 +109,7 @@ export function Choice<Value extends string>({
       accessibilityLabel={label}
       className={`flex-row flex-wrap ${chip ? 'gap-2' : 'gap-3'}`}
     >
-      {options.map((option) => {
-        const isSelected = selected.includes(option.value);
-
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole={multiple ? 'checkbox' : 'radio'}
-            accessibilityState={{ checked: isSelected }}
-            accessibilityLabel={option.label}
-            onPress={() => onToggle(option.value)}
-            style={{ minHeight: chip ? 44 : minTouchTarget + 8 }}
-            className={`flex-row items-center px-4 ${
-              chip
-                ? 'gap-2 rounded-full bg-surface-muted'
-                : `gap-3 rounded-sm bg-surface ${columns === 1 ? 'w-full' : 'grow basis-[45%]'}`
-            } ${isSelected ? 'border-[1.5px] border-accent' : 'border border-border'}`}
-          >
-            {option.icon ? (
-              <MaterialCommunityIcons
-                name={option.icon}
-                size={chip ? 18 : 22}
-                color={isSelected ? colors.text : colors.textMuted}
-              />
-            ) : null}
-
-            <Text
-              className={`text-text ${chip ? '' : 'flex-1'} ${
-                isSelected ? 'font-bold' : 'font-medium'
-              }`}
-            >
-              {option.label}
-            </Text>
-
-            {isSelected && !chip ? (
-              <MaterialCommunityIcons name="check" size={18} color={colors.accent} />
-            ) : null}
-          </Pressable>
-        );
-      })}
+      {items}
     </View>
   );
 }

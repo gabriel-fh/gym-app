@@ -242,6 +242,7 @@ export default function ProgressScreen() {
         {histories.length > 0 ? (
           <Choice
             size="chip"
+            scroll
             label={strings.progress.byExercise}
             options={histories.map((entry) => ({ value: entry.exerciseId, label: entry.name }))}
             selected={history ? [history.exerciseId] : []}
