@@ -31,6 +31,8 @@ export type PhaseDetail = {
   closedAt: string | null;
   /** The report written when the phase closed. */
   report: PhaseReport | null;
+  /** What the coach said about the phase, once it was asked. */
+  reviewSummary: string | null;
   /** Items of the final assessment, and how many of them were answered. */
   finalDone: number;
   finalTotal: number;
@@ -65,7 +67,7 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
         return null;
       }
 
-      const [workouts, schedule, sessions, report, items, finals] = await Promise.all([
+      const [workouts, schedule, sessions, report, items, review, finals] = await Promise.all([
         supabase
           .from('program_workouts')
           .select('id, program_workout_exercises(id, sets)')
@@ -89,6 +91,11 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
           .from('program_assessment_items')
           .select('key', { count: 'exact', head: true })
           .eq('program_id', program.id),
+        supabase
+          .from('phase_reviews')
+          .select('coach_summary, status')
+          .eq('program_id', program.id)
+          .maybeSingle(),
         supabase
           .from('assessment_results')
           .select('item_key')
@@ -155,6 +162,7 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
         over: daysBetween(today, program.ends_on) < 0,
         closedAt: report.data?.created_at ?? null,
         report: parseReport(report.data?.report),
+        reviewSummary: review.data?.coach_summary ?? null,
         finalDone: (finals.data ?? []).length,
         finalTotal: items.count ?? 0,
       };

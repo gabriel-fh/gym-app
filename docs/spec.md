@@ -45,6 +45,28 @@ Travadas pelo SDK via `npx expo install`. Conferidas em 21/11/2026.
 - expo-updates, expo-file-system e expo-sharing: atualização pelo ar e exportação em JSON
 - @supabase/supabase-js
 
+## IA
+
+Duas Edge Functions, as duas com `verify_jwt`, as duas lendo o treino pela RLS do próprio
+usuário e escrevendo o que ele não pode escrever com a chave de serviço.
+
+- `coach-chat`: conversa com streaming. Contexto compacto (fase, últimos treinos, melhores
+  séries, problemas), 20 turnos de histórico e teto de 40 mensagens por dia, contado em
+  `ai_usage`.
+- `phase-review`: lê o relatório que o app calculou ao fechar a fase e devolve o veredito em
+  saída estruturada (`output_config.format`), que vira o `coach_summary` da `phase_reviews`.
+- Modelo `claude-opus-5-5` nas duas, com o custo de cada chamada gravado em `ai_usage`.
+- A chave `ANTHROPIC_API_KEY` é secret do projeto no Supabase e nunca entra no repositório
+  nem no bundle. Sem ela as funções respondem 503 e o app diz isso na tela.
+
+## Advisors aceitos
+
+- `SECURITY DEFINER` chamável por usuário autenticado em `close_phase`, `set_program_status`
+  e `set_program_week_offset`: é o desenho. Programa é só leitura pela RLS, e essas três são
+  a única porta de escrita, cada uma conferindo o dono e a transição.
+- MFA com poucas opções: conta única, pessoal, sem convidados.
+- Proteção contra senha vazada desligada: ligar no painel do Supabase, em Authentication.
+
 ## Riscos conhecidos
 
 **NativeWind no SDK 58.** A versão estável 4.2.7 é de setembro de 2026 e é testada

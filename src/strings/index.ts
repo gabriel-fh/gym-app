@@ -327,6 +327,23 @@ export const strings = {
     empty: 'Nenhuma fase ativa.',
     emptyBody: 'Quando uma fase começar, o progresso dela aparece aqui.',
   },
+  coach: {
+    placeholder: 'Pergunte ao coach',
+    send: 'Enviar',
+    empty: 'O coach lê o seu treino de verdade: as séries, os problemas e a fase em curso.',
+    emptyHint: 'Pergunte sobre forma, progressão, dor ou o que fazer no dia.',
+    thinking: 'Pensando',
+    failed: 'Não deu para falar com o coach.',
+    limit: 'O limite de hoje acabou. Volte amanhã.',
+    noKey: 'O coach ainda não está ligado nesta conta.',
+  },
+  review: {
+    title: 'Avaliação da fase',
+    hint: 'O coach lê o relatório e diz o que mudar na próxima.',
+    ask: 'Pedir a avaliação',
+    asking: 'Avaliando',
+    failed: 'Não deu para avaliar a fase agora.',
+  },
   settings: {
     title: 'Configurações',
     open: 'Lembrete, descanso, permissões e dados',
