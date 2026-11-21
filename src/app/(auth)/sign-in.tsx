@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
@@ -106,9 +106,11 @@ export default function SignInScreen() {
         </Text>
       ) : null}
 
-      <Link href="/forgot-password" className="py-3 font-medium text-base text-text-muted">
-        {strings.auth.forgotPassword}
-      </Link>
+      <Button
+        label={strings.auth.forgotPassword}
+        variant="ghost"
+        onPress={() => router.push('/forgot-password')}
+      />
     </Screen>
   );
 }

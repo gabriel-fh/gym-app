@@ -13,8 +13,8 @@ type Props<Value extends string> = {
 };
 
 /**
- * A row of large tappable options. Selection is marked by fill and by a border,
- * never by color alone.
+ * A row of large tappable options. Selection is marked by a thicker border and by
+ * weight, never by color alone, and it never borrows the fill of the primary action.
  */
 export function Choice<Value extends string>({
   options,
@@ -40,15 +40,15 @@ export function Choice<Value extends string>({
             accessibilityLabel={option.label}
             onPress={() => onToggle(option.value)}
             style={{ minHeight: minTouchTarget }}
-            className={`grow basis-[45%] items-center justify-center rounded-md border px-4 active:opacity-80 ${
-              isSelected ? 'border-accent bg-accent' : 'border-border bg-surface'
+            className={`grow basis-[45%] items-center justify-center rounded-md px-4 active:opacity-80 ${
+              isSelected
+                ? 'border-2 border-accent bg-surface'
+                : 'border border-border bg-surface'
             }`}
           >
-            <Text
-              className={`text-center font-medium text-base ${
-                isSelected ? 'text-on-accent' : 'text-text'
-              }`}
-            >
+            <Text className={`text-center text-base text-text ${
+              isSelected ? 'font-bold' : 'font-medium'
+            }`}>
               {option.label}
             </Text>
           </Pressable>

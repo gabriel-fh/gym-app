@@ -29,8 +29,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-    setProfile(data ?? null);
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (error) {
+      setProfile(null);
+      return;
+    }
+
+    if (data) {
+      setProfile(data);
+      return;
+    }
+
+    // The signup trigger normally writes this row. If it is missing, the account
+    // would be stranded with nowhere to go, so the app creates it.
+    const created = await supabase
+      .from('profiles')
+      .insert({ id: userId })
+      .select('*')
+      .maybeSingle();
+
+    setProfile(created.data ?? null);
   }, []);
 
   useEffect(() => {
