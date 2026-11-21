@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
-import { signExerciseImages } from '@/features/exercises/media';
+import { SESSION_URL_SECONDS, signExerciseImages } from '@/features/exercises/media';
 import { supabase } from '@/lib/supabase';
 
 import { buildDraft, type OverrideRow, type WorkoutExerciseRow } from './build-draft';
@@ -92,7 +92,10 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
 
   const notes = Object.fromEntries((noteRows ?? []).map((row) => [row.exercise_id, row.text]));
 
-  const signed = await signExerciseImages(rows.map((row) => row.exercise.image_path));
+  const signed = await signExerciseImages(
+    rows.map((row) => row.exercise.image_path),
+    SESSION_URL_SECONDS,
+  );
 
   const imageUrls = Object.fromEntries(
     rows.map((row) => [

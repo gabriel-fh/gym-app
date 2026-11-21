@@ -148,11 +148,15 @@ A tela do exercício usa o `parallax-header` do Reacticx: a foto ocupa o topo in
 encolhe ao rolar e entrega uma navbar com o voltar e o nome. É a única tela do app com
 imagem de topo, que é o que esse componente pede.
 
-**O chão da navbar é a própria foto, borrada**, com um lavado do fundo por cima. O
-`HeaderNavBar` do registro é um `BlurView`, e no Android ele quase não borra o que está
-atrás: a barra virava um buraco transparente com um botão boiando, e com
+**O chão da navbar é a própria foto, borrada e escurecida**, com o nome em claro por
+cima. O `HeaderNavBar` do registro é um `BlurView`, e no Android ele quase não borra o
+que está atrás: a barra virava um buraco transparente com um botão boiando, e com
 `intensity={0}` ainda desenhava uma caixa escura. O blur aqui é o `blurRadius` do
-`expo-image`, aplicado na imagem, que é desenho e não efeito de superfície.
+`expo-image`, aplicado na imagem, que é desenho e não efeito de superfície, e o
+contraste vem de um véu escuro, não de uma película clara.
+
+As fotos são retrato, então o cabeçalho tem 340: mais baixo que isso corta a cabeça e
+os pés do movimento, que é a única coisa que a foto está ali para mostrar.
 
 **A marca de contagem é a marca do app fazendo o seu trabalho.** Uma barra por série,
 preenchida conforme a série entra, e o traço em brasa cruzando a fileira quando todas

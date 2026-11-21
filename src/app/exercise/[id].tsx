@@ -18,8 +18,11 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
-/** Enough for the still to read, short enough to leave the facts on the fold. */
-const HEADER_IMAGE_HEIGHT = 220;
+/**
+ * The stills are portrait, so a short header cuts the head and the feet off the
+ * movement, which is the one thing the picture is there to show.
+ */
+const HEADER_IMAGE_HEIGHT = 340;
 
 /** A fact about the exercise, in a block of its own, the way a gym app prints it. */
 function Fact({
@@ -138,9 +141,10 @@ export default function ExerciseScreen() {
   );
 
   /**
-   * The bar the header hands over to. Its ground is the exercise's own still, blurred:
-   * `expo-blur` on Android barely blurs what is behind it, which left the bar looking
-   * like a transparent hole with a floating button in it.
+   * The bar the header hands over to. Its ground is the exercise's own still, blurred
+   * and darkened, with the name in light on top: `expo-blur` on Android barely blurs
+   * what is behind it, so the blur is applied to the image itself and the contrast
+   * comes from a scrim rather than from a pale wash.
    */
   const navBar = (
     <View style={{ height: navHeight }} className="overflow-hidden">
@@ -153,16 +157,14 @@ export default function ExerciseScreen() {
         />
       ) : null}
 
-      <View
-        style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.82 }]}
-      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
 
       <View
         style={{ paddingTop: insets.top }}
         className="flex-1 flex-row items-center gap-3 px-5"
       >
         {back}
-        <Body numberOfLines={1} className="flex-1 font-medium">
+        <Body numberOfLines={1} className="flex-1 font-medium text-on-ink">
           {exercise.name}
         </Body>
       </View>
