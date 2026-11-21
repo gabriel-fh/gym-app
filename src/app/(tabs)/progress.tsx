@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { barRatioFor } from '@/features/progress/model';
 import { usePhases } from '@/features/progress/use-phases';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
@@ -144,7 +145,7 @@ export default function ProgressScreen() {
             data={bars}
             maxY={ceiling}
             tickCount={3}
-            barRatio={0.16}
+            barRatio={barRatioFor(bars.length)}
             style={{ height: 150 }}
           >
             <BarChart.Grid color={colors.border} thickness={1} />
@@ -196,14 +197,14 @@ export default function ProgressScreen() {
           <Caption>{strings.progress.noRecords}</Caption>
         )}
 
-        {history && history.points.length > 0 ? (
+        {history && history.points.length === 1 ? (
           <BarChart.Root
-            data={history.points.slice(-8).map((point) => ({
+            data={history.points.map((point) => ({
               label: format(fromLocalDate(point.date), 'dd/MM'),
               value: point.value,
             }))}
             tickCount={3}
-            barRatio={0.16}
+            barRatio={barRatioFor(1)}
             style={{ height: 150 }}
           >
             <BarChart.Grid color={colors.border} thickness={1} />
@@ -216,6 +217,40 @@ export default function ProgressScreen() {
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
           </BarChart.Root>
+        ) : null}
+
+        {history && history.points.length >= 2 ? (
+          <LineChart.Root
+            data={history.points.map((point, index) => ({ x: index, y: point.value }))}
+            curve="linear"
+            minY={0}
+            horizontalPadding={14}
+            verticalPadding={14}
+            enablePan
+            panDelay={220}
+            style={{ height: 160 }}
+          >
+            <LineChart.Grid count={3} color={colors.border} thickness={1} />
+            <LineChart.Area colors={[colors.accent]} opacity={0.12} />
+            <LineChart.Line color={colors.accent} thickness={2} />
+            <LineChart.Indicator color={colors.accent} radius={5} borderColor={colors.surface} />
+            <LineChart.Cursor
+              color={colors.accent}
+              radius={5}
+              borderColor={colors.surface}
+              showCrosshair
+              crosshairColor={colors.border}
+            />
+            <LineChart.Tooltip
+              format={(point) =>
+                `${point.y} ${UNIT[history.unit]} · ${
+                  history.points[point.x]
+                    ? format(fromLocalDate(history.points[point.x].date), 'dd/MM')
+                    : ''
+                }`
+              }
+            />
+          </LineChart.Root>
         ) : null}
       </View>
 
@@ -305,7 +340,7 @@ export default function ProgressScreen() {
               <RadarChart.Shapes
                 colors={[colors.textMuted, colors.accent]}
                 thickness={2}
-                fillOpacity={0.14}
+                fillOpacity={0.3}
                 showDots
                 dotRadius={4}
               />
