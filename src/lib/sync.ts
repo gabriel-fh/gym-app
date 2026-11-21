@@ -28,7 +28,8 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   assessment_results: 'user_id,program_id,kind,item_key',
   // One count per habit per day, so the day is the key and there is no id to carry.
   habit_logs: 'user_id,habit_id,local_date',
-  body_metrics: 'id',
+  // One weighing per day, so the day is the key.
+  body_metrics: 'user_id,local_date',
   issues: 'id',
   phase_notes: 'id',
   // One note per exercise, so the pair is the key and there is no id to carry.

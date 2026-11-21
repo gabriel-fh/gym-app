@@ -1,6 +1,7 @@
 import {
   BottomSheetBackdrop,
   BottomSheetModal,
+  BottomSheetTextInput,
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
@@ -16,7 +17,7 @@ import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { fromLocalDate, localDateToday, type LocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius } from '@/theme/tokens';
+import { radius, typeScale } from '@/theme/tokens';
 
 import { HabitRow } from './habit-row';
 import type { Day } from './use-day';
@@ -26,6 +27,7 @@ type Props = {
   day: Day | undefined;
   onMarkDone: () => void;
   onHabit: (habitId: string, count: number) => void;
+  onWeight: (weightKg: number | null) => void;
   onAssessment: (kind: 'initial' | 'final') => void;
   onDismiss: () => void;
 };
@@ -72,12 +74,75 @@ function Habits({
 }
 
 /**
+ * What the scale said, on the date it said it. It lives in the day and not in the
+ * profile because a weight is a reading with a date on it, and the profile only ever
+ * shows the last one.
+ */
+function Weight({
+  weightKg,
+  onWeight,
+}: {
+  weightKg: number | null;
+  onWeight: (weightKg: number | null) => void;
+}) {
+  const colors = useThemeColors();
+  const [text, setText] = useState(weightKg === null ? '' : String(weightKg));
+
+  const commit = (typed: string) => {
+    const clean = typed.replace(/[^0-9.,]/g, '').replace(',', '.');
+    setText(clean);
+
+    const parsed = clean.trim() === '' ? null : Number(clean);
+
+    if (parsed !== null && !Number.isFinite(parsed)) {
+      return;
+    }
+
+    if (parsed === null && weightKg === null) {
+      return;
+    }
+
+    onWeight(parsed);
+  };
+
+  return (
+    <View className="gap-3">
+      <Label>{strings.calendar.body}</Label>
+
+      <View className="flex-row items-center gap-3 rounded-md bg-surface-muted px-4 py-2">
+        <Body className="flex-1">{strings.calendar.weight}</Body>
+
+        <BottomSheetTextInput
+          value={text}
+          onChangeText={commit}
+          keyboardType="decimal-pad"
+          accessibilityLabel={strings.calendar.weight}
+          style={{
+            width: 76,
+            height: 44,
+            borderRadius: radius.sm,
+            backgroundColor: colors.background,
+            color: colors.text,
+            textAlign: 'center',
+            fontSize: typeScale.body.size,
+          }}
+        />
+
+        <View style={{ width: 24 }}>
+          <Caption>{strings.calendar.weightUnit}</Caption>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
  * One day of the month, opened from its cell: what the phase asked of it, what came of
  * it, and the one action a past day still accepts. A workout that happened and was
  * never logged is still a workout that happened.
  */
 export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
-  { date, day, onMarkDone, onHabit, onAssessment, onDismiss },
+  { date, day, onMarkDone, onHabit, onWeight, onAssessment, onDismiss },
   ref,
 ) {
   const colors = useThemeColors();
@@ -167,6 +232,10 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
               </Body>
               <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
             </Pressable>
+          ) : null}
+
+          {day && past ? (
+            <Weight key={date ?? 'none'} weightKg={day.weightKg} onWeight={onWeight} />
           ) : null}
 
           {day && day.habits.length > 0 ? (

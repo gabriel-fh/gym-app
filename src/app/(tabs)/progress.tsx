@@ -80,6 +80,7 @@ export default function ProgressScreen() {
   const selected = picked === null ? null : (weeks[picked] ?? null);
   const plotted = bars.length > 0 && (data?.done ?? 0) > 0;
 
+  const weights = data?.weights ?? [];
   const histories = data?.histories ?? [];
   const history = histories.find((entry) => entry.exerciseId === movement) ?? histories[0] ?? null;
 
@@ -216,6 +217,51 @@ export default function ProgressScreen() {
                       ? format(fromLocalDate(history.points[point.x].date), 'dd/MM')
                       : '',
                   )
+              }
+            />
+          </LineChart.Root>
+        ) : null}
+      </View>
+
+      <View className="gap-3 rounded-lg bg-surface p-4">
+        <View className="gap-0.5">
+          <Label>{strings.progress.weight}</Label>
+          <Caption>
+            {weights.length === 0
+              ? strings.progress.weightNone
+              : weights.length < 2
+                ? strings.progress.weightNeedTwo
+                : strings.progress.weightHint
+                    .replace('%s', String(weights[weights.length - 1].value))
+                    .replace('%s', format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'))}
+          </Caption>
+        </View>
+
+        {weights.length >= 2 ? (
+          <LineChart.Root
+            data={weights.map((point, index) => ({ x: index, y: point.value }))}
+            curve="linear"
+            horizontalPadding={14}
+            verticalPadding={14}
+            enablePan
+            panDelay={220}
+            style={{ height: 140 }}
+          >
+            <LineChart.Grid count={3} color={colors.border} thickness={1} />
+            <LineChart.Line color={colors.text} thickness={2} />
+            <LineChart.Indicator color={colors.text} radius={5} borderColor={colors.surface} />
+            <LineChart.Cursor
+              color={colors.text}
+              radius={5}
+              borderColor={colors.surface}
+              showCrosshair
+              crosshairColor={colors.border}
+            />
+            <LineChart.Tooltip
+              format={(point) =>
+                `${point.y} ${strings.calendar.weightUnit} · ${
+                  weights[point.x] ? format(fromLocalDate(weights[point.x].date), 'dd/MM') : ''
+                }`
               }
             />
           </LineChart.Root>

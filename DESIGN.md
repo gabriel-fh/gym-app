@@ -288,6 +288,10 @@ barra é tocada.
 **O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
 barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
 
+**O peso é uma leitura com data, então mora no dia.** O registro fica na folha do dia,
+uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
+clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista.
+
 **A linha é a melhor série de cada treino, não o volume do treino.** O volume sobe e
 desce com quantas séries a fase pediu naquela semana, e uma linha que sobe porque o
 plano mudou não diz nada sobre mim. Uma linha por movimento, escolhido num chip, porque

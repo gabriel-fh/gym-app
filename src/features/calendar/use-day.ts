@@ -44,6 +44,8 @@ export type Day = {
   habits: DayHabit[];
   /** Set when the phase's initial or final assessment falls on this date. */
   assessmentKind: Enums<'assessment_kind'> | null;
+  /** What the scale said on this date, when it was asked. */
+  weightKg: number | null;
 };
 
 /**
@@ -66,7 +68,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
         .limit(1)
         .maybeSingle();
 
-      const [override, weekly, session, habits, logs, assessment] = await Promise.all([
+      const [override, weekly, session, habits, logs, assessment, body] = await Promise.all([
         program
           ? supabase
               .from('program_schedule_overrides')
@@ -107,6 +109,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               .eq('due_on', on)
               .maybeSingle()
           : Promise.resolve({ data: null }),
+        supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
       ]);
 
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
@@ -169,6 +172,10 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
             }
           : null,
         assessmentKind: assessment.data?.kind ?? null,
+        weightKg:
+          body.data?.weight_kg === null || body.data?.weight_kg === undefined
+            ? null
+            : Number(body.data.weight_kg),
         habits: (habits.data ?? []).map((row) => ({
           id: row.id,
           name: row.name,

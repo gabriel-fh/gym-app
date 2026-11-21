@@ -60,3 +60,16 @@ export function queueHabit(input: {
     count: input.count,
   });
 }
+
+/**
+ * What the scale said on a date. One row per day, replaced rather than stacked, so
+ * stepping on the scale twice in a morning leaves one number and not an average of
+ * two moods.
+ */
+export function queueWeight(input: { userId: string; date: LocalDate; weightKg: number | null }): void {
+  enqueue('body_metrics', input.date, {
+    user_id: input.userId,
+    local_date: input.date,
+    weight_kg: input.weightKg,
+  });
+}

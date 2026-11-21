@@ -21,6 +21,8 @@ export type Progress = {
   records: Record_[];
   /** One line per movement, for the exercise chart. */
   histories: History[];
+  /** What the scale said through the phase, oldest first. */
+  weights: { date: LocalDate; value: number }[];
   /** Workouts done in the phase, and workouts the phase asks for. */
   done: number;
   planned: number;
@@ -32,6 +34,7 @@ const EMPTY: Progress = {
   streak: 0,
   records: [],
   histories: [],
+  weights: [],
   done: 0,
   planned: 0,
 };
@@ -60,7 +63,7 @@ export function useProgress(userId: string | undefined) {
         return EMPTY;
       }
 
-      const [schedule, sessions] = await Promise.all([
+      const [schedule, sessions, body] = await Promise.all([
         supabase
           .from('program_schedule')
           .select('weekday, kind')
@@ -71,6 +74,12 @@ export function useProgress(userId: string | undefined) {
           .select('id, local_date')
           .eq('program_id', program.id)
           .in('status', ['completed', 'partial']),
+        supabase
+          .from('body_metrics')
+          .select('local_date, weight_kg')
+          .gte('local_date', program.starts_on)
+          .lte('local_date', program.ends_on)
+          .order('local_date', { ascending: true }),
       ]);
 
       const weekdays = (schedule.data ?? []).map((row) => row.weekday);
@@ -135,6 +144,9 @@ export function useProgress(userId: string | undefined) {
         streak: streakOf(today, weekdays, doneDates),
         records: recordsOf(sets),
         histories: historiesOf(sets),
+        weights: (body.data ?? []).flatMap((row) =>
+          row.weight_kg === null ? [] : [{ date: row.local_date, value: Number(row.weight_kg) }],
+        ),
         done: weeks.reduce((total, week) => total + week.done, 0),
         planned: weeks.reduce((total, week) => total + week.planned, 0),
       };

@@ -12,7 +12,7 @@ import { Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { DaySheet } from '@/features/calendar/day-sheet';
 import { MonthGrid } from '@/features/calendar/month-grid';
-import { logPastWorkout, queueHabit } from '@/features/calendar/persist';
+import { logPastWorkout, queueHabit, queueWeight } from '@/features/calendar/persist';
 import { useDay } from '@/features/calendar/use-day';
 import { emptyMonth, useMonth } from '@/features/calendar/use-month';
 import {
@@ -123,6 +123,11 @@ export default function CalendarScreen() {
             params: { kind, program: day.data?.programId ?? '' },
           });
           sheet.current?.dismiss();
+        }}
+        onWeight={(weightKg) => {
+          if (session && picked) {
+            queueWeight({ userId: session.user.id, date: picked, weightKg });
+          }
         }}
         onHabit={(habitId, count) => {
           if (session && picked) {
