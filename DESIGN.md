@@ -253,6 +253,16 @@ então nada depende de enxergar o tom: cheio, contorno, fundo quieto, ponto, nad
 **Hoje é o círculo cheio em brasa,** o mesmo da fileira da semana na tela Hoje, por cima
 do estado e não no lugar dele: um dia pode ser hoje e estar feito ao mesmo tempo.
 
+**A avaliação é tela, não folha.** Dez testes máximos com descanso entre eles é uma
+sessão inteira, e dez campos não cabem numa folha. A folha do dia só a anuncia, com uma
+linha e um chevron. Ali dentro digitar é permitido, de um jeito que entre séries nunca
+é: medir é um momento sentado, não um segundo entre uma barra e outra.
+
+**O valor é gravado conforme é digitado.** Gravar no blur perde o último número sempre
+que a tela é deixada pelo gesto de voltar, que no Android fecha o teclado sem tirar o
+foco do campo. A fila junta as escritas pela mesma chave, então digitar "70" não deixa
+dois registros.
+
 **Os hábitos da fase vivem no dia, não numa tela própria.** Um hábito é uma contagem
 por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
 vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta

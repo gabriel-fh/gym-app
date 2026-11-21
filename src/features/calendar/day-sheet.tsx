@@ -6,8 +6,9 @@ import {
 } from '@gorhom/bottom-sheet';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { forwardRef, useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
@@ -25,6 +26,7 @@ type Props = {
   day: Day | undefined;
   onMarkDone: () => void;
   onHabit: (habitId: string, count: number) => void;
+  onAssessment: (kind: 'initial' | 'final') => void;
   onDismiss: () => void;
 };
 
@@ -75,7 +77,7 @@ function Habits({
  * never logged is still a workout that happened.
  */
 export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
-  { date, day, onMarkDone, onHabit, onDismiss },
+  { date, day, onMarkDone, onHabit, onAssessment, onDismiss },
   ref,
 ) {
   const colors = useThemeColors();
@@ -145,6 +147,26 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
               </Caption>
               {day.session.notes ? <Body>{day.session.notes}</Body> : null}
             </View>
+          ) : null}
+
+          {day?.assessmentKind ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onAssessment(day.assessmentKind as 'initial' | 'final')}
+              className="flex-row items-center gap-3 rounded-md bg-surface-muted px-4 py-3.5 active:opacity-70"
+            >
+              <MaterialCommunityIcons
+                name="clipboard-text-outline"
+                size={20}
+                color={colors.textMuted}
+              />
+              <Body className="flex-1 font-medium">
+                {day.assessmentKind === 'final'
+                  ? strings.assessment.final
+                  : strings.assessment.initial}
+              </Body>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </Pressable>
           ) : null}
 
           {day && day.habits.length > 0 ? (

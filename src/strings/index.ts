@@ -237,6 +237,17 @@ export const strings = {
     previous: 'Mês anterior',
     next: 'Próximo mês',
   },
+  assessment: {
+    initial: 'Avaliação inicial',
+    final: 'Avaliação final',
+    progress: '%s de %s registrados',
+    hint: 'Anote o que mediu. O que ficar em branco fica sem resposta.',
+    rules: 'Como medir',
+    unitReps: 'reps',
+    unitSeconds: 's',
+    unitKg: 'kg',
+    missing: 'Esta fase não tem avaliação.',
+  },
   issues: {
     title: 'Tive um problema',
     subtitle: 'Fica guardado com o treino, só para você.',

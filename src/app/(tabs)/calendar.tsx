@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useRef, useState } from 'react';
@@ -115,6 +116,14 @@ export default function CalendarScreen() {
         date={picked}
         day={day.data}
         onMarkDone={markDone}
+        onAssessment={(kind) => {
+          // Push first: dismissing the modal in the same tick swallows the navigation.
+          router.push({
+            pathname: '/assessment/[kind]',
+            params: { kind, program: day.data?.programId ?? '' },
+          });
+          sheet.current?.dismiss();
+        }}
         onHabit={(habitId, count) => {
           if (session && picked) {
             queueHabit({ userId: session.user.id, habitId, date: picked, count });
