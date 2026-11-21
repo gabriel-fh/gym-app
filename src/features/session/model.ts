@@ -117,13 +117,25 @@ export function defaultValue(exercise: SessionExercise): number {
   return target.repsMin ?? target.repsMax ?? 8;
 }
 
-/** How many sets the exercise still owes, counting a per-side set as one. */
+/**
+ * How many sets are in, counting a per-side set as one. A set number with only the
+ * left side logged is a set half done, so it does not count: otherwise the exercise
+ * would close with one arm still owing its last set.
+ */
 export function setsDone(exercise: SessionExercise): number {
   if (!exercise.perSide) {
     return exercise.sets.length;
   }
 
-  return new Set(exercise.sets.map((set) => set.setNumber)).size;
+  const sides = new Map<number, Set<string>>();
+
+  for (const set of exercise.sets) {
+    const current = sides.get(set.setNumber) ?? new Set<string>();
+    current.add(set.side ?? 'both');
+    sides.set(set.setNumber, current);
+  }
+
+  return Array.from(sides.values()).filter((entry) => entry.size >= 2).length;
 }
 
 export function isComplete(exercise: SessionExercise): boolean {

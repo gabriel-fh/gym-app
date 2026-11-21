@@ -1,0 +1,274 @@
+import { randomUUID } from 'expo-crypto';
+import { create } from 'zustand';
+
+import { cancelAlarm, scheduleAlarm, type RestSound } from '@/lib/notifications';
+import { appStorage, readJson, writeJson } from '@/lib/storage';
+import { strings } from '@/strings';
+
+import {
+  beginRest,
+  closesTheSet,
+  currentExercise,
+  editSet,
+  endRest,
+  focusExercise,
+  logSet,
+  markWarmupDone,
+  nextSet,
+  nudgeRest,
+  resumeExercise,
+  skipExercise,
+  undoLastSet,
+  type LogInput,
+} from './actions';
+import { sessionDraftSchema, type SessionDraft } from './model';
+import { queueAll, type CheckIn, type FinishStatus } from './persist';
+import { isClockImplausible } from './rest-timer';
+
+const DRAFT_KEY = 'session.draft';
+
+/**
+ * The workout in progress. It lives in MMKV before it lives anywhere else, so the app
+ * being killed mid-set loses nothing, and every change is queued for the server on the
+ * spot rather than at the end: a session that never gets finished is still a session
+ * that happened.
+ */
+
+function read(): SessionDraft | null {
+  const draft = readJson(appStorage, DRAFT_KEY, sessionDraftSchema);
+
+  if (!draft) {
+    return null;
+  }
+
+  // A clock that jumped backwards would otherwise leave a rest that never ends.
+  if (isClockImplausible(draft.rest, Date.now())) {
+    return { ...draft, rest: { status: 'idle' } };
+  }
+
+  return draft;
+}
+
+function write(draft: SessionDraft | null): void {
+  if (draft) {
+    writeJson(appStorage, DRAFT_KEY, draft);
+  } else {
+    appStorage.remove(DRAFT_KEY);
+  }
+}
+
+type State = {
+  draft: SessionDraft | null;
+  /** The sound the rest alarm uses, handed in from settings when the session starts. */
+  sound: RestSound;
+};
+
+type Actions = {
+  start: (draft: SessionDraft, sound?: RestSound) => void;
+  finishWarmup: () => void;
+  /** Logs a set and, when the set closes, starts the rest the phase asked for. */
+  completeSet: (input: Omit<LogInput, 'setId' | 'completedAt'>) => Promise<void>;
+  undo: () => Promise<void>;
+  edit: (exerciseId: string, setId: string, change: Parameters<typeof editSet>[3]) => void;
+  skip: (exerciseId: string, reason: string | null) => Promise<void>;
+  resume: (exerciseId: string) => void;
+  focus: (exerciseId: string) => void;
+  nudge: (deltaSeconds: number) => Promise<void>;
+  stopRest: () => Promise<void>;
+  finish: (status: FinishStatus, checkIn: CheckIn) => Promise<void>;
+  discard: () => Promise<void>;
+};
+
+async function clearAlarm(draft: SessionDraft | null): Promise<void> {
+  if (draft?.rest.status === 'running' && draft.rest.notificationId) {
+    await cancelAlarm(draft.rest.notificationId);
+  }
+}
+
+/** The alarm carries what comes next, so the lock screen is enough to act on. */
+function upNext(draft: SessionDraft): string {
+  const upcoming = currentExercise(draft);
+  return upcoming
+    ? `${upcoming.name}, série ${nextSet(upcoming).setNumber}`
+    : strings.session.restOverLast;
+}
+
+async function scheduleRest(seconds: number, sound: RestSound, body: string): Promise<string> {
+  return scheduleAlarm({
+    at: new Date(Date.now() + seconds * 1000),
+    title: strings.notifications.restDoneTitle,
+    body,
+    sound,
+  });
+}
+
+export const useSessionStore = create<State & Actions>((set, get) => ({
+  draft: read(),
+  sound: 'twoBeeps',
+
+  start: (draft, sound = 'twoBeeps') => {
+    write(draft);
+    queueAll(draft);
+    set({ draft, sound });
+  },
+
+  finishWarmup: () => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    const next = markWarmupDone(draft);
+    write(next);
+    set({ draft: next });
+  },
+
+  completeSet: async (input) => {
+    const { draft, sound } = get();
+    if (!draft) return;
+
+    const exercise = draft.exercises.find((entry) => entry.id === input.exerciseId);
+    if (!exercise) return;
+
+    const willClose = closesTheSet(exercise);
+    const logged = logSet(draft, {
+      ...input,
+      setId: randomUUID(),
+      completedAt: new Date().toISOString(),
+    });
+
+    // A per-side set rests only once both sides are in.
+    if (!willClose) {
+      write(logged);
+      queueAll(logged);
+      set({ draft: logged });
+      return;
+    }
+
+    await clearAlarm(draft);
+
+    const seconds = exercise.target.restSeconds ?? 0;
+    let notificationId: string | null = null;
+
+    if (seconds > 0) {
+      notificationId = await scheduleRest(seconds, sound, upNext(logged));
+    }
+
+    const rested = seconds > 0 ? beginRest(logged, seconds, Date.now(), notificationId) : logged;
+
+    write(rested);
+    queueAll(rested);
+    set({ draft: rested });
+  },
+
+  undo: async () => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    await clearAlarm(draft);
+
+    const next = endRest(undoLastSet(draft));
+    write(next);
+    queueAll(next);
+    set({ draft: next });
+  },
+
+  edit: (exerciseId, setId, change) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    const next = editSet(draft, exerciseId, setId, change);
+    write(next);
+    queueAll(next);
+    set({ draft: next });
+  },
+
+  skip: async (exerciseId, reason) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    await clearAlarm(draft);
+
+    const next = endRest(skipExercise(draft, exerciseId, reason));
+    write(next);
+    queueAll(next);
+    set({ draft: next });
+  },
+
+  resume: (exerciseId) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    const next = resumeExercise(draft, exerciseId);
+    write(next);
+    queueAll(next);
+    set({ draft: next });
+  },
+
+  focus: (exerciseId) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    const next = focusExercise(draft, exerciseId);
+    write(next);
+    set({ draft: next });
+  },
+
+  nudge: async (deltaSeconds) => {
+    const { draft, sound } = get();
+    if (!draft || draft.rest.status !== 'running') return;
+
+    await clearAlarm(draft);
+
+    const moved = nudgeRest(draft, deltaSeconds, Date.now());
+    let notificationId: string | null = null;
+
+    if (moved.rest.status === 'running') {
+      const seconds = Math.round((moved.rest.endsAt - Date.now()) / 1000);
+      if (seconds > 0) {
+        notificationId = await scheduleRest(seconds, sound, upNext(moved));
+      }
+    }
+
+    const next =
+      moved.rest.status === 'running' ? { ...moved, rest: { ...moved.rest, notificationId } } : moved;
+
+    write(next);
+    set({ draft: next });
+  },
+
+  stopRest: async () => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    await clearAlarm(draft);
+
+    const next = endRest(draft);
+    write(next);
+    set({ draft: next });
+  },
+
+  finish: async (status, checkIn) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    await clearAlarm(draft);
+    queueAll(draft, { status, ...checkIn });
+    write(null);
+    set({ draft: null });
+  },
+
+  discard: async () => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    await clearAlarm(draft);
+    queueAll(draft, {
+      status: 'discarded',
+      effort: null,
+      energy: null,
+      sleep: null,
+      notes: null,
+    });
+    write(null);
+    set({ draft: null });
+  },
+}));

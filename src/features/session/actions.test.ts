@@ -1,0 +1,244 @@
+import {
+  closesTheSet,
+  currentExercise,
+  editSet,
+  isSessionComplete,
+  logSet,
+  nextSet,
+  progress,
+  skipExercise,
+  undoLastSet,
+} from './actions';
+import { buildDraft, type DraftContext, type WorkoutExerciseRow } from './build-draft';
+import type { SessionDraft, SessionExercise } from './model';
+
+function row(
+  id: string,
+  position: number,
+  overrides: Partial<WorkoutExerciseRow> = {},
+  exercise: Partial<WorkoutExerciseRow['exercise']> = {},
+): WorkoutExerciseRow {
+  return {
+    id: `pwe-${id}`,
+    exercise_id: `ex-${id}`,
+    position,
+    sets: 3,
+    reps_min: 8,
+    reps_max: 12,
+    seconds_min: null,
+    seconds_max: null,
+    rest_seconds: 90,
+    rir_target: null,
+    tempo: null,
+    notes: null,
+    ...overrides,
+    exercise: {
+      id: `ex-${id}`,
+      name: `Exercício ${id}`,
+      cues: [],
+      tracking: 'reps',
+      per_side: false,
+      ...exercise,
+    },
+  };
+}
+
+function context(overrides: Partial<DraftContext> = {}): DraftContext {
+  return {
+    sessionId: 'session-1',
+    userId: 'user-1',
+    programId: 'program-1',
+    programWorkoutId: 'workout-1',
+    workoutCode: 'A',
+    workoutName: 'Barra e empurrar',
+    localDate: '2026-11-23',
+    weekNumber: 1,
+    startedAt: '2026-11-23T10:00:00.000Z',
+    exerciseIds: ['se-a', 'se-b', 'se-c'],
+    ...overrides,
+  };
+}
+
+function draftOf(rows: WorkoutExerciseRow[]): SessionDraft {
+  return buildDraft(rows, [], context());
+}
+
+/** Logs `count` presses of "Série feita" on one exercise, a minute apart. */
+function press(draft: SessionDraft, exerciseId: string, count: number, value = 10): SessionDraft {
+  let next = draft;
+  for (let index = 0; index < count; index += 1) {
+    next = logSet(next, {
+      exerciseId,
+      setId: `set-${exerciseId}-${index}`,
+      value,
+      completedAt: new Date(Date.UTC(2026, 10, 23, 10, index)).toISOString(),
+    });
+  }
+  return next;
+}
+
+function find(draft: SessionDraft, id: string): SessionExercise {
+  const exercise = draft.exercises.find((entry) => entry.id === id);
+  if (!exercise) {
+    throw new Error(`no exercise ${id}`);
+  }
+  return exercise;
+}
+
+describe('nextSet', () => {
+  it('counts up one set at a time on a plain exercise', () => {
+    const draft = press(draftOf([row('a', 1)]), 'se-a', 2);
+
+    expect(nextSet(find(draft, 'se-a'))).toEqual({ setNumber: 3, side: null });
+  });
+
+  it('asks for the left side first, then the right, keeping the set number', () => {
+    const draft = draftOf([row('a', 1, {}, { per_side: true })]);
+
+    expect(nextSet(find(draft, 'se-a'))).toEqual({ setNumber: 1, side: 'left' });
+
+    const afterLeft = press(draft, 'se-a', 1);
+    expect(nextSet(find(afterLeft, 'se-a'))).toEqual({ setNumber: 1, side: 'right' });
+
+    const afterRight = press(afterLeft, 'se-a', 2);
+    expect(nextSet(find(afterRight, 'se-a'))).toEqual({ setNumber: 2, side: 'right' });
+  });
+
+  it('only closes the set once the second side is in', () => {
+    const draft = draftOf([row('a', 1, {}, { per_side: true })]);
+
+    expect(closesTheSet(find(draft, 'se-a'))).toBe(false);
+    expect(closesTheSet(find(press(draft, 'se-a', 1), 'se-a'))).toBe(true);
+  });
+});
+
+describe('logSet', () => {
+  it('writes reps for an exercise counted in reps and seconds for one counted in time', () => {
+    const draft = draftOf([
+      row('a', 1),
+      row('b', 2, { seconds_min: 30, seconds_max: 60 }, { tracking: 'time' }),
+    ]);
+
+    const logged = press(press(draft, 'se-a', 1, 11), 'se-b', 1, 45);
+
+    expect(find(logged, 'se-a').sets[0]).toMatchObject({ reps: 11, seconds: null });
+    expect(find(logged, 'se-b').sets[0]).toMatchObject({ reps: null, seconds: 45 });
+  });
+
+  it('keeps the rest the phase asked for on the set, so a later edit can be read against it', () => {
+    const draft = press(draftOf([row('a', 1, { rest_seconds: 150 })]), 'se-a', 1);
+
+    expect(find(draft, 'se-a').sets[0].restPlannedSeconds).toBe(150);
+  });
+
+  it('closes the exercise on its last planned set', () => {
+    const draft = draftOf([row('a', 1, { sets: 3 })]);
+
+    expect(find(press(draft, 'se-a', 2), 'se-a').status).toBe('pending');
+    expect(find(press(draft, 'se-a', 3), 'se-a').status).toBe('done');
+  });
+
+  it('needs both sides of every set before it closes a per-side exercise', () => {
+    const draft = draftOf([row('a', 1, { sets: 2 }, { per_side: true })]);
+
+    expect(find(press(draft, 'se-a', 3), 'se-a').status).toBe('pending');
+    expect(find(press(draft, 'se-a', 4), 'se-a').status).toBe('done');
+  });
+
+  it('refuses to log onto an exercise that was skipped', () => {
+    const draft = skipExercise(draftOf([row('a', 1)]), 'se-a', 'dor no ombro');
+
+    expect(find(press(draft, 'se-a', 1), 'se-a').sets).toHaveLength(0);
+  });
+});
+
+describe('undoLastSet', () => {
+  it('takes back the most recent set of the session, not of one exercise', () => {
+    const first = press(draftOf([row('a', 1), row('b', 2)]), 'se-a', 2);
+    const second = logSet(first, {
+      exerciseId: 'se-b',
+      setId: 'later',
+      value: 9,
+      completedAt: '2026-11-23T11:00:00.000Z',
+    });
+
+    const undone = undoLastSet(second);
+
+    expect(find(undone, 'se-b').sets).toHaveLength(0);
+    expect(find(undone, 'se-a').sets).toHaveLength(2);
+  });
+
+  it('reopens an exercise its last set had closed', () => {
+    const done = press(draftOf([row('a', 1, { sets: 3 })]), 'se-a', 3);
+    expect(find(done, 'se-a').status).toBe('done');
+
+    expect(find(undoLastSet(done), 'se-a').status).toBe('pending');
+  });
+
+  it('does nothing when no set has been logged', () => {
+    const draft = draftOf([row('a', 1)]);
+    expect(undoLastSet(draft)).toEqual(draft);
+  });
+});
+
+describe('editSet', () => {
+  it('changes a registered set without touching the others', () => {
+    const draft = press(draftOf([row('a', 1)]), 'se-a', 2);
+    const edited = editSet(draft, 'se-a', 'set-se-a-0', { reps: 4, addedLoadKg: 5 });
+
+    expect(find(edited, 'se-a').sets[0]).toMatchObject({ reps: 4, addedLoadKg: 5 });
+    expect(find(edited, 'se-a').sets[1].reps).toBe(10);
+  });
+});
+
+describe('currentExercise', () => {
+  it('keeps the one in hand while it still owes sets', () => {
+    const draft = press(draftOf([row('a', 1), row('b', 2)]), 'se-a', 1);
+
+    expect(currentExercise(draft)?.id).toBe('se-a');
+  });
+
+  it('moves to the next pending one when the held exercise closes', () => {
+    const draft = press(draftOf([row('a', 1, { sets: 3 }), row('b', 2)]), 'se-a', 3);
+
+    expect(currentExercise(draft)?.id).toBe('se-b');
+  });
+
+  it('steps over an exercise that was skipped', () => {
+    const draft = skipExercise(draftOf([row('a', 1), row('b', 2)]), 'se-a', null);
+
+    expect(currentExercise(draft)?.id).toBe('se-b');
+  });
+
+  it('is empty once nothing is pending', () => {
+    const draft = press(draftOf([row('a', 1, { sets: 1 })]), 'se-a', 1);
+
+    expect(currentExercise(draft)).toBeNull();
+    expect(isSessionComplete(draft)).toBe(true);
+  });
+
+  it('counts a skipped exercise as settled, so the day can be finished', () => {
+    const half = press(draftOf([row('a', 1, { sets: 1 }), row('b', 2)]), 'se-a', 1);
+
+    expect(isSessionComplete(half)).toBe(false);
+    expect(isSessionComplete(skipExercise(half, 'se-b', 'sem tempo'))).toBe(true);
+  });
+});
+
+describe('progress', () => {
+  it('counts a per-side set once, and only once both sides are in', () => {
+    // Three presses are left, right, left: one whole set and one still owing a side.
+    const draft = press(
+      draftOf([row('a', 1, { sets: 3 }, { per_side: true }), row('b', 2, { sets: 3 })]),
+      'se-a',
+      3,
+    );
+
+    expect(progress(draft)).toEqual({
+      setsDone: 1,
+      setsPlanned: 6,
+      exercisesDone: 0,
+      exercisesTotal: 2,
+    });
+  });
+});

@@ -1,0 +1,78 @@
+import { randomUUID } from 'expo-crypto';
+
+import { signExerciseImages } from '@/features/exercises/media';
+import { supabase } from '@/lib/supabase';
+
+import { buildDraft, type OverrideRow, type WorkoutExerciseRow } from './build-draft';
+import type { SessionDraft } from './model';
+
+/**
+ * Reads the whole prescription of one workout and turns it into the session about to
+ * be done. The screens that show the day only carry enough to render a card; a session
+ * needs every number, the cues and the per-week exceptions.
+ */
+
+type Options = {
+  userId: string;
+  programId: string | null;
+  programWorkoutId: string;
+  workoutCode: string | null;
+  workoutName: string | null;
+  localDate: string;
+  weekNumber: number | null;
+};
+
+export async function loadSessionDraft(options: Options): Promise<SessionDraft> {
+  const { data, error } = await supabase
+    .from('program_workout_exercises')
+    .select(
+      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path)',
+    )
+    .eq('program_workout_id', options.programWorkoutId)
+    .order('position', { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  const rows = (data ?? []) as unknown as (WorkoutExerciseRow & {
+    exercise: WorkoutExerciseRow['exercise'] & { image_path: string | null };
+  })[];
+
+  if (rows.length === 0) {
+    throw new Error('O treino não tem exercícios.');
+  }
+
+  const { data: overrideRows } = await supabase
+    .from('program_week_overrides')
+    .select(
+      'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, label',
+    )
+    .in(
+      'program_workout_exercise_id',
+      rows.map((row) => row.id),
+    );
+
+  const signed = await signExerciseImages(rows.map((row) => row.exercise.image_path));
+
+  const imageUrls = Object.fromEntries(
+    rows.map((row) => [
+      row.exercise_id,
+      row.exercise.image_path ? (signed[row.exercise.image_path] ?? null) : null,
+    ]),
+  );
+
+  return buildDraft(rows, (overrideRows ?? []) as OverrideRow[], {
+    sessionId: randomUUID(),
+    userId: options.userId,
+    programId: options.programId,
+    programWorkoutId: options.programWorkoutId,
+    workoutCode: options.workoutCode,
+    workoutName: options.workoutName,
+    localDate: options.localDate,
+    weekNumber: options.weekNumber,
+    startedAt: new Date().toISOString(),
+    exerciseIds: rows.map(() => randomUUID()),
+    imageUrls,
+  });
+}

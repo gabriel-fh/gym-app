@@ -1,0 +1,219 @@
+import { adjustRest, skipRest, startRest, type RestState } from './rest-timer';
+import { isComplete, setsDone, type SessionDraft, type SessionExercise, type SetLog } from './model';
+
+/**
+ * Every change the session screen can make, as a function from one draft to the next.
+ * None of it touches storage, the clock or the notification service, so the rules can
+ * be read and tested on their own: the store wires the side effects around them.
+ */
+
+/** Two taps inside this window are one tap. The button is large and gloves are clumsy. */
+export const DOUBLE_TAP_GUARD_MS = 700;
+
+export type NextSet = {
+  setNumber: number;
+  /** `null` unless the exercise is done one side at a time. */
+  side: 'left' | 'right' | null;
+};
+
+/**
+ * What the next press of "Série feita" records. An exercise done per side owes a left
+ * and a right before the set number moves on, and the rest only starts once both are in.
+ */
+export function nextSet(exercise: SessionExercise): NextSet {
+  if (!exercise.perSide) {
+    return { setNumber: exercise.sets.length + 1, side: null };
+  }
+
+  const last = exercise.sets[exercise.sets.length - 1];
+
+  if (last && last.side === 'left') {
+    return { setNumber: last.setNumber, side: 'right' };
+  }
+
+  return { setNumber: setsDone(exercise) + 1, side: 'left' };
+}
+
+/** True once both sides of the current set number are in, or for a plain exercise. */
+export function closesTheSet(exercise: SessionExercise): boolean {
+  return !exercise.perSide || nextSet(exercise).side === 'right';
+}
+
+function replace(
+  draft: SessionDraft,
+  exerciseId: string,
+  change: (exercise: SessionExercise) => SessionExercise,
+): SessionDraft {
+  return {
+    ...draft,
+    exercises: draft.exercises.map((exercise) =>
+      exercise.id === exerciseId ? change(exercise) : exercise,
+    ),
+  };
+}
+
+export type LogInput = {
+  exerciseId: string;
+  setId: string;
+  /** Reps or seconds, whichever the exercise tracks. */
+  value: number;
+  addedLoadKg?: number | null;
+  rir?: number | null;
+  completedAt: string;
+};
+
+export function logSet(draft: SessionDraft, input: LogInput): SessionDraft {
+  const exercise = draft.exercises.find((entry) => entry.id === input.exerciseId);
+
+  if (!exercise || exercise.status === 'skipped') {
+    return draft;
+  }
+
+  const next = nextSet(exercise);
+  const byTime = exercise.tracking === 'time' || exercise.tracking === 'max_time';
+
+  const set: SetLog = {
+    id: input.setId,
+    setNumber: next.setNumber,
+    side: next.side,
+    reps: byTime ? null : input.value,
+    seconds: byTime ? input.value : null,
+    addedLoadKg: input.addedLoadKg ?? null,
+    rir: input.rir ?? null,
+    restPlannedSeconds: exercise.target.restSeconds,
+    completedAt: input.completedAt,
+  };
+
+  return replace(draft, input.exerciseId, (entry) => {
+    const sets = [...entry.sets, set];
+    const withSet = { ...entry, sets };
+
+    return isComplete(withSet) ? { ...withSet, status: 'done' as const } : withSet;
+  });
+}
+
+/**
+ * Takes back the most recent set of the whole session, wherever it was logged. An
+ * exercise that had been closed by it opens again.
+ */
+export function undoLastSet(draft: SessionDraft): SessionDraft {
+  let latest: { exerciseId: string; setId: string; at: string } | null = null;
+
+  for (const exercise of draft.exercises) {
+    for (const set of exercise.sets) {
+      if (!latest || set.completedAt >= latest.at) {
+        latest = { exerciseId: exercise.id, setId: set.id, at: set.completedAt };
+      }
+    }
+  }
+
+  if (!latest) {
+    return draft;
+  }
+
+  return replace(draft, latest.exerciseId, (entry) => ({
+    ...entry,
+    status: 'pending',
+    sets: entry.sets.filter((set) => set.id !== latest.setId),
+  }));
+}
+
+export function editSet(
+  draft: SessionDraft,
+  exerciseId: string,
+  setId: string,
+  change: Partial<Pick<SetLog, 'reps' | 'seconds' | 'addedLoadKg' | 'rir'>>,
+): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({
+    ...entry,
+    sets: entry.sets.map((set) => (set.id === setId ? { ...set, ...change } : set)),
+  }));
+}
+
+export function skipExercise(
+  draft: SessionDraft,
+  exerciseId: string,
+  reason: string | null,
+): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({
+    ...entry,
+    status: 'skipped',
+    skipReason: reason,
+  }));
+}
+
+export function resumeExercise(draft: SessionDraft, exerciseId: string): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({
+    ...entry,
+    status: 'pending',
+    skipReason: null,
+  }));
+}
+
+/**
+ * The exercise the screen should be showing. The one in hand stays in hand while it
+ * still owes sets; otherwise the first one still pending takes over, in phase order.
+ */
+export function currentExercise(draft: SessionDraft): SessionExercise | null {
+  const held = draft.exercises[draft.currentIndex];
+
+  if (held && held.status === 'pending' && !isComplete(held)) {
+    return held;
+  }
+
+  return draft.exercises.find((entry) => entry.status === 'pending' && !isComplete(entry)) ?? null;
+}
+
+export function focusExercise(draft: SessionDraft, exerciseId: string): SessionDraft {
+  const index = draft.exercises.findIndex((entry) => entry.id === exerciseId);
+  return index === -1 ? draft : { ...draft, currentIndex: index };
+}
+
+/** True once nothing is pending: every exercise is done or was skipped. */
+export function isSessionComplete(draft: SessionDraft): boolean {
+  return draft.exercises.every((entry) => entry.status !== 'pending' || isComplete(entry));
+}
+
+export type Progress = {
+  setsDone: number;
+  setsPlanned: number;
+  exercisesDone: number;
+  exercisesTotal: number;
+};
+
+export function progress(draft: SessionDraft): Progress {
+  return draft.exercises.reduce<Progress>(
+    (total, exercise) => ({
+      setsDone: total.setsDone + setsDone(exercise),
+      setsPlanned: total.setsPlanned + (exercise.target.sets ?? 0),
+      exercisesDone: total.exercisesDone + (exercise.status === 'done' ? 1 : 0),
+      exercisesTotal: total.exercisesTotal + 1,
+    }),
+    { setsDone: 0, setsPlanned: 0, exercisesDone: 0, exercisesTotal: 0 },
+  );
+}
+
+export function withRest(draft: SessionDraft, rest: RestState): SessionDraft {
+  return { ...draft, rest };
+}
+
+export function beginRest(
+  draft: SessionDraft,
+  seconds: number,
+  now: number,
+  notificationId: string | null,
+): SessionDraft {
+  return withRest(draft, startRest(seconds, now, notificationId));
+}
+
+export function nudgeRest(draft: SessionDraft, deltaSeconds: number, now: number): SessionDraft {
+  return withRest(draft, adjustRest(draft.rest, deltaSeconds, now));
+}
+
+export function endRest(draft: SessionDraft): SessionDraft {
+  return withRest(draft, skipRest());
+}
+
+export function markWarmupDone(draft: SessionDraft): SessionDraft {
+  return { ...draft, warmupDone: true };
+}
