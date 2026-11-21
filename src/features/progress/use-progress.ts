@@ -3,13 +3,24 @@ import { useQuery } from '@tanstack/react-query';
 import { localDateToday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 
-import { buildWeeks, recordsOf, streakOf, type Record_, type SetReading, type Week } from './model';
+import {
+  buildWeeks,
+  historiesOf,
+  recordsOf,
+  streakOf,
+  type History,
+  type Record_,
+  type SetReading,
+  type Week,
+} from './model';
 
 export type Progress = {
   phase: { id: string; name: string; startsOn: LocalDate; endsOn: LocalDate } | null;
   weeks: Week[];
   streak: number;
   records: Record_[];
+  /** One line per movement, for the exercise chart. */
+  histories: History[];
   /** Workouts done in the phase, and workouts the phase asks for. */
   done: number;
   planned: number;
@@ -20,6 +31,7 @@ const EMPTY: Progress = {
   weeks: [],
   streak: 0,
   records: [],
+  histories: [],
   done: 0,
   planned: 0,
 };
@@ -122,6 +134,7 @@ export function useProgress(userId: string | undefined) {
         weeks,
         streak: streakOf(today, weekdays, doneDates),
         records: recordsOf(sets),
+        histories: historiesOf(sets),
         done: weeks.reduce((total, week) => total + week.done, 0),
         planned: weeks.reduce((total, week) => total + week.planned, 0),
       };

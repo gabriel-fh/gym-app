@@ -288,6 +288,17 @@ barra é tocada.
 **O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
 barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
 
+**A linha é a melhor série de cada treino, não o volume do treino.** O volume sobe e
+desce com quantas séries a fase pediu naquela semana, e uma linha que sobe porque o
+plano mudou não diz nada sobre mim. Uma linha por movimento, escolhido num chip, porque
+seis linhas num gráfico só viram um novelo.
+
+**Duas medidas não dividem um gráfico.** Reps e segundos não têm a mesma escala, então
+cada movimento tem a sua linha e a sua unidade, nunca dois eixos no mesmo plano.
+
+**Com um ponto só não existe linha.** A seção diz isso e não desenha nada: dois pontos
+são o mínimo para haver direção.
+
 **O radar é para a pergunta que ele responde bem: que formato mudou.** A avaliação tem
 dez itens e duas leituras, começo e fim da fase. Vinte barras agrupadas duas a duas não
 cabem num telefone, e a pergunta nem é quanto cada item rendeu, é o desenho que o corpo

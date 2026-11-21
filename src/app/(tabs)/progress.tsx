@@ -1,9 +1,12 @@
+import { format } from 'date-fns';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import BarChart from '@/components/ui/reacticx/charts/bar-chart';
 import type { IBarChartPoint } from '@/components/ui/reacticx/charts/bar-chart/types';
+import LineChart from '@/components/ui/reacticx/charts/line-chart';
 import RadarChart from '@/components/ui/reacticx/charts/radar-chart';
+import { Choice } from '@/components/ui/choice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
@@ -11,6 +14,7 @@ import { useSession } from '@/features/auth/session-provider';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
 import type { Record_ } from '@/features/progress/model';
+import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -60,6 +64,7 @@ export default function ProgressScreen() {
   const profile = useProfile(session?.user.id, progress.data?.phase?.id ?? null);
 
   const [picked, setPicked] = useState<number | null>(null);
+  const [movement, setMovement] = useState<string | null>(null);
 
   const data = progress.data;
   const weeks = data?.weeks ?? [];
@@ -74,6 +79,9 @@ export default function ProgressScreen() {
   const ceiling = Math.max(1, ...weeks.map((week) => week.planned));
   const selected = picked === null ? null : (weeks[picked] ?? null);
   const plotted = bars.length > 0 && (data?.done ?? 0) > 0;
+
+  const histories = data?.histories ?? [];
+  const history = histories.find((entry) => entry.exerciseId === movement) ?? histories[0] ?? null;
 
   if (!progress.isLoading && !data?.phase) {
     return (
@@ -137,6 +145,80 @@ export default function ProgressScreen() {
               activeStyle={{ color: colors.text }}
             />
           </BarChart.Root>
+        ) : null}
+      </View>
+
+      <View className="gap-3 rounded-lg bg-surface p-4">
+        <View className="gap-0.5">
+          <Label>{strings.progress.byExercise}</Label>
+          <Caption>
+            {!history
+              ? strings.progress.bestSet
+              : history.points.length < 2
+                ? strings.progress.needTwo
+                : strings.progress.lastPoint
+                    .replace('%s', String(history.points[history.points.length - 1].value))
+                    .replace('%s', UNIT[history.unit])
+                    .replace(
+                      '%s',
+                      format(
+                        fromLocalDate(history.points[history.points.length - 1].date),
+                        'dd/MM',
+                      ),
+                    )}
+          </Caption>
+        </View>
+
+        {histories.length > 0 ? (
+          <Choice
+            size="chip"
+            label={strings.progress.byExercise}
+            options={histories.map((entry) => ({ value: entry.exerciseId, label: entry.name }))}
+            selected={history ? [history.exerciseId] : []}
+            onToggle={setMovement}
+          />
+        ) : (
+          <Caption>{strings.progress.noRecords}</Caption>
+        )}
+
+        {history && history.points.length >= 2 ? (
+          <LineChart.Root
+            data={history.points.map((point, index) => ({ x: index, y: point.value }))}
+            curve="linear"
+            minY={0}
+            // Without it the first point sits on the edge and the last one hangs off it.
+            horizontalPadding={14}
+            verticalPadding={14}
+            enablePan
+            // A quick swipe belongs to the page; a finger that stays belongs to the line.
+            panDelay={220}
+            style={{ height: 160 }}
+          >
+            <LineChart.Grid count={3} color={colors.border} thickness={1} />
+            <LineChart.Area colors={[colors.accent]} opacity={0.12} />
+            <LineChart.Line color={colors.accent} thickness={2} />
+            <LineChart.Indicator color={colors.accent} radius={5} borderColor={colors.surface} />
+            <LineChart.Cursor
+              color={colors.accent}
+              radius={5}
+              borderColor={colors.surface}
+              showCrosshair
+              crosshairColor={colors.border}
+            />
+            <LineChart.Tooltip
+              format={(point) =>
+                strings.progress.pointAt
+                  .replace('%s', String(point.y))
+                  .replace('%s', UNIT[history.unit])
+                  .replace(
+                    '%s',
+                    history.points[point.x]
+                      ? format(fromLocalDate(history.points[point.x].date), 'dd/MM')
+                      : '',
+                  )
+              }
+            />
+          </LineChart.Root>
         ) : null}
       </View>
 

@@ -167,3 +167,60 @@ export function normalise(values: readonly (number | null)[], ceilings: readonly
     return value === null || !ceiling ? 0 : value / ceiling;
   });
 }
+
+export type HistoryPoint = {
+  date: LocalDate;
+  value: number;
+};
+
+export type History = {
+  exerciseId: string;
+  name: string;
+  unit: Record_['unit'];
+  /** The best set of each day the movement was trained, oldest first. */
+  points: HistoryPoint[];
+};
+
+/**
+ * One line per movement: the best set of each day it was trained. The best set and not
+ * the total, because the total moves with how many sets the phase asked for that week,
+ * and a line that rises because the plan changed is a line that says nothing about me.
+ */
+export function historiesOf(sets: readonly SetReading[]): History[] {
+  const byExercise = new Map<string, History>();
+
+  for (const set of sets) {
+    const value = set.reps ?? set.seconds ?? set.addedLoadKg;
+
+    if (value === null || value === undefined) {
+      continue;
+    }
+
+    const unit: Record_['unit'] =
+      set.reps !== null ? 'reps' : set.seconds !== null ? 'seconds' : 'kg';
+
+    const history = byExercise.get(set.exerciseId) ?? {
+      exerciseId: set.exerciseId,
+      name: set.name,
+      unit,
+      points: [],
+    };
+
+    const existing = history.points.find((point) => point.date === set.at);
+
+    if (!existing) {
+      history.points.push({ date: set.at, value });
+    } else if (value > existing.value) {
+      existing.value = value;
+    }
+
+    byExercise.set(set.exerciseId, history);
+  }
+
+  return Array.from(byExercise.values())
+    .map((history) => ({
+      ...history,
+      points: [...history.points].sort((a, b) => a.date.localeCompare(b.date)),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}

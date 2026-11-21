@@ -1,4 +1,12 @@
-import { buildWeeks, normalise, recordsOf, shortLabels, streakOf, type SetReading } from './model';
+import {
+  buildWeeks,
+  historiesOf,
+  normalise,
+  recordsOf,
+  shortLabels,
+  streakOf,
+  type SetReading,
+} from './model';
 
 const PHASE = { startsOn: '2026-11-23', endsOn: '2026-12-18', weeks: 4 };
 // Monday, Tuesday, Wednesday, Thursday, Friday.
@@ -119,5 +127,47 @@ describe('normalise', () => {
 
   it('never divides by a ceiling of zero', () => {
     expect(normalise([0], [0])).toEqual([0]);
+  });
+});
+
+describe('historiesOf', () => {
+  const set = (over: Partial<SetReading>): SetReading => ({
+    exerciseId: 'a',
+    name: 'Barra pronada',
+    reps: null,
+    seconds: null,
+    addedLoadKg: null,
+    at: '2026-11-23',
+    ...over,
+  });
+
+  it('keeps one point per day, the best set of that day', () => {
+    const [history] = historiesOf([
+      set({ reps: 2 }),
+      set({ reps: 5 }),
+      set({ reps: 3 }),
+    ]);
+
+    expect(history.points).toEqual([{ date: '2026-11-23', value: 5 }]);
+  });
+
+  it('puts the days in order, oldest first', () => {
+    const [history] = historiesOf([
+      set({ reps: 6, at: '2026-11-27' }),
+      set({ reps: 2, at: '2026-11-23' }),
+      set({ reps: 4, at: '2026-11-25' }),
+    ]);
+
+    expect(history.points.map((point) => point.value)).toEqual([2, 4, 6]);
+  });
+
+  it('gives each movement its own line', () => {
+    const histories = historiesOf([
+      set({ reps: 5 }),
+      set({ exerciseId: 'b', name: 'Prancha', seconds: 40 }),
+    ]);
+
+    expect(histories).toHaveLength(2);
+    expect(histories.find((h) => h.exerciseId === 'b')).toMatchObject({ unit: 'seconds' });
   });
 });
