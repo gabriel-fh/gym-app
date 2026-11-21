@@ -1,0 +1,96 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+// Two installable variants, so a broken development build never costs a workout.
+const isDevelopment = process.env.APP_VARIANT === 'development';
+
+const IRON = '#101113';
+const EMBER = '#FF4F1F';
+const PAPER = '#F4F2EC';
+
+const EAS_PROJECT_ID = 'd06b8ad8-e4e3-4ff3-bcda-4989dfc72c17';
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: isDevelopment ? 'Gym App Dev' : 'Gym App',
+  slug: 'gym-app',
+  scheme: isDevelopment ? 'gymappdev' : 'gymapp',
+  version: '1.0.0',
+  orientation: 'portrait',
+  userInterfaceStyle: 'automatic',
+  icon: isDevelopment ? './assets/brand/icon-dev.png' : './assets/brand/icon.png',
+  platforms: ['android'],
+  android: {
+    package: isDevelopment ? 'com.gabrielfh.gymapp.dev' : 'com.gabrielfh.gymapp',
+    versionCode: 1,
+    adaptiveIcon: {
+      foregroundImage: isDevelopment
+        ? './assets/brand/adaptive-foreground-dev.png'
+        : './assets/brand/adaptive-foreground.png',
+      monochromeImage: './assets/brand/adaptive-monochrome.png',
+      backgroundColor: isDevelopment ? EMBER : IRON,
+    },
+    // Training logs are health-adjacent data: keep them out of cloud backups.
+    allowBackup: false,
+    predictiveBackGestureEnabled: false,
+    permissions: [
+      'android.permission.POST_NOTIFICATIONS',
+      // The app is installed by APK, never from Play, so the install-time grant applies.
+      'android.permission.USE_EXACT_ALARM',
+      'android.permission.SCHEDULE_EXACT_ALARM',
+      'android.permission.VIBRATE',
+    ],
+    // expo-audio merges RECORD_AUDIO into the manifest; the app only plays sounds.
+    blockedPermissions: ['android.permission.RECORD_AUDIO'],
+  },
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-audio',
+    [
+      'expo-font',
+      {
+        // Embedded in the binary, so the first frame never shows a fallback face.
+        fonts: [
+          './node_modules/@expo-google-fonts/space-grotesk/400Regular/SpaceGrotesk_400Regular.ttf',
+          './node_modules/@expo-google-fonts/space-grotesk/500Medium/SpaceGrotesk_500Medium.ttf',
+          './node_modules/@expo-google-fonts/space-grotesk/700Bold/SpaceGrotesk_700Bold.ttf',
+        ],
+      },
+    ],
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/brand/splash-light.png',
+        imageWidth: 180,
+        backgroundColor: PAPER,
+        dark: {
+          image: './assets/brand/splash-dark.png',
+          backgroundColor: IRON,
+        },
+      },
+    ],
+    [
+      'expo-notifications',
+      {
+        icon: './assets/brand/notification-icon.png',
+        color: EMBER,
+        sounds: ['./assets/sounds/rest_done.wav', './assets/sounds/rest_done_soft.wav'],
+      },
+    ],
+  ],
+  experiments: {
+    typedRoutes: true,
+    reactCompiler: true,
+  },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+  },
+  runtimeVersion: {
+    policy: 'appVersion',
+  },
+  extra: {
+    eas: {
+      projectId: EAS_PROJECT_ID,
+    },
+  },
+});

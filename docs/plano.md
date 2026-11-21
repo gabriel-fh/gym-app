@@ -1,0 +1,100 @@
+# Gym App: plano de execução
+
+Uma branch por etapa, no formato `etapa-N/nome`. Ao fechar a etapa, merge em `main` e a
+branch é apagada. Commits em Conventional Commits, mensagem em pt-BR, curta.
+
+Cada etapa só fecha com lint, typecheck e testes verdes, o app rodando no emulador, os casos
+da seção 12 do brief que se aplicam testados à mão, commits enviados e um resumo do que ficou
+pendente.
+
+## Etapa 0: fundação
+
+Branch `etapa-0/fundacao`.
+
+- [x] Projeto Expo SDK 58, TypeScript strict, Expo Router com rotas tipadas
+- [x] Estrutura de pastas por feature, exemplo do template removido
+- [x] NativeWind com tokens semânticos, tema claro e escuro, teste que impede divergência
+- [x] Módulo de strings em pt-BR
+- [x] Marca: `mark.svg` como fonte única, script que gera ícones e splashes
+- [x] Sons do alarme gerados por script
+- [x] Duas variantes em `app.config.ts`: Gym App e Gym App Dev
+- [x] Error boundary na raiz e por rota, com "Tentar de novo" e "Copiar detalhes"
+- [x] Captura de erro global e de promise rejeitada sem handler
+- [x] ESLint, Prettier, Jest, React Native Testing Library
+- [x] CI com lint, typecheck, testes e gitleaks; hook de pre-commit
+- [x] Projeto EAS criado, `eas.json` com os perfis de desenvolvimento e produção
+- [x] Repositório privado no GitHub
+- [x] Build de desenvolvimento rodando no emulador
+- [x] Tema claro e escuro conferidos em captura de tela no emulador
+
+## Etapa 1: dados e conta
+
+Branch `etapa-1/dados-e-conta`.
+
+- Migrations, RLS em todas as tabelas, teste automatizado de RLS com dois usuários
+- Tipos gerados em `src/types/database.ts`
+- `import_program` e `docs/program-contract.md`
+- Seed da Fase 1 pelo contrato, entrando como `scheduled`
+- Catálogo de exercícios do `free-exercise-db`, com nome em pt-BR e imagens no Storage
+- Autenticação com e-mail e senha, confirmação, redefinição por deep link
+- Primeiro uso: perfil, equipamento, horário do lembrete, tema, tela de permissão e
+  "Testar alarme"
+- Advisors de segurança do Supabase rodados e corrigidos
+
+## Etapa 2: treino
+
+Branch `etapa-2/treino`. É a etapa que me deixa treinar com o app.
+
+- Tela Hoje com fase, item do dia e ação principal
+- Sessão de treino completa: aquecimento, séries, stepper sem teclado, por lado, por tempo,
+  série máxima, pular com motivo, desfazer, editar, série extra, carga extra
+- "Tive um problema" com tipo, região, intensidade e texto
+- Timer de descanso baseado em `restEndsAt` no MMKV, nunca em `setInterval` acumulado
+- Notificação local com alarme exato, canal `rest-timer`, som e vibração, ação "+30 s"
+- Finalizar dia com resumo, check-in de esforço, energia e sono
+- Fila de sincronização offline, upsert idempotente, resolução por `updated_at`
+- Testes unitários da máquina de estados do timer
+- APK de produção instalado no aparelho por USB
+
+## Etapa 3: calendário e progresso
+
+Branch `etapa-3/calendario-e-progresso`.
+
+- Calendário do mês com a letra do treino e os estados distintos sem depender só de cor
+- Bottom sheet do dia, registro de treino passado, hábitos, avaliações
+- Progresso por exercício, meta de barras, aderência, sequência, peso, recordes
+- Histórico de fases e "Trocar imagem"
+
+## Etapa 4: fases
+
+Branch `etapa-4/fases`.
+
+- Semanas, progressão por semana, repetir e adiantar semana
+- Fechamento sem IA: avaliação final, comentário, relatório calculado em código
+- Aceite de fase proposta, Realtime e aviso de fase nova
+- Diário da fase
+
+## Etapa 5: notificações e configurações
+
+Branch `etapa-5/notificacoes-e-config`.
+
+- Canais `reminders` e `program`, lembrete do treino, horário de silêncio
+- Configurações completas, ajuda de bateria, exportar dados em JSON
+- Experiência de update e faixa de conectividade
+
+## Etapa 6: IA
+
+Branch `etapa-6/ia`. Depende da chave da Claude API.
+
+- Edge Function `coach-chat` com streaming, contexto compacto e limites por dia
+- Edge Function `phase-review` com relatório calculado em código e saída estruturada
+- Telas do coach e da revisão da fase, registro de uso e custo em `ai_usage`
+- Advisors de segurança do Supabase rodados de novo
+
+## Etapa 7: acabamento
+
+Branch `etapa-7/acabamento`.
+
+- Passada de design com a impeccable sobre capturas do aparelho
+- Acessibilidade, desempenho, varredura de estados vazios e de erro
+- README e docs, APK final, um update publicado e recebido de ponta a ponta

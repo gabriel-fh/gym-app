@@ -1,9 +1,32 @@
-:root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Mirrors src/theme/tokens.ts. Change both together: tokens.test.ts compares them. */
+@layer base {
+  :root {
+    --color-background: 244 242 236;
+    --color-surface: 255 255 255;
+    --color-surface-muted: 234 231 223;
+    --color-border: 217 214 204;
+    --color-text: 16 17 19;
+    --color-text-muted: 93 95 99;
+    --color-accent: 255 79 31;
+    --color-on-accent: 16 17 19;
+    --color-danger: 180 35 24;
+    --color-success: 21 112 74;
+  }
+
+  .dark:root {
+    --color-background: 16 17 19;
+    --color-surface: 25 27 30;
+    --color-surface-muted: 34 37 42;
+    --color-border: 52 55 60;
+    --color-text: 243 241 234;
+    --color-text-muted: 154 156 161;
+    --color-accent: 255 79 31;
+    --color-on-accent: 16 17 19;
+    --color-danger: 255 138 122;
+    --color-success: 95 191 139;
+  }
 }

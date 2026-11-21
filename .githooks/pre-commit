@@ -1,0 +1,25 @@
+#!/bin/sh
+# Blocks a commit that carries a secret. Uses gitleaks when it is installed and falls
+# back to a pattern scan of the staged diff when it is not.
+set -e
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner
+  exit 0
+fi
+
+echo "pre-commit: gitleaks nao encontrado, usando a varredura simples de padroes."
+
+# This file holds the patterns themselves, so scanning it would always match.
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep -v '^.githooks/pre-commit$' || true)
+[ -z "$staged" ] && exit 0
+
+patterns='sk-ant-[A-Za-z0-9_-]\{16,\}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJhbGciOi[A-Za-z0-9_-]\{20,\}'
+
+if git diff --cached -U0 -- $staged | grep -nE "^\+.*($patterns)" >/dev/null 2>&1; then
+  echo "pre-commit: possivel segredo no diff. Revise antes de commitar."
+  git diff --cached -U0 -- $staged | grep -nE "^\+.*($patterns)" | cut -c1-120
+  exit 1
+fi
+
+exit 0
