@@ -1,0 +1,139 @@
+import { z } from 'zod';
+
+import { restStateSchema } from './rest-state-schema';
+
+/**
+ * The workout as it is being done. It lives on the device first and reaches the
+ * server through the sync queue, so every id here is generated on the phone.
+ */
+
+export const trackingSchema = z.enum(['reps', 'time', 'max_reps', 'max_time']);
+
+export const sideSchema = z.enum(['left', 'right']);
+
+export const setLogSchema = z.object({
+  id: z.string(),
+  setNumber: z.number().int().min(1),
+  side: sideSchema.nullable().default(null),
+  reps: z.number().int().min(0).nullable().default(null),
+  seconds: z.number().int().min(0).nullable().default(null),
+  addedLoadKg: z.number().min(0).nullable().default(null),
+  rir: z.number().int().min(0).max(10).nullable().default(null),
+  restPlannedSeconds: z.number().int().min(0).nullable().default(null),
+  completedAt: z.string(),
+});
+
+export type SetLog = z.infer<typeof setLogSchema>;
+
+export const targetSchema = z.object({
+  sets: z.number().int().min(1).nullable(),
+  repsMin: z.number().int().nullable(),
+  repsMax: z.number().int().nullable(),
+  secondsMin: z.number().int().nullable(),
+  secondsMax: z.number().int().nullable(),
+  restSeconds: z.number().int().nullable(),
+  rirTarget: z.number().int().nullable(),
+  tempo: z.string().nullable(),
+  notes: z.string().nullable(),
+});
+
+export type Target = z.infer<typeof targetSchema>;
+
+export const sessionExerciseSchema = z.object({
+  id: z.string(),
+  exerciseId: z.string(),
+  programWorkoutExerciseId: z.string().nullable(),
+  name: z.string(),
+  cues: z.array(z.string()).default([]),
+  imageUrl: z.string().nullable().default(null),
+  tracking: trackingSchema,
+  perSide: z.boolean(),
+  position: z.number().int(),
+  status: z.enum(['pending', 'done', 'skipped']).default('pending'),
+  skipReason: z.string().nullable().default(null),
+  target: targetSchema,
+  sets: z.array(setLogSchema).default([]),
+});
+
+export type SessionExercise = z.infer<typeof sessionExerciseSchema>;
+
+export const sessionDraftSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  programId: z.string().nullable(),
+  programWorkoutId: z.string().nullable(),
+  kind: z.enum(['workout', 'active_recovery', 'rest', 'assessment']).default('workout'),
+  localDate: z.string(),
+  weekNumber: z.number().int().nullable(),
+  startedAt: z.string(),
+  workoutCode: z.string().nullable(),
+  workoutName: z.string().nullable(),
+  warmupDone: z.boolean().default(false),
+  exercises: z.array(sessionExerciseSchema),
+  rest: restStateSchema,
+  /** Index into `exercises` of the one being worked on. */
+  currentIndex: z.number().int().min(0).default(0),
+});
+
+export type SessionDraft = z.infer<typeof sessionDraftSchema>;
+
+/** What the next set asks for, written the way the session screen shows it. */
+export function describeTarget(exercise: SessionExercise): string {
+  const { target } = exercise;
+
+  const range = (low: number | null, high: number | null, unit: string) => {
+    if (low === null && high === null) {
+      return null;
+    }
+    if (low !== null && high !== null && low !== high) {
+      return `${low} a ${high} ${unit}`;
+    }
+    return `${low ?? high} ${unit}`;
+  };
+
+  if (exercise.tracking === 'max_reps') {
+    return 'o máximo de reps';
+  }
+
+  if (exercise.tracking === 'max_time') {
+    return 'o máximo de tempo';
+  }
+
+  return (
+    range(target.repsMin, target.repsMax, 'reps') ??
+    range(target.secondsMin, target.secondsMax, 's') ??
+    (target.rirTarget !== null ? `até RIR ${target.rirTarget}` : 'o que sair')
+  );
+}
+
+/** The value the stepper opens on, so the common case needs no adjustment. */
+export function defaultValue(exercise: SessionExercise): number {
+  const { target } = exercise;
+
+  if (exercise.tracking === 'time' || exercise.tracking === 'max_time') {
+    return target.secondsMin ?? target.secondsMax ?? 30;
+  }
+
+  return target.repsMin ?? target.repsMax ?? 8;
+}
+
+/** How many sets the exercise still owes, counting a per-side set as one. */
+export function setsDone(exercise: SessionExercise): number {
+  if (!exercise.perSide) {
+    return exercise.sets.length;
+  }
+
+  return new Set(exercise.sets.map((set) => set.setNumber)).size;
+}
+
+export function isComplete(exercise: SessionExercise): boolean {
+  if (exercise.status !== 'pending') {
+    return true;
+  }
+
+  if (exercise.target.sets === null) {
+    return false;
+  }
+
+  return setsDone(exercise) >= exercise.target.sets;
+}
