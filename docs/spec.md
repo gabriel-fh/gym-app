@@ -42,6 +42,7 @@ Travadas pelo SDK via `npx expo install`. Conferidas em 21/11/2026.
 - TanStack Query, Zustand, zod, react-hook-form, date-fns
 - react-native-mmkv, expo-secure-store, expo-notifications, expo-audio, expo-haptics,
   expo-keep-awake, @react-native-community/netinfo, @gorhom/bottom-sheet
+- expo-updates, expo-file-system e expo-sharing: atualização pelo ar e exportação em JSON
 - @supabase/supabase-js
 
 ## Riscos conhecidos
