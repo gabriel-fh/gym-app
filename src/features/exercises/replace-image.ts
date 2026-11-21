@@ -66,3 +66,58 @@ export async function replaceExerciseImage(
 
   return { status: 'done', path };
 }
+
+/**
+ * Gives the movement its catalog picture back. The override is a row and a file of
+ * mine, so undoing it is deleting both: the seeded image was never touched and is
+ * waiting underneath.
+ */
+export async function restoreExerciseImage(
+  userId: string,
+  exerciseId: string,
+): Promise<{ status: 'done'; path: string | null } | { status: 'failed' }> {
+  try {
+    const { data: own } = await supabase
+      .from('exercise_images')
+      .select('image_path')
+      .eq('user_id', userId)
+      .eq('exercise_id', exerciseId)
+      .maybeSingle();
+
+    if (own?.image_path) {
+      await supabase.storage.from(EXERCISE_BUCKET).remove([own.image_path]);
+    }
+
+    const { error } = await supabase
+      .from('exercise_images')
+      .delete()
+      .eq('user_id', userId)
+      .eq('exercise_id', exerciseId);
+
+    if (error) {
+      return { status: 'failed' };
+    }
+
+    const { data: catalog } = await supabase
+      .from('exercises')
+      .select('image_path')
+      .eq('id', exerciseId)
+      .maybeSingle();
+
+    return { status: 'done', path: catalog?.image_path ?? null };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
+/** Whether this movement is showing my picture rather than the catalog's. */
+export async function hasOwnImage(userId: string, exerciseId: string): Promise<boolean> {
+  const { data } = await supabase
+    .from('exercise_images')
+    .select('exercise_id')
+    .eq('user_id', userId)
+    .eq('exercise_id', exerciseId)
+    .maybeSingle();
+
+  return Boolean(data);
+}

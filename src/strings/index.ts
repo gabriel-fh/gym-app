@@ -206,6 +206,7 @@ export const strings = {
     noSets: 'Nenhuma série ainda.',
     cues: 'Como fazer',
     replaceImage: 'Trocar imagem',
+    restoreImage: 'Voltar à original',
     imageDenied: 'Sem permissão para abrir as fotos.',
     imageFailed: 'Não deu para enviar a imagem.',
     note: 'Minha anotação',

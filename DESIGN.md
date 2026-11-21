@@ -292,7 +292,9 @@ barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
 estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
 própria ao lado do catálogo, com a mesma forma da anotação. A original continua lá, e a
 minha tem precedência enquanto existir. O arquivo sobe para `user/<id>/`, o único
-prefixo que a política do bucket deixa o app escrever.
+prefixo que a política do bucket deixa o app escrever. O mesmo botão desfaz: enquanto
+a minha foto existe ele diz "Voltar à original", porque trocar sem poder voltar não é
+trocar, é perder.
 
 **O peso é uma leitura com data, então mora no dia.** O registro fica na folha do dia,
 uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
