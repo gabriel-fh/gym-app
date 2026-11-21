@@ -346,6 +346,11 @@ export const strings = {
     behind: 'A fase está %s atrás do calendário.',
     failed: 'Não deu para mudar a semana. Tente de novo.',
     open: 'Ver a fase',
+    diary: 'Diário',
+    diaryHint: 'O que vale lembrar desta fase: o que doeu, o que mudou, o que funcionou.',
+    diaryPlaceholder: 'Escreva aqui',
+    diarySave: 'Guardar',
+    diaryEmpty: 'Nada escrito nesta fase ainda.',
   },
   issues: {
     title: 'Tive um problema',

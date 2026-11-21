@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, TextInput, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
 import { Button } from '@/components/ui/button';
@@ -11,11 +11,15 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { shiftFor } from '@/features/phase/model';
+import { queueNote } from '@/features/phase/persist';
 import { usePhase } from '@/features/phase/use-phase';
-import { fromLocalDate } from '@/lib/local-date';
+import { useNotes } from '@/features/phase/use-notes';
+import { useSync } from '@/lib/sync';
+import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
+import { radius, typeScale } from '@/theme/tokens';
 
 function weeksWord(count: number): string {
   return count === 1 ? strings.phase.weekOne : strings.phase.weekMany.replace('%s', String(count));
@@ -56,6 +60,88 @@ function WeekRow({
       >
         {strings.phase.sets.replace('%s', String(sets))}
       </Caption>
+    </View>
+  );
+}
+
+/**
+ * The phase diary. One field and a list: what is written stays with the phase, so a
+ * later read of it has the weeks and the words side by side.
+ */
+function Diary({ programId }: { programId: string }) {
+  const { session } = useSession();
+  const colors = useThemeColors();
+  const client = useQueryClient();
+  const notes = useNotes(programId);
+  const sync = useSync();
+
+  const [text, setText] = useState('');
+
+  const save = async () => {
+    const trimmed = text.trim();
+
+    if (!trimmed || !session) {
+      return;
+    }
+
+    queueNote({
+      userId: session.user.id,
+      programId,
+      date: localDateToday(),
+      text: trimmed,
+    });
+
+    setText('');
+    await sync.flush();
+    await client.invalidateQueries({ queryKey: ['phase-notes', programId] });
+  };
+
+  return (
+    <View className="gap-3 rounded-lg bg-surface p-4">
+      <View className="gap-0.5">
+        <Label>{strings.phase.diary}</Label>
+        <Caption>{strings.phase.diaryHint}</Caption>
+      </View>
+
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder={strings.phase.diaryPlaceholder}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={strings.phase.diary}
+        multiline
+        style={{
+          minHeight: 72,
+          padding: 14,
+          borderRadius: radius.sm,
+          backgroundColor: colors.surfaceMuted,
+          color: colors.text,
+          fontSize: typeScale.body.size,
+        }}
+      />
+
+      <Button
+        label={strings.phase.diarySave}
+        variant="secondary"
+        size="md"
+        onPress={save}
+        disabled={text.trim().length === 0}
+      />
+
+      {(notes.data ?? []).length === 0 ? (
+        <Caption>{strings.phase.diaryEmpty}</Caption>
+      ) : (
+        <View className="gap-3">
+          {(notes.data ?? []).map((note) => (
+            <View key={note.id} className="gap-0.5">
+              <Caption style={{ fontVariant: ['tabular-nums'] }}>
+                {format(fromLocalDate(note.date), 'dd/MM')}
+              </Caption>
+              <Body>{note.text}</Body>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -200,6 +286,8 @@ export default function PhaseScreen() {
               </View>
             </View>
           </View>
+
+          <Diary programId={data.id} />
 
           {data.coachNotes ? (
             <View className="gap-1 rounded-lg bg-surface p-4">
