@@ -83,6 +83,7 @@ export default function SettingsScreen() {
   const [exporting, setExporting] = useState(false);
   const [checking, setChecking] = useState(false);
   const [updateLine, setUpdateLine] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     void getNotificationPermission().then(setNotifications);
@@ -96,12 +97,14 @@ export default function SettingsScreen() {
 
     const optimistic = parseSettings({ ...settings, ...next });
     setSettings(optimistic);
+    setSaveFailed(false);
 
     try {
       await saveSettings(session.user.id, settings, next);
       await refreshProfile();
     } catch {
       setSettings(parseSettings(profile?.settings));
+      setSaveFailed(true);
     }
   };
 
@@ -146,6 +149,8 @@ export default function SettingsScreen() {
 
   return (
     <Screen title={strings.settings.title} above={<Back />}>
+      {saveFailed ? <Caption className="text-danger">{strings.settings.saveFailed}</Caption> : null}
+
       <List theme={scheme}>
         <List.Section>
           <List.Section.Title>{strings.settings.reminder}</List.Section.Title>

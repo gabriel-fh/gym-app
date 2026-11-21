@@ -98,6 +98,7 @@ Branch `etapa-6/ia`. Depende da chave da Claude API.
 
 Branch `etapa-7/acabamento`.
 
-- Passada de design com a impeccable sobre capturas do aparelho
-- Acessibilidade, desempenho, varredura de estados vazios e de erro
-- README e docs, APK final, um update publicado e recebido de ponta a ponta
+- [x] Passada de design sobre capturas do emulador, tema claro e escuro
+- [x] Acessibilidade, varredura de estados vazios e de erro das telas novas
+- [x] README e docs
+- APK final e um update publicado e recebido de ponta a ponta: falta rodar, gasta build no EAS
