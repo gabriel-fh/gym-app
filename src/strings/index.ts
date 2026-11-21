@@ -128,6 +128,7 @@ export const strings = {
   },
   profile: {
     aboutYou: 'Sobre você',
+    openDetails: 'Altura, peso e equipamento',
     alarm: 'Alarme',
     height: 'Altura',
     weight: 'Peso',

@@ -111,23 +111,27 @@ Cada item aqui já esteve no app e foi removido porque na tela não funcionava.
 
 ## Tab bar
 
-É a `curved-bottom-tabs` do Reacticx, adaptada. A barra é `surface` com um traço de
-`border` por cima, porque branco sobre `#F2F2F7` é um degrau de 3% e a curva sumia. A
-aba em que você está vira um círculo em `accentFill` que sobe para fora da barra, e o
-entalhe desliza até debaixo dele.
+Flutuante: uma pílula branca que não encosta na borda de baixo nem nas laterais, com a
+página correndo por baixo e em volta dela. Raio 20, 16 de respiro nas laterais, 12
+acima da borda, mais o inset do aparelho.
 
-Três coisas mudaram em relação ao registro, e o motivo é regra deste projeto:
+É o único lugar do app com sombra, porque é a única coisa que de fato está fora da
+página em vez de fazer parte dela. A aba em que você está é a única que carrega a
+brasa, ícone e rótulo juntos, então a barra nunca precisa de uma segunda marca para
+dizer onde você está.
 
-- O registro pinta a barra e o botão com gradiente SVG. Aqui os dois recebem uma cor
-  chapada, dos tokens.
-- O registro chama `useSharedValue` dentro de `tabs.map` e guarda num ref, o que quebra
-  as regras de hooks e só sobrevive porque o número de abas nunca muda. Aqui um único
-  shared value guarda o índice ativo e cada aba deriva o próprio salto.
-- A altura soma o inset do aparelho, senão o rótulo é cortado na área do gesto. O mesmo
-  valor (`tabBarHeight`) entra no fim de toda tela de aba, pelo `Screen`.
+A `curved-bottom-tabs` do Reacticx foi tentada e descartada: a curva é desenhada três
+telas de largura para poder deslizar, e vazava para fora do recorte.
 
-**O custo, aceito:** a aba ativa perde o rótulo, porque vira o círculo. Quem diz onde
-você está é o ícone dentro do círculo e o entalhe embaixo dele.
+O respiro que uma tela de aba deixa no fim é `tabBarHeight` mais o inset, pelo
+`Screen`.
+
+## Perfil
+
+Altura, peso e equipamento não ficam na tabela de ajustes: são dados do corpo, lidos
+de vez em quando, não interruptores. Abrem num bottom sheet a partir do nome, pelo
+`@gorhom/bottom-sheet`, que é o que o brief fixa para todo bottom sheet. A altura vem
+de `profiles`, o peso vem da última linha de `body_metrics`.
 
 ## Movimento
 

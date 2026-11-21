@@ -2,8 +2,10 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Constants from 'expo-constants';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 
 import { Mark } from '@/components/brand/mark';
 import { AnimatedThemeToggle } from '@/components/ui/reacticx/micro-interactions/animated-theme-toggle';
@@ -18,6 +20,7 @@ import {
   setThemePreference,
   type ThemePreference,
 } from '@/features/settings/theme-preference';
+import { ProfileDetailsSheet } from '@/features/profile/details-sheet';
 import { useToday } from '@/features/today/use-today';
 import { fromLocalDate } from '@/lib/local-date';
 import { scheduleTestAlarm } from '@/lib/notifications';
@@ -44,6 +47,7 @@ export default function ProfileScreen() {
   const scheme = useScheme();
   const colors = useThemeColors();
   const [tested, setTested] = useState(false);
+  const details = useRef<BottomSheetModal>(null);
   const [preference, setPreference] = useState<ThemePreference>(getThemePreference);
   const today = useToday(session?.user.id);
 
@@ -68,15 +72,21 @@ export default function ProfileScreen() {
 
   return (
     <Screen title={strings.tabs.profile}>
-      <View className="flex-row items-center gap-3.5 rounded-lg bg-surface p-4">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={strings.profile.openDetails}
+        onPress={() => details.current?.present()}
+        className="flex-row items-center gap-3.5 rounded-lg bg-surface p-4 active:opacity-80"
+      >
         <View className="h-16 w-16 items-center justify-center rounded-full bg-surface-muted">
           <Mark size={30} bars={colors.text} stroke={colors.accent} />
         </View>
         <View className="min-w-0 flex-1 gap-0.5">
           <Headline numberOfLines={1}>{name}</Headline>
-          <Caption numberOfLines={1}>{session?.user.email ?? '-'}</Caption>
+          <Caption numberOfLines={1}>{strings.profile.openDetails}</Caption>
         </View>
-      </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+      </Pressable>
 
       <View className="gap-1.5 rounded-lg bg-surface p-4">
         <Label>{strings.today.phase}</Label>
@@ -96,35 +106,6 @@ export default function ProfileScreen() {
       </View>
 
       <List theme={scheme}>
-        <List.Section>
-          <List.Section.Title>{strings.profile.aboutYou}</List.Section.Title>
-          <List.Section.Content>
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="human-male-height" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.profile.height}</List.Item.Title>
-              </List.Item.Content>
-              <List.Item.Value>
-                {profile?.height_cm ? `${profile.height_cm} cm` : '-'}
-              </List.Item.Value>
-            </List.Item>
-            <List.Separator />
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="dumbbell" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.profile.equipment}</List.Item.Title>
-                <List.Item.Subtitle numberOfLines={2}>
-                  {profile?.equipment.length ? profile.equipment.join(', ') : '-'}
-                </List.Item.Subtitle>
-              </List.Item.Content>
-            </List.Item>
-          </List.Section.Content>
-        </List.Section>
-
         <List.Section>
           <List.Section.Title>{strings.profile.alarm}</List.Section.Title>
           <List.Section.Content>
@@ -236,6 +217,8 @@ export default function ProfileScreen() {
           </List.Section.Content>
         </List.Section>
       </List>
+
+      <ProfileDetailsSheet ref={details} />
 
       <Caption className="pt-1 text-center">
         {`${strings.app.name} ${Constants.expoConfig?.version ?? ''}`.trim()}

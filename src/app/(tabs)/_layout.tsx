@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router';
 
-import CurvedBottomTabs from '@/components/ui/reacticx/base/curved-bottom-tabs';
+import { TabBar } from '@/components/ui/tab-bar';
 import { ErrorScreen } from '@/components/ui/error-screen';
 import { recordError } from '@/lib/error-reporting';
 import { strings } from '@/strings';
@@ -25,7 +25,7 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 export default function TabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <CurvedBottomTabs {...props} />}
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
       {TABS.map((tab) => (

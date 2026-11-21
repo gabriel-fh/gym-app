@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { LogBox } from 'react-native';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -67,11 +68,13 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider value={navigationThemes[scheme]}>
           <QueryClientProvider client={queryClient}>
-            <SessionProvider>
-              <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-              <Routes />
-              <SplashTransition />
-            </SessionProvider>
+            <BottomSheetModalProvider>
+              <SessionProvider>
+                <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+                <Routes />
+                <SplashTransition />
+              </SessionProvider>
+            </BottomSheetModalProvider>
           </QueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>
