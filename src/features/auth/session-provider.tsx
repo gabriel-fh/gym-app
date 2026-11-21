@@ -1,0 +1,84 @@
+import type { Session } from '@supabase/supabase-js';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+
+import { supabase } from '@/lib/supabase';
+import type { Tables } from '@/types/database';
+
+type Profile = Tables<'profiles'>;
+
+type SessionState = {
+  session: Session | null;
+  profile: Profile | null;
+  /** True until the stored session has been read, so no screen flashes first. */
+  loading: boolean;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const SessionContext = createContext<SessionState | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadProfile = useCallback(async (userId: string | undefined) => {
+    if (!userId) {
+      setProfile(null);
+      return;
+    }
+
+    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+    setProfile(data ?? null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active) {
+        return;
+      }
+
+      setSession(data.session);
+      await loadProfile(data.session?.user.id);
+      setLoading(false);
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      void loadProfile(next?.user.id);
+    });
+
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  const value = useMemo<SessionState>(
+    () => ({
+      session,
+      profile,
+      loading,
+      refreshProfile: () => loadProfile(session?.user.id),
+      signOut: async () => {
+        await supabase.auth.signOut();
+      },
+    }),
+    [session, profile, loading, loadProfile],
+  );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionState {
+  const value = useContext(SessionContext);
+
+  if (!value) {
+    throw new Error('useSession must be used inside SessionProvider');
+  }
+
+  return value;
+}

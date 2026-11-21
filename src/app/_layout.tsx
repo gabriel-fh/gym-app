@@ -1,5 +1,6 @@
 import '../global.css';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -9,16 +10,38 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplashTransition } from '@/components/brand/splash-transition';
 import { ErrorScreen } from '@/components/ui/error-screen';
+import { SessionProvider } from '@/features/auth/session-provider';
+import { useAuthGuard } from '@/features/auth/use-auth-guard';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
+import { migrateStorage } from '@/lib/storage';
 import { navigationThemes, useScheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 200, fade: true });
 installGlobalErrorHandlers();
+migrateStorage();
+
+// Training data is read far more often than it changes, and the phone is often
+// offline in the middle of a set.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+      retry: 2,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   recordError('root-layout', error);
   return <ErrorScreen error={error} retry={retry} origin="root-layout" />;
+}
+
+function Routes() {
+  useAuthGuard();
+
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
 
 export default function RootLayout() {
@@ -32,9 +55,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider value={navigationThemes[scheme]}>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <Stack screenOptions={{ headerShown: false }} />
-          <SplashTransition />
+          <QueryClientProvider client={queryClient}>
+            <SessionProvider>
+              <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+              <Routes />
+              <SplashTransition />
+            </SessionProvider>
+          </QueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
