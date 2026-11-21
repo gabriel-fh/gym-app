@@ -25,6 +25,11 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 | Push remoto por FCM             | fora. O alarme é notificação local                                 |
 | Sentry                          | fora. Anotação de dor é dado de saúde (brief, seção 10)            |
 | Tipografia                      | Space Grotesk, embutida no binário pelo plugin `expo-font`         |
+| Família de ícones               | `MaterialCommunityIcons`, uma só no app inteiro                    |
+| Sessão do Supabase              | MMKV criptografado (AES-256), chave no `expo-secure-store`         |
+| Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`      |
+| Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                   |
+| Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado        |
 
 ## Versões
 

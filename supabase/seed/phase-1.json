@@ -1,0 +1,844 @@
+{
+  "contract_version": 1,
+  "program": {
+    "phase_number": 1,
+    "name": "Fase 1: Base de barra",
+    "source": "seed",
+    "goal": "Ganhar volume e técnica na barra fixa e firmar o hábito de treinar 5 dias por semana.",
+    "starts_on": "2026-11-23",
+    "ends_on": "2026-12-18",
+    "weeks": 4,
+    "goals": {
+      "pull_up_ladder": [
+        10,
+        20,
+        30
+      ]
+    },
+    "coach_notes": "Séries de barra com metade do máximo, longe da falha. Não completou todas as séries com boa forma: repita a semana. Sobrou folga demais: pode adiantar uma semana. A semana 4 é leve de propósito, para chegar descansado no teste final. Dor em articulação é sinal para parar e descansar. Dor muscular nos dias seguintes é normal."
+  },
+  "exercises": [
+    {
+      "slug": "scapular-pull",
+      "name": "Retração escapular",
+      "tracking": "reps",
+      "equipment": [
+        "barra fixa"
+      ],
+      "cues": [
+        "Pendurado, braço esticado",
+        "Desça os ombros",
+        "Puxe só com as costas, sem dobrar o cotovelo"
+      ],
+      "video_url": "https://fitwill.app/pt-br/exercise/4177/hanging-scapular-shrug/",
+      "video_kind": "page",
+      "media_ref": "Scapular_Pull-Up",
+      "media_match": "exact"
+    },
+    {
+      "slug": "pull-up-pronated",
+      "name": "Barra pronada (barra reta)",
+      "tracking": "reps",
+      "equipment": [
+        "barra fixa"
+      ],
+      "cues": [
+        "Comece pendurado, braço esticado",
+        "Desça os ombros antes de puxar",
+        "Queixo acima da barra"
+      ],
+      "video_url": "https://musclewiki.com/pt-br/exercise/pull-ups?model=m",
+      "video_kind": "page",
+      "media_ref": "Pullups",
+      "media_match": "exact"
+    },
+    {
+      "slug": "pull-up-negative",
+      "name": "Negativa de barra",
+      "tracking": "reps",
+      "equipment": [
+        "barra fixa",
+        "cadeira"
+      ],
+      "cues": [
+        "Suba com a cadeira até o queixo passar da barra",
+        "Desça em 5 segundos",
+        "Termine com o braço esticado"
+      ],
+      "video_url": "https://getfitcraft.com/pt/exercises/chin-negative",
+      "video_kind": "page",
+      "media_ref": "Pullups",
+      "media_match": "approx"
+    },
+    {
+      "slug": "push-up",
+      "name": "Flexão",
+      "tracking": "reps",
+      "equipment": [],
+      "cues": [
+        "Corpo em linha reta",
+        "Cotovelos a uns 45 graus do tronco",
+        "Peito perto do chão"
+      ],
+      "video_url": "https://www.tuasaude.com/flexao-de-braco/",
+      "video_kind": "page",
+      "media_ref": "Pushups",
+      "media_match": "exact"
+    },
+    {
+      "slug": "pike-push-up",
+      "name": "Pike push-up",
+      "tracking": "reps",
+      "equipment": [],
+      "cues": [
+        "Quadril alto, corpo em V invertido",
+        "Desça a cabeça em direção ao chão",
+        "Empurre de volta sem perder o V"
+      ],
+      "video_url": "https://spotebi.com/exercise-guide/pike-push-up/",
+      "video_kind": "page",
+      "media_ref": null,
+      "media_match": null
+    },
+    {
+      "slug": "dead-hang",
+      "name": "Pendurado na barra",
+      "tracking": "max_time",
+      "equipment": [
+        "barra fixa"
+      ],
+      "cues": [
+        "Braços esticados",
+        "Ombros ativos, longe das orelhas",
+        "Solte antes de escorregar"
+      ],
+      "video_url": "https://musclewiki.com/pt-br/exercise/dead-hang",
+      "video_kind": "page",
+      "media_ref": null,
+      "media_match": null
+    },
+    {
+      "slug": "gripper",
+      "name": "Hand grip",
+      "tracking": "reps",
+      "per_side": true,
+      "equipment": [
+        "hand grip"
+      ],
+      "cues": [
+        "Feche até as pontas encostarem",
+        "Abra devagar",
+        "Punho reto"
+      ],
+      "video_url": null,
+      "video_kind": null,
+      "media_ref": null,
+      "media_match": null
+    },
+    {
+      "slug": "chin-up",
+      "name": "Chin-up (palma virada para você)",
+      "tracking": "reps",
+      "equipment": [
+        "barra fixa"
+      ],
+      "cues": [
+        "Palmas viradas para você",
+        "Braço esticado embaixo",
+        "Queixo acima da barra"
+      ],
+      "video_url": "https://fitwill.app/pt/exercise/2379/chin-up/",
+      "video_kind": "page",
+      "media_ref": "Chin-Up",
+      "media_match": "exact"
+    },
+    {
+      "slug": "chin-over-bar-hold",
+      "name": "Isometria no topo",
+      "tracking": "time",
+      "equipment": [
+        "barra fixa",
+        "cadeira"
+      ],
+      "cues": [
+        "Suba com a cadeira",
+        "Queixo acima da barra",
+        "Ombros para baixo"
+      ],
+      "video_url": "https://fitwill.app/exercise/4725/chin-up-izometric-and-negative/",
+      "video_kind": "page",
+      "media_ref": "Chin-Up",
+      "media_match": "approx"
+    },
+    {
+      "slug": "bench-dip",
+      "name": "Mergulho no sofá ou cama firme",
+      "tracking": "reps",
+      "equipment": [],
+      "cues": [
+        "Mãos na borda, dedos para a frente",
+        "Cotovelos para trás",
+        "Não desça além do confortável para o ombro"
+      ],
+      "video_url": "https://musclewiki.com/pt-br/exercise/bench-dips",
+      "video_kind": "page",
+      "media_ref": "Bench_Dips",
+      "media_match": "exact"
+    },
+    {
+      "slug": "close-grip-push-up",
+      "name": "Flexão fechada",
+      "tracking": "reps",
+      "equipment": [],
+      "cues": [
+        "Mãos na largura dos ombros ou mais juntas",
+        "Cotovelos colados ao corpo",
+        "Corpo em linha reta"
+      ],
+      "video_url": "https://fitwill.app/exercise/0259/close-grip-push-up/",
+      "video_kind": "page",
+      "media_ref": "Push-Ups_-_Close_Triceps_Position",
+      "media_match": "exact"
+    },
+    {
+      "slug": "lateral-raise",
+      "name": "Elevação lateral com mochila ou garrafas",
+      "tracking": "reps",
+      "equipment": [
+        "mochila ou garrafas"
+      ],
+      "cues": [
+        "Cotovelo levemente dobrado",
+        "Suba até a altura do ombro",
+        "Desça devagar"
+      ],
+      "video_url": "https://www.tuasaude.com/elevacao-lateral/",
+      "video_kind": "page",
+      "media_ref": "Side_Lateral_Raise",
+      "media_match": "approx"
+    },
+    {
+      "slug": "bulgarian-split-squat",
+      "name": "Agachamento búlgaro",
+      "tracking": "reps",
+      "per_side": true,
+      "equipment": [
+        "cadeira"
+      ],
+      "cues": [
+        "Pé de trás apoiado na cama ou cadeira",
+        "Tronco firme",
+        "Joelho da frente na linha do pé"
+      ],
+      "video_url": "https://www.tuasaude.com/agachamento-bulgaro/",
+      "video_kind": "page",
+      "media_ref": "Split_Squat_with_Dumbbells",
+      "media_match": "approx"
+    },
+    {
+      "slug": "bodyweight-squat",
+      "name": "Agachamento livre",
+      "tracking": "reps",
+      "equipment": [],
+      "cues": [
+        "Pés na largura dos ombros",
+        "Quadril para trás e para baixo",
+        "Calcanhar no chão"
+      ],
+      "video_url": "https://www.tuasaude.com/agachamento-livre/",
+      "video_kind": "page",
+      "media_ref": "Bodyweight_Squat",
+      "media_match": "exact"
+    },
+    {
+      "slug": "single-leg-glute-bridge",
+      "name": "Ponte de glúteo com uma perna",
+      "tracking": "reps",
+      "per_side": true,
+      "equipment": [],
+      "cues": [
+        "Um pé no chão, a outra perna esticada",
+        "Suba o quadril até alinhar com o tronco",
+        "Não arqueie a lombar"
+      ],
+      "video_url": "https://fitwill.app/pt-br/exercise/0726/single-leg-bridge/",
+      "video_kind": "page",
+      "media_ref": "Single_Leg_Glute_Bridge",
+      "media_match": "exact"
+    },
+    {
+      "slug": "reverse-lunge",
+      "name": "Afundo para trás",
+      "tracking": "reps",
+      "per_side": true,
+      "equipment": [],
+      "cues": [
+        "Passo para trás",
+        "Peso na perna da frente",
+        "Joelho de trás perto do chão"
+      ],
+      "video_url": "https://fitwill.app/exercise/1581/bodyweight-rear-lunge/",
+      "video_kind": "page",
+      "media_ref": "Dumbbell_Rear_Lunge",
+      "media_match": "approx"
+    },
+    {
+      "slug": "single-leg-calf-raise",
+      "name": "Panturrilha com uma perna no degrau",
+      "tracking": "reps",
+      "per_side": true,
+      "equipment": [
+        "degrau"
+      ],
+      "cues": [
+        "Ponta do pé no degrau, calcanhar para fora",
+        "Suba o máximo",
+        "Desça devagar até alongar"
+      ],
+      "video_url": "https://fitwill.app/pt/exercise/5052/single-leg-calf-raise-off-step/",
+      "video_kind": "page",
+      "media_ref": "Standing_Dumbbell_Calf_Raise",
+      "media_match": "approx"
+    },
+    {
+      "slug": "hanging-knee-raise",
+      "name": "Elevação de joelhos pendurado",
+      "tracking": "reps",
+      "equipment": [
+        "barra fixa"
+      ],
+      "cues": [
+        "Pendurado, sem balançar",
+        "Joelhos em direção ao peito",
+        "Desça devagar"
+      ],
+      "video_url": "https://www.puregym.com/exercises/abs/hanging-knee-raises/",
+      "video_kind": "page",
+      "media_ref": "Hanging_Leg_Raise",
+      "media_match": "approx"
+    },
+    {
+      "slug": "plank",
+      "name": "Prancha",
+      "tracking": "time",
+      "equipment": [],
+      "cues": [
+        "Cotovelos embaixo dos ombros",
+        "Corpo em linha reta",
+        "Abdômen e glúteos contraídos"
+      ],
+      "video_url": "https://www.tuasaude.com/prancha-exercicio/",
+      "video_kind": "page",
+      "media_ref": "Plank",
+      "media_match": "exact"
+    },
+    {
+      "slug": "side-plank",
+      "name": "Prancha lateral",
+      "tracking": "time",
+      "per_side": true,
+      "equipment": [],
+      "cues": [
+        "Cotovelo embaixo do ombro",
+        "Quadril alto",
+        "Corpo em linha reta"
+      ],
+      "video_url": "https://musclewiki.com/pt-br/exercise/elbow-side-plank",
+      "video_kind": "page",
+      "media_ref": "Side_Bridge",
+      "media_match": "exact"
+    },
+    {
+      "slug": "neutral-grip-pull-up",
+      "name": "Barra nos pegadores do meio",
+      "tracking": "reps",
+      "equipment": [
+        "barra fixa"
+      ],
+      "cues": [
+        "Palmas viradas uma para a outra",
+        "Braço esticado embaixo",
+        "Queixo acima dos pegadores"
+      ],
+      "video_url": null,
+      "video_kind": null,
+      "media_ref": "V-Bar_Pullup",
+      "media_match": "approx"
+    }
+  ],
+  "workouts": [
+    {
+      "code": "A",
+      "name": "Barra e empurrar",
+      "focus": [
+        "pull",
+        "push"
+      ],
+      "estimated_minutes": 50,
+      "warmup": [
+        "1 min de polichinelo",
+        "10 círculos de braço para cada lado",
+        "10 agachamentos lentos",
+        {
+          "exercise": "scapular-pull",
+          "text": "2x8 retração escapular"
+        }
+      ],
+      "exercises": [
+        {
+          "exercise": "pull-up-pronated",
+          "sets": 5,
+          "reps": [
+            2,
+            2
+          ],
+          "rest_seconds": 150,
+          "notes": "Metade do seu máximo. Nunca até a falha.",
+          "weeks": {
+            "1": {
+              "sets": 5,
+              "reps": [
+                2,
+                2
+              ]
+            },
+            "2": {
+              "sets": 5,
+              "reps": [
+                3,
+                3
+              ]
+            },
+            "3": {
+              "sets": 6,
+              "reps": [
+                3,
+                3
+              ]
+            },
+            "4": {
+              "sets": 3,
+              "reps": [
+                2,
+                2
+              ],
+              "label": "leve"
+            }
+          }
+        },
+        {
+          "exercise": "pull-up-negative",
+          "sets": 3,
+          "reps": [
+            3,
+            3
+          ],
+          "rest_seconds": 120,
+          "tempo": "5 s na descida",
+          "notes": "Suba com ajuda da cadeira.",
+          "weeks": {
+            "1": {
+              "sets": 3,
+              "reps": [
+                3,
+                3
+              ]
+            },
+            "2": {
+              "sets": 3,
+              "reps": [
+                4,
+                4
+              ]
+            },
+            "3": {
+              "sets": 4,
+              "reps": [
+                4,
+                4
+              ]
+            },
+            "4": {
+              "sets": 2,
+              "reps": [
+                3,
+                3
+              ],
+              "label": "leve"
+            }
+          }
+        },
+        {
+          "exercise": "push-up",
+          "sets": 4,
+          "rest_seconds": 90,
+          "rir_target": 2,
+          "notes": "Pare 2 reps antes da falha."
+        },
+        {
+          "exercise": "pike-push-up",
+          "sets": 3,
+          "reps": [
+            6,
+            10
+          ],
+          "rest_seconds": 90
+        },
+        {
+          "exercise": "dead-hang",
+          "sets": 2,
+          "rest_seconds": 90,
+          "notes": "Até quase soltar."
+        },
+        {
+          "exercise": "gripper",
+          "sets": 3,
+          "rest_seconds": 60,
+          "rir_target": 2,
+          "notes": "Pare 2 reps antes da falha."
+        }
+      ]
+    },
+    {
+      "code": "B",
+      "name": "Perna e core",
+      "focus": [
+        "legs",
+        "core"
+      ],
+      "estimated_minutes": 40,
+      "warmup": [
+        "1 min de polichinelo",
+        "10 círculos de braço para cada lado",
+        "10 agachamentos lentos"
+      ],
+      "exercises": [
+        {
+          "exercise": "bulgarian-split-squat",
+          "sets": 3,
+          "reps": [
+            8,
+            12
+          ],
+          "rest_seconds": 75,
+          "notes": "Ficou fácil: mochila com livros."
+        },
+        {
+          "exercise": "bodyweight-squat",
+          "sets": 3,
+          "reps": [
+            15,
+            25
+          ],
+          "rest_seconds": 75,
+          "weeks": {
+            "3": {
+              "notes": "Pausa de 2 s embaixo."
+            },
+            "4": {
+              "notes": "Pausa de 2 s embaixo."
+            }
+          }
+        },
+        {
+          "exercise": "single-leg-glute-bridge",
+          "sets": 3,
+          "reps": [
+            10,
+            15
+          ],
+          "rest_seconds": 75
+        },
+        {
+          "exercise": "reverse-lunge",
+          "sets": 2,
+          "reps": [
+            10,
+            10
+          ],
+          "rest_seconds": 75
+        },
+        {
+          "exercise": "single-leg-calf-raise",
+          "sets": 3,
+          "reps": [
+            15,
+            20
+          ],
+          "rest_seconds": 75
+        },
+        {
+          "exercise": "hanging-knee-raise",
+          "sets": 3,
+          "reps": [
+            8,
+            12
+          ],
+          "rest_seconds": 75
+        },
+        {
+          "exercise": "plank",
+          "sets": 3,
+          "seconds": [
+            30,
+            60
+          ],
+          "rest_seconds": 75
+        },
+        {
+          "exercise": "side-plank",
+          "sets": 2,
+          "seconds": [
+            30,
+            30
+          ],
+          "rest_seconds": 75
+        }
+      ]
+    },
+    {
+      "code": "C",
+      "name": "Barra volume e ombro",
+      "focus": [
+        "pull",
+        "push"
+      ],
+      "estimated_minutes": 40,
+      "warmup": [
+        "1 min de polichinelo",
+        "10 círculos de braço para cada lado",
+        "10 agachamentos lentos",
+        {
+          "exercise": "scapular-pull",
+          "text": "2x8 retração escapular"
+        }
+      ],
+      "exercises": [
+        {
+          "exercise": "chin-up",
+          "sets": 5,
+          "reps": [
+            2,
+            2
+          ],
+          "rest_seconds": 150,
+          "notes": "Metade do seu máximo. Nunca até a falha.",
+          "weeks": {
+            "1": {
+              "sets": 5,
+              "reps": [
+                2,
+                2
+              ]
+            },
+            "2": {
+              "sets": 5,
+              "reps": [
+                3,
+                3
+              ]
+            },
+            "3": {
+              "sets": 6,
+              "reps": [
+                3,
+                3
+              ]
+            },
+            "4": {
+              "sets": 3,
+              "reps": [
+                2,
+                2
+              ],
+              "label": "leve"
+            }
+          }
+        },
+        {
+          "exercise": "chin-over-bar-hold",
+          "sets": 3,
+          "seconds": [
+            10,
+            15
+          ],
+          "rest_seconds": 90,
+          "notes": "Suba com a cadeira e segure com o queixo acima da barra."
+        },
+        {
+          "exercise": "bench-dip",
+          "sets": 3,
+          "reps": [
+            8,
+            15
+          ],
+          "rest_seconds": 90
+        },
+        {
+          "exercise": "close-grip-push-up",
+          "sets": 3,
+          "reps": [
+            6,
+            12
+          ],
+          "rest_seconds": 90
+        },
+        {
+          "exercise": "lateral-raise",
+          "sets": 3,
+          "reps": [
+            12,
+            15
+          ],
+          "rest_seconds": 60
+        },
+        {
+          "exercise": "gripper",
+          "sets": 3,
+          "rest_seconds": 60,
+          "rir_target": 2,
+          "notes": "Pare 2 reps antes da falha."
+        }
+      ]
+    }
+  ],
+  "schedule": {
+    "weekly": [
+      {
+        "weekday": 1,
+        "kind": "workout",
+        "workout": "A"
+      },
+      {
+        "weekday": 2,
+        "kind": "workout",
+        "workout": "B"
+      },
+      {
+        "weekday": 3,
+        "kind": "workout",
+        "workout": "C"
+      },
+      {
+        "weekday": 4,
+        "kind": "workout",
+        "workout": "B"
+      },
+      {
+        "weekday": 5,
+        "kind": "workout",
+        "workout": "A"
+      },
+      {
+        "weekday": 6,
+        "kind": "active_recovery",
+        "title": "Caminhada de 30 a 40 min e alongamento"
+      },
+      {
+        "weekday": 7,
+        "kind": "rest",
+        "title": "Descanso total"
+      }
+    ],
+    "overrides": [
+      {
+        "date": "2026-12-18",
+        "kind": "assessment",
+        "assessment": "final",
+        "title": "Teste final"
+      }
+    ]
+  },
+  "assessment": {
+    "initial": {
+      "due_on": "2026-11-23",
+      "notes": "Faça antes do primeiro treino. O ideal é no sábado ou domingo anterior. Se fizer na segunda, descanse 10 min antes do Treino A."
+    },
+    "final": {
+      "due_on": "2026-12-18",
+      "notes": "Mesmos testes, mesma ordem."
+    },
+    "rules": "Descanse 5 min entre os testes de barra. Rep válida: braço esticado embaixo e queixo acima da barra.",
+    "items": [
+      {
+        "key": "weight",
+        "label": "Peso",
+        "unit": "kg"
+      },
+      {
+        "key": "pull_up_pronated_max",
+        "label": "Barra pronada, barra reta",
+        "unit": "reps",
+        "exercise": "pull-up-pronated",
+        "rest_after_seconds": 300
+      },
+      {
+        "key": "chin_up_max",
+        "label": "Chin-up, palma virada para você",
+        "unit": "reps",
+        "exercise": "chin-up",
+        "rest_after_seconds": 300
+      },
+      {
+        "key": "neutral_pull_up_max",
+        "label": "Barra nos pegadores do meio",
+        "unit": "reps",
+        "exercise": "neutral-grip-pull-up",
+        "rest_after_seconds": 300
+      },
+      {
+        "key": "push_up_max",
+        "label": "Flexões",
+        "unit": "reps",
+        "exercise": "push-up",
+        "rest_after_seconds": 180
+      },
+      {
+        "key": "dead_hang_max",
+        "label": "Tempo pendurado",
+        "unit": "seconds",
+        "exercise": "dead-hang",
+        "rest_after_seconds": 180
+      },
+      {
+        "key": "plank_max",
+        "label": "Prancha",
+        "unit": "seconds",
+        "exercise": "plank",
+        "rest_after_seconds": 180
+      },
+      {
+        "key": "squat_max",
+        "label": "Agachamento livre",
+        "unit": "reps",
+        "exercise": "bodyweight-squat",
+        "rest_after_seconds": 180
+      },
+      {
+        "key": "gripper_right_max",
+        "label": "Hand grip, mão direita",
+        "unit": "reps",
+        "exercise": "gripper"
+      },
+      {
+        "key": "gripper_left_max",
+        "label": "Hand grip, mão esquerda",
+        "unit": "reps",
+        "exercise": "gripper"
+      }
+    ]
+  },
+  "habits": [
+    {
+      "name": "Assoalho pélvico",
+      "times_per_day": [
+        2,
+        3
+      ],
+      "minutes": 5,
+      "description": "10 contrações lentas de 3 a 5 s, relaxando pelo mesmo tempo, e 10 rápidas de 1 s. Relaxe por completo entre as contrações. Dor ou desconforto: pare e fale com o médico.",
+      "video_url": "https://drconsulta.com/conteudo/exercicios-de-kegel-para-homens/",
+      "video_kind": "page"
+    }
+  ]
+}

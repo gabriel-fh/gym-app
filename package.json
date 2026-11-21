@@ -6,6 +6,7 @@
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@gorhom/bottom-sheet": "^5.2.14",
+    "@hookform/resolvers": "^7.0.8",
     "@react-native-community/netinfo": "12.0.1",
     "@shopify/flash-list": "2.3.2",
     "@supabase/supabase-js": "^2.119.2",
@@ -18,6 +19,7 @@
     "expo-audio": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.8",
     "expo-dev-client": "~58.0.21",
     "expo-device": "~58.0.5",
     "expo-font": "~58.0.12",
@@ -74,8 +76,12 @@
     "test:watch": "jest --watch",
     "brand:assets": "node scripts/generate-brand-assets.mjs",
     "brand:sounds": "node scripts/generate-sounds.mjs",
-    "doctor": "expo-doctor",
-    "prepare": "git config core.hooksPath .githooks"
+    "doctor": "npx expo-doctor",
+    "prepare": "git config core.hooksPath .githooks",
+    "db:types": "supabase gen types typescript --remote zhmkabeapfjiltvdaecj > src/types/database.ts",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed-phase-1.mjs",
+    "test:rls": "node --env-file-if-exists=.env --test \"supabase/tests/**/*.test.mjs\"",
+    "db:media": "node scripts/ingest-exercise-media.mjs"
   },
   "private": true
 }
