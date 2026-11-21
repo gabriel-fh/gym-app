@@ -25,6 +25,7 @@ Ordem de trabalho:
 | --- | --- | --- |
 | `pressable` | `atoms/pressable` | toque padrão do app: recuo e háptico leve |
 | `parallax-header` | `templates/parallax-header` | a tela do exercício: a foto encolhe e vira navbar |
+| `elastic-slider` | `micro-interactions/elastic-slider` | esforço, energia e sono no fim do treino |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
 | `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
@@ -142,7 +143,7 @@ mapear para os tokens.
 | --- | --- | --- | --- |
 | `animated-theme-toggle` | Botão de tema com transição | — | **Instalado.** |
 | `circular-status-bar-iphone-duo` | Barra de status do iPhone desenhada em arco, animada | `size`, `color`, `speed`, `loop`, `progress` | Nenhum |
-| `elastic-slider` | Slider que estica ao passar dos limites, com acessórios nas pontas | `Root`, `Track`, `Fill`, `Accessory`, `Value`. `min`, `max`, `step`, `isStepped` | Esforço, energia e sono no check-in de fim de treino |
+| `elastic-slider` | Slider que estica ao passar dos limites, com acessórios nas pontas | `Root`, `Track`, `Fill`, `Leading`, `Trailing`, `Value`. `min`, `max`, `step`, `isStepped` | **Instalado.** Esforço, energia e sono no check-in. Os rótulos das pontas ficam fora do `Root`: dentro, ele põe os dois rótulos e a trilha numa linha de larguras intrínsecas e uma palavra longa joga a linha para fora da tela. O `PanGesture` do `types.ts` passou a vir de `ReturnType<typeof Gesture.Pan>`, porque o projeto resolve duas cópias do tipo |
 | `expandable-view` | Bloco que cresce de um tamanho a outro ao toque, com raio animado | `Root`, slots, `Close`. `collapsedWidth/Height`, `expandedWidth/Height` | **Candidato.** Cartão do exercício abrindo para o histórico da última vez |
 | `flexi-button` | Botão que expande de ícone para ícone + texto | `collapsedWidth`, `expandedWidth`, `text`, `icon` (Ionicons) | Botão de "Tive um problema" na sessão. Trocar a família de ícone |
 | `gooey-switch` | Interruptor com blobs que se fundem, arrastável | `active`, `size`, `deformation`, `connector`, `gooey`, `blur` | Não. Já temos `switch` |

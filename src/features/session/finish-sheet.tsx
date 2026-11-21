@@ -6,9 +6,10 @@ import {
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { forwardRef, useCallback, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
+import ElasticSlider from '@/components/ui/reacticx/micro-interactions/elastic-slider';
 import { Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -23,52 +24,65 @@ type Props = {
 };
 
 /**
- * A scale set with one tap. Ten numbers in a row is denser than a chip group and it is
- * what the scale actually is, so the row is the control: no slider to drag with a
- * shaking hand, no stepper to press eight times.
+ * A scale answered by dragging, with both ends named. The row of ten numbers it
+ * replaced was ten targets for one answer; this is one target, and the names say what
+ * the ends mean so the number is not a number out of nowhere.
+ *
+ * It starts in the middle and only counts as answered once touched, because the
+ * check-in is optional and a slider that is born with a value would invent one.
  */
 function Scale({
   label,
+  low,
+  high,
   max,
   value,
   onChange,
 }: {
   label: string;
+  low: string;
+  high: string;
   max: number;
   value: number | null;
-  onChange: (value: number | null) => void;
+  onChange: (value: number) => void;
 }) {
+  const colors = useThemeColors();
+  const middle = Math.round((1 + max) / 2);
+
   return (
     <View className="gap-2">
-      <Label>{label}</Label>
+      <View className="flex-row items-baseline justify-between gap-3">
+        <Label>{label}</Label>
+        <Text
+          style={{ fontSize: typeScale.headline.size, fontVariant: ['tabular-nums'] }}
+          className={`font-bold ${value === null ? 'text-text-muted' : 'text-text'}`}
+        >
+          {value === null ? '—' : `${value} / ${max}`}
+        </Text>
+      </View>
 
-      <View className="flex-row gap-1.5">
-        {Array.from({ length: max }, (_, index) => {
-          const number = index + 1;
-          const picked = value === number;
+      {/*
+        The ends are named outside the slider: inside, the registry lays the two labels
+        and the track in one row of intrinsic widths, and a long word pushes the whole
+        row past the screen.
+      */}
+      <ElasticSlider.Root
+        defaultValue={middle}
+        min={1}
+        max={max}
+        step={1}
+        isStepped
+        onValueChange={(next) => onChange(Math.round(next))}
+        style={{ width: '100%' }}
+      >
+        <ElasticSlider.Track>
+          <ElasticSlider.Fill color={colors.accentFill} />
+        </ElasticSlider.Track>
+      </ElasticSlider.Root>
 
-          return (
-            <Pressable
-              key={number}
-              accessibilityRole="button"
-              accessibilityState={{ selected: picked }}
-              accessibilityLabel={`${label} ${number}`}
-              // Tapping the chosen number again clears it: the check-in is optional.
-              onPress={() => onChange(picked ? null : number)}
-              style={{ height: 44, borderRadius: radius.sm }}
-              className={`flex-1 items-center justify-center ${
-                picked ? 'bg-accent-fill' : 'bg-surface-muted'
-              } active:opacity-70`}
-            >
-              <Text
-                style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-                className={`font-semibold ${picked ? 'text-on-accent' : 'text-text'}`}
-              >
-                {number}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View className="flex-row items-center justify-between gap-3">
+        <Caption>{low}</Caption>
+        <Caption>{high}</Caption>
       </View>
     </View>
   );
@@ -110,9 +124,30 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
             <Caption style={{ fontVariant: ['tabular-nums'] }}>{summary}</Caption>
           </View>
 
-          <Scale label={strings.session.effort} max={10} value={effort} onChange={setEffort} />
-          <Scale label={strings.session.energy} max={5} value={energy} onChange={setEnergy} />
-          <Scale label={strings.session.sleep} max={5} value={sleep} onChange={setSleep} />
+          <Scale
+            label={strings.session.effort}
+            low={strings.session.effortLow}
+            high={strings.session.effortHigh}
+            max={10}
+            value={effort}
+            onChange={setEffort}
+          />
+          <Scale
+            label={strings.session.energy}
+            low={strings.session.scaleLow}
+            high={strings.session.scaleHigh}
+            max={5}
+            value={energy}
+            onChange={setEnergy}
+          />
+          <Scale
+            label={strings.session.sleep}
+            low={strings.session.scaleLow}
+            high={strings.session.scaleHigh}
+            max={5}
+            value={sleep}
+            onChange={setSleep}
+          />
 
           <View className="gap-2">
             <Label>{strings.session.notes}</Label>
