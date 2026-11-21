@@ -1,56 +1,72 @@
-# Welcome to your Expo app 👋
+# Gym App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App Android pessoal para registrar treinos de calistenia em casa. Um usuário, instalado por
+APK, atualizado por EAS Update. Não vai para a loja.
 
-## Get started
+Requisitos e decisões: [docs/spec.md](docs/spec.md). Plano por etapas:
+[docs/plano.md](docs/plano.md).
 
-1. Install dependencies
+## Começando
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm install
+cp .env.example .env   # preencha EXPO_PUBLIC_SUPABASE_ANON_KEY
+npm run android        # build de desenvolvimento no emulador ou no aparelho
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+O app nunca roda no Expo Go: ele depende de módulos nativos. Use sempre um build de
+desenvolvimento.
 
-### Other setup steps
+## Comandos
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Comando                | O que faz                                                    |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm start`            | servidor de desenvolvimento para o dev client                |
+| `npm run android`      | compila e instala o build de desenvolvimento                 |
+| `npm run lint`         | ESLint                                                       |
+| `npm run typecheck`    | TypeScript                                                   |
+| `npm test`             | Jest                                                         |
+| `npm run format`       | Prettier                                                     |
+| `npm run doctor`       | `expo-doctor`, antes de cada build                           |
+| `npm run brand:assets` | regera ícones e splashes a partir de `assets/brand/mark.svg` |
+| `npm run brand:sounds` | regera os sons do alarme                                     |
 
-## Learn more
+## Variantes
 
-To learn more about developing your project with Expo, look at the following resources:
+Duas instalações lado a lado, escolhidas por `APP_VARIANT`:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+|               | Produção               | Desenvolvimento            |
+| ------------- | ---------------------- | -------------------------- |
+| Nome          | Gym App                | Gym App Dev                |
+| applicationId | `com.gabrielfh.gymapp` | `com.gabrielfh.gymapp.dev` |
+| Ícone         | fundo Ferro            | fundo Brasa                |
 
-## Join the community
+## Build e update
 
-Join our community of developers creating universal apps.
+```sh
+eas build --profile development --platform android
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```sh
+eas build --profile production --platform android
+```
+
+```sh
+eas update --channel production --message "descricao curta"
+```
+
+Um update por EAS Update cobre só mudança de JavaScript e de asset. Qualquer mudança nativa,
+ou seja, dependência com código nativo, permissão, plugin, ícone, splash ou som registrado no
+plugin, exige build novo e instalação do APK.
+
+## Segredos
+
+O bundle e os updates podem ser baixados por qualquer pessoa. No app entram apenas a URL e a
+chave pública do Supabase, por `EXPO_PUBLIC_*`. A service role e a chave da Claude API ficam
+só em secrets de Edge Function. `gitleaks` roda no CI e no hook de pre-commit; o hook é ligado
+por `npm install`, que aponta `core.hooksPath` para `.githooks`.
+
+## Pendências conhecidas
+
+- Assinatura de código do EAS Update ainda não configurada.
+- Depois que a conta existir, desligar novos cadastros no painel do Supabase.

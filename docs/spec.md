@@ -1,0 +1,91 @@
+# Gym App: especificação
+
+Este documento registra o que foi decidido e o que ficou em aberto. O brief é a fonte dos
+requisitos; aqui ficam as resoluções técnicas, as versões travadas e os riscos conhecidos.
+
+## Produto
+
+App Android pessoal de calistenia em casa, um único usuário, instalado por APK e atualizado
+por EAS Update. Ordem de importância: guiar o treino do dia com descanso cronometrado e
+alarme em segundo plano; registrar tudo offline e mostrar progresso; tratar cada programa
+como fase com validade; ter IA para dúvidas e para avaliar a fase.
+
+## Decisões travadas
+
+| Item                            | Valor                                                              |
+| ------------------------------- | ------------------------------------------------------------------ |
+| applicationId produção          | `com.gabrielfh.gymapp`                                             |
+| applicationId desenvolvimento   | `com.gabrielfh.gymapp.dev`                                         |
+| Nome produção / desenvolvimento | Gym App / Gym App Dev                                              |
+| Scheme                          | `gymapp` / `gymappdev`                                             |
+| Projeto Supabase                | `zhmkabeapfjiltvdaecj`, `https://zhmkabeapfjiltvdaecj.supabase.co` |
+| Projeto EAS                     | `d06b8ad8-e4e3-4ff3-bcda-4989dfc72c17` (`@gabriel-fh/gym-app`)     |
+| Aparelho de desenvolvimento     | emulador `sdk_gphone16k_x86_64`, Android 17, API 37                |
+| Aparelho de validação final     | aparelho por USB, só no fim da etapa 2                             |
+| Push remoto por FCM             | fora. O alarme é notificação local                                 |
+| Sentry                          | fora. Anotação de dor é dado de saúde (brief, seção 10)            |
+| Tipografia                      | Space Grotesk, embutida no binário pelo plugin `expo-font`         |
+
+## Versões
+
+Travadas pelo SDK via `npx expo install`. Conferidas em 21/11/2026.
+
+- Expo SDK 58.0.26, React Native 0.88.1, React 19.3.0, TypeScript 6.0.3
+- Expo Router com rotas tipadas e React Compiler ligados em `experiments`
+- NativeWind 4.2.7 com tailwindcss 3.4.17
+- Reanimated 4.7.1, Gesture Handler 3.3.0, react-native-svg, FlashList
+- TanStack Query, Zustand, zod, react-hook-form, date-fns
+- react-native-mmkv, expo-secure-store, expo-notifications, expo-audio, expo-haptics,
+  expo-keep-awake, @react-native-community/netinfo, @gorhom/bottom-sheet
+- @supabase/supabase-js
+
+## Riscos conhecidos
+
+**NativeWind no SDK 58.** A versão estável 4.2.7 é de setembro de 2026 e é testada
+oficialmente até o SDK 57. Não há nota publicada de compatibilidade com React Native 0.88.
+A v5 existe apenas como release candidate. A combinação foi escolhida por seguir o brief e
+é validada por build no emulador, não por documentação. Se quebrar, as saídas são: fixar o
+SDK 57, subir para a v5 em RC, ou trocar a camada de estilo. Qualquer uma dessas passa por
+decisão sua.
+
+**Numeral tabular.** O brief pede numerais tabulares para o timer. Space Grotesk é usada com
+`fontVariant: ['tabular-nums']`; se o Android ignorar a propriedade, os dígitos do timer
+passam a usar uma fonte de largura fixa, só nos números.
+
+**Alarme exato.** `USE_EXACT_ALARM` é declarada porque o app não vai para a Play Store. Em
+Android 12 vale `SCHEDULE_EXACT_ALARM`. Fabricantes que matam processos em segundo plano
+continuam sendo um risco, tratado pela tela de ajuda de bateria e pelo "Testar alarme".
+
+## Arquitetura
+
+- `src/app` só rotas. `src/features/<feature>` para a lógica e as telas de cada área.
+  `src/components/ui` para o que é reutilizável, `src/components/brand` para a marca,
+  `src/lib` para supabase, storage, notificações, datas e sincronização, `src/theme` para
+  tokens, `src/strings` para todo o texto em pt-BR.
+- Offline primeiro: toda escrita de treino vai para o MMKV e para uma fila de sincronização.
+  IDs são UUID gerados no aparelho, o envio é upsert idempotente e conflito se resolve pelo
+  `updated_at` mais recente.
+- O dia de treino é um `local_date` calculado no fuso do aparelho, nunca derivado de UTC.
+- Programa é só leitura no app. Toda inserção de fase passa pelo contrato e por
+  `import_program`.
+- zod em toda fronteira: resposta do Supabase, payload de Edge Function, saída da IA e
+  leitura do MMKV, que tem versão de schema e migração.
+
+## Tema
+
+Tokens semânticos em `src/theme/tokens.ts`, espelhados como variáveis CSS em
+`src/global.css` para a NativeWind. O teste `src/theme/tokens.test.ts` falha se os dois
+arquivos divergirem. Brasa (`#FF4F1F`) é a única cor de destaque; no tema claro ela não
+carrega texto pequeno, só preenchimento e elementos grandes. Texto sobre Brasa é Ferro nos
+dois temas, que é o par que passa em AA.
+
+## Marca
+
+`assets/brand/mark.svg` é a única fonte. `npm run brand:assets` gera ícone, ícone adaptativo,
+monocromático, ícone de notificação e as duas splashes, mais as variantes de desenvolvimento
+em fundo Brasa. `npm run brand:sounds` gera os dois sons de alarme em WAV.
+
+## Fora do escopo
+
+iOS, loja, web, recursos sociais, relógio e pulseira, nutrição, IA no aparelho, análise de
+vídeo, pagamento e qualquer idioma além de pt-BR.

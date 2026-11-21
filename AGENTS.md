@@ -39,3 +39,37 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Convenções deste projeto
+
+- Código, nomes, tipos e comentários em inglês. Texto de interface em pt-BR, sempre vindo de
+  `src/strings`. Nunca escreva string de interface direto no componente.
+- Sem emoji em lugar nenhum: interface, notificações, commits, código e docs.
+- Nunca use travessão nem meia-risca em texto algum. Use vírgula, dois-pontos, ponto e vírgula
+  ou parênteses.
+- Comentário só quando o porquê não é óbvio. Nada de comentário narrando o código, de aviso de
+  que foi gerado por IA ou de TODO vago.
+- Conventional Commits com mensagem em pt-BR, curta, sem corpo longo. Um commit por parte
+  concluída e funcionando.
+- Uma branch por etapa, no formato `etapa-N/nome`. Ao fechar a etapa, merge em `main` e apague
+  a branch.
+- Nunca commite segredo. Só `EXPO_PUBLIC_*` chega ao app; o bundle é baixável por qualquer um.
+
+## Arquitetura
+
+- `src/app` só rotas. Telas e lógica em `src/features/<feature>`, UI reutilizável em
+  `src/components/ui`, marca em `src/components/brand`, infraestrutura em `src/lib`.
+- Offline primeiro: toda escrita de treino vai para o MMKV e para a fila de sincronização.
+  IDs são UUID do aparelho, envio por upsert idempotente, conflito resolvido pelo `updated_at`
+  mais recente.
+- O dia de treino é um `local_date` no fuso do aparelho. Nunca derive o dia de UTC.
+- zod em toda fronteira: Supabase, Edge Function, saída da IA e leitura do MMKV.
+- Cor e tipografia vêm de `src/theme/tokens.ts`. `src/global.css` espelha os tokens e
+  `src/theme/tokens.test.ts` falha se os dois divergirem.
+- Brasa é a única cor de destaque. No tema claro ela não carrega texto pequeno.
+
+## Verificação
+
+Antes de dizer que algo funciona: `npm run lint`, `npm run typecheck`, `npm test` e o app
+rodando no emulador. Em mudança de interface, capture a tela com
+`adb exec-out screencap -p > tela.png` e olhe a imagem.
