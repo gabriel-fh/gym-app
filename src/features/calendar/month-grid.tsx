@@ -12,13 +12,13 @@ const WEEKDAY_INITIAL = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 const MARK = 20;
 
 /**
- * How full the letter block is says what became of the day, so none of it rests on
- * hue: solid for a workout that was finished, outlined for one that was owed and
- * never came, and the page's own quiet fill for one still ahead.
+ * The letter block fills in when the day is done, so the month is read by how much of
+ * it is painted. Form carries it too, and not hue alone: a block still ahead has the
+ * page's own quiet fill, and one that was owed and never came is only an outline.
  */
 const BLOCK: Record<DayOutcome, string> = {
-  done: 'bg-text',
-  partial: 'bg-text',
+  done: 'bg-accent-fill',
+  partial: 'bg-accent-fill',
   missed: 'border border-text-muted',
   planned: 'bg-surface-muted',
   rest: '',
@@ -26,8 +26,8 @@ const BLOCK: Record<DayOutcome, string> = {
 };
 
 const LETTER: Record<DayOutcome, string> = {
-  done: 'text-background',
-  partial: 'text-background',
+  done: 'text-on-accent',
+  partial: 'text-on-accent',
   missed: 'text-text-muted',
   planned: 'text-text',
   rest: '',
@@ -105,9 +105,7 @@ export function MonthGrid({ days, onPick }: Props) {
             >
               <View
                 style={{ width: 30, height: 30, borderRadius: 15 }}
-                className={`items-center justify-center ${
-                  day.isToday ? 'border-[1.5px] border-accent' : ''
-                }`}
+                className={`items-center justify-center ${day.isToday ? 'bg-accent-fill' : ''}`}
               >
                 <Text
                   style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
@@ -115,7 +113,7 @@ export function MonthGrid({ days, onPick }: Props) {
                     !day.inMonth
                       ? 'font-sans text-border'
                       : day.isToday
-                        ? 'font-bold text-text'
+                        ? 'font-bold text-on-accent'
                         : day.outcome === 'off' || day.outcome === 'rest'
                           ? 'font-sans text-text-muted'
                           : 'font-medium text-text'

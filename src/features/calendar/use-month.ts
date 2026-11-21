@@ -81,6 +81,31 @@ function outcomeOf(
 }
 
 /**
+ * The month with its dates and nothing else, which is what a month outside every phase
+ * really is. It is also what the screen draws while the query is in flight, so the
+ * grid never blinks out and back.
+ */
+export function emptyMonth(anchor: LocalDate): Month {
+  const today = localDateToday();
+  const first = startOfMonth(anchor);
+
+  return {
+    anchor,
+    days: calendarMonth(anchor).map((date) => ({
+      date,
+      inMonth: date.slice(0, 7) === first.slice(0, 7),
+      outcome: 'off' as const,
+      isToday: date === today,
+      kind: null,
+      code: null,
+      title: null,
+    })),
+    done: 0,
+    planned: 0,
+  };
+}
+
+/**
  * One month of the calendar: what each day asked for and what came of it. A day can
  * depart from the weekly pattern, so an exception on the date wins over the weekday.
  */

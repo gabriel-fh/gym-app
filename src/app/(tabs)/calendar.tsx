@@ -4,34 +4,15 @@ import { ptBR } from 'date-fns/locale';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
-import { Caption, Headline } from '@/components/ui/typography';
+import { Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { MonthGrid } from '@/features/calendar/month-grid';
-import { useMonth } from '@/features/calendar/use-month';
+import { emptyMonth, useMonth } from '@/features/calendar/use-month';
 import { addMonths, fromLocalDate, localDateToday, startOfMonth } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
-
-/** One mark beside its name, so the grid can be read without learning it first. */
-function Key({ mark, label }: { mark: React.ReactNode; label: string }) {
-  return (
-    <View className="flex-row items-center gap-2">
-      {mark}
-      <Caption>{label}</Caption>
-    </View>
-  );
-}
-
-const KEY_MARK = 16;
-
-function Block({ className }: { className: string }) {
-  return (
-    <View style={{ width: KEY_MARK, height: KEY_MARK, borderRadius: 4 }} className={className} />
-  );
-}
 
 export default function CalendarScreen() {
   const { session } = useSession();
@@ -39,6 +20,7 @@ export default function CalendarScreen() {
   const [anchor, setAnchor] = useState(() => startOfMonth(localDateToday()));
 
   const month = useMonth(session?.user.id, anchor);
+  const shown = month.data ?? emptyMonth(anchor);
   const title = format(fromLocalDate(anchor), "MMMM 'de' yyyy", { locale: ptBR });
 
   const step = (months: number) => setAnchor((current) => addMonths(current, months));
@@ -60,14 +42,14 @@ export default function CalendarScreen() {
             <Headline numberOfLines={1}>
               {title.charAt(0).toUpperCase() + title.slice(1)}
             </Headline>
-            {month.data ? (
+            {shown.planned > 0 ? (
               <Text
                 style={{ fontSize: typeScale.caption.size, fontVariant: ['tabular-nums'] }}
                 className="font-sans text-text-muted"
               >
                 {strings.calendar.monthCount
-                  .replace('%s', String(month.data.done))
-                  .replace('%s', String(month.data.planned))}
+                  .replace('%s', String(shown.done))
+                  .replace('%s', String(shown.planned))}
               </Text>
             ) : null}
           </View>
@@ -82,59 +64,11 @@ export default function CalendarScreen() {
           </Pressable>
         </View>
 
-        {month.isLoading ? (
-          <View className="h-80 rounded-lg bg-surface" />
-        ) : month.data && month.data.planned === 0 && month.data.done === 0 ? (
-          <EmptyState
-            title={strings.calendar.emptyTitle}
-            body={strings.calendar.emptyBody}
-            items={[]}
-          />
-        ) : (
-          <MonthGrid days={month.data?.days ?? []} onPick={() => {}} />
-        )}
-      </View>
-
-      <View className="gap-3 rounded-lg bg-surface p-4">
-        <Caption>{strings.calendar.legend}</Caption>
-
-        <View style={{ columnGap: 18, rowGap: 10 }} className="flex-row flex-wrap">
-          <Key mark={<Block className="bg-text" />} label={strings.calendar.done} />
-          <Key
-            mark={
-              <View
-                style={{ width: KEY_MARK, height: KEY_MARK, borderRadius: 4 }}
-                className="bg-text"
-              >
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: -1,
-                    right: -1,
-                    width: 7,
-                    height: 7,
-                    borderBottomLeftRadius: 4,
-                  }}
-                  className="bg-surface"
-                />
-              </View>
-            }
-            label={strings.calendar.partial}
-          />
-          <Key mark={<Block className="border border-text-muted" />} label={strings.calendar.missed} />
-          <Key mark={<Block className="bg-surface-muted" />} label={strings.calendar.planned} />
-          <Key
-            mark={
-              <View
-                style={{ width: KEY_MARK, height: KEY_MARK }}
-                className="items-center justify-center"
-              >
-                <View style={{ width: 6, height: 6, borderRadius: 3 }} className="bg-text-muted" />
-              </View>
-            }
-            label={strings.calendar.rest}
-          />
-        </View>
+        {/*
+          A month with no phase still prints its month. The grid is the calendar, not a
+          view of the phase: hiding it behind an empty state leaves the dates nowhere.
+        */}
+        <MonthGrid days={shown.days} onPick={() => {}} />
       </View>
     </Screen>
   );
