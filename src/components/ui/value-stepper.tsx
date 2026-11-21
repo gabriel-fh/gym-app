@@ -13,6 +13,12 @@ type Props = {
   /** Printed after the number, at the small size: "reps", "s", "kg". */
   unit?: string;
   label: string;
+  /**
+   * `display` is the count a screen is built around. `inline` is a value set in the
+   * hand, a tap after the set: it has no business competing with the rest clock, which
+   * is the one thing on the session that is read from the floor.
+   */
+  size?: 'display' | 'inline';
 };
 
 function Step({
@@ -20,11 +26,13 @@ function Step({
   onPress,
   disabled,
   label,
+  box,
 }: {
   icon: 'minus' | 'plus';
   onPress: () => void;
   disabled: boolean;
   label: string;
+  box: number;
 }) {
   const colors = useThemeColors();
 
@@ -34,14 +42,14 @@ function Step({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={{ width: minTouchTarget, height: minTouchTarget }}
+      style={{ width: box, height: box }}
       className={`items-center justify-center rounded-md ${
         disabled ? 'bg-background' : 'bg-surface-muted active:opacity-70'
       }`}
     >
       <MaterialCommunityIcons
         name={icon}
-        size={26}
+        size={Math.round(box * 0.46)}
         color={disabled ? colors.textMuted : colors.text}
       />
     </Pressable>
@@ -61,11 +69,17 @@ export function ValueStepper({
   step = 1,
   unit,
   label,
+  size = 'display',
 }: Props) {
+  const big = size === 'display';
+  const box = big ? minTouchTarget : 48;
+  const numeral = big ? typeScale.display : { size: 32, lineHeight: 34, tracking: -1 };
+
   return (
     <View accessibilityLabel={label} className="flex-row items-center justify-between gap-4">
       <Step
         icon="minus"
+        box={box}
         label={`Diminuir ${label}`}
         disabled={value <= min}
         onPress={() => onChange(Math.max(min, value - step))}
@@ -74,9 +88,9 @@ export function ValueStepper({
       <View className="flex-1 flex-row items-baseline justify-center gap-2">
         <Text
           style={{
-            fontSize: typeScale.display.size,
-            lineHeight: typeScale.display.lineHeight,
-            letterSpacing: typeScale.display.tracking,
+            fontSize: numeral.size,
+            lineHeight: numeral.lineHeight,
+            letterSpacing: numeral.tracking,
             fontVariant: ['tabular-nums'],
           }}
           className="font-bold text-text"
@@ -85,7 +99,7 @@ export function ValueStepper({
         </Text>
         {unit ? (
           <Text
-            style={{ fontSize: typeScale.headline.size }}
+            style={{ fontSize: big ? typeScale.headline.size : typeScale.body.size }}
             className="font-medium text-text-muted"
           >
             {unit}
@@ -95,6 +109,7 @@ export function ValueStepper({
 
       <Step
         icon="plus"
+        box={box}
         label={`Aumentar ${label}`}
         disabled={value >= max}
         onPress={() => onChange(Math.min(max, value + step))}

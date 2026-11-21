@@ -19,7 +19,7 @@ type SyncState = {
   flush: () => Promise<void>;
 };
 
-/** Tables whose primary key is the row id; every one the app writes, today. */
+/** The column (or columns) an upsert resolves on, per table. */
 const CONFLICT_TARGET: Record<SyncTable, string> = {
   sessions: 'id',
   session_exercises: 'id',
@@ -29,6 +29,8 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   body_metrics: 'id',
   issues: 'id',
   phase_notes: 'id',
+  // One note per exercise, so the pair is the key and there is no id to carry.
+  exercise_notes: 'user_id,exercise_id',
   day_changes: 'id',
   profiles: 'id',
 };

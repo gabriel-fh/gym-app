@@ -130,6 +130,10 @@ export function editSet(
   }));
 }
 
+export function writeNote(draft: SessionDraft, exerciseId: string, note: string): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({ ...entry, note }));
+}
+
 export function skipExercise(
   draft: SessionDraft,
   exerciseId: string,

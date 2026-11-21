@@ -151,6 +151,19 @@ estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
 O descanso é uma barra presa ao rodapé, em qualquer uma das duas telas. Ele não toma a
 tela: saber o que vem a seguir faz parte de descansar.
 
+**Voltar é voltar, não é desistir.** Sair da tela de treino não encerra nada: a sessão
+continua, e uma faixa em brasa embaixo da status bar diz isso de onde quer que eu
+esteja no app, com o relógio da sessão ou, se o descanso estiver correndo, com o
+descanso. Um toque volta para o treino.
+
+O alarme do descanso carrega o id do exercício, então tocar nele cai no exercício
+certo, não na tela onde o app foi deixado.
+
+**O valor de uma série não compete com o cronômetro.** O stepper da série usa o passo
+`inline`, 32, porque é um número ajustado na mão logo depois da série. O passo
+`display`, 56, é do relógio de descanso, que é o único número desta parte do app lido
+do chão.
+
 ## Movimento
 
 Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`

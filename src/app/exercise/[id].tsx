@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -78,6 +78,7 @@ export default function ExerciseScreen() {
   const [editingLoad, setEditingLoad] = useState(false);
   const [lastPress, setLastPress] = useState(0);
   const [footer, setFooter] = useState(0);
+  const [note, setNote] = useState(() => exercise?.note ?? '');
 
   const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
   const [key, setKey] = useState(signature);
@@ -246,6 +247,41 @@ export default function ExerciseScreen() {
           ) : null}
 
           {exercise.target.notes ? <Caption>{exercise.target.notes}</Caption> : null}
+
+          <View className="gap-2.5">
+            <Label>{strings.session.note}</Label>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              onBlur={() => store.saveNote(exercise.id, note.trim())}
+              placeholder={strings.session.notePlaceholder}
+              placeholderTextColor={colors.textMuted}
+              multiline
+              style={{ minHeight: 88, fontSize: typeScale.body.size, color: colors.text }}
+              className="rounded-md bg-surface p-4 font-sans"
+            />
+          </View>
+
+          {exercise.status === 'skipped' ? null : (
+            <View className="flex-row items-center justify-between">
+              <Button
+                label={strings.session.undo}
+                variant="ghost"
+                size="md"
+                fullWidth={false}
+                icon="undo"
+                onPress={() => void store.undo()}
+              />
+              <Button
+                label={strings.session.skip}
+                variant="ghost"
+                size="md"
+                fullWidth={false}
+                icon="debug-step-over"
+                onPress={askSkip}
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -282,7 +318,13 @@ export default function ExerciseScreen() {
               {` · ${strings.session.target.toLowerCase()} ${describeTarget(exercise)}`}
             </Caption>
 
-            <ValueStepper value={value} onChange={setValue} unit={unit} label={unit} />
+            <ValueStepper
+              value={value}
+              onChange={setValue}
+              unit={unit}
+              label={unit}
+              size="inline"
+            />
 
             <Button
               label={strings.session.logSet}
@@ -290,25 +332,6 @@ export default function ExerciseScreen() {
               onPress={log}
               testID="log-set"
             />
-
-            <View className="flex-row items-center justify-between">
-              <Button
-                label={strings.session.undo}
-                variant="ghost"
-                size="md"
-                fullWidth={false}
-                icon="undo"
-                onPress={() => void store.undo()}
-              />
-              <Button
-                label={strings.session.skip}
-                variant="ghost"
-                size="md"
-                fullWidth={false}
-                icon="debug-step-over"
-                onPress={askSkip}
-              />
-            </View>
           </>
         )}
       </View>

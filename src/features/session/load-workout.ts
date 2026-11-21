@@ -82,6 +82,16 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     .eq('id', options.programWorkoutId)
     .maybeSingle();
 
+  const { data: noteRows } = await supabase
+    .from('exercise_notes')
+    .select('exercise_id, text')
+    .in(
+      'exercise_id',
+      rows.map((row) => row.exercise_id),
+    );
+
+  const notes = Object.fromEntries((noteRows ?? []).map((row) => [row.exercise_id, row.text]));
+
   const signed = await signExerciseImages(rows.map((row) => row.exercise.image_path));
 
   const imageUrls = Object.fromEntries(
@@ -104,5 +114,6 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     warmup: warmupLines(workout?.warmup),
     exerciseIds: rows.map(() => randomUUID()),
     imageUrls,
+    notes,
   });
 }

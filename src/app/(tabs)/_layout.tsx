@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
 
 import { TabBar } from '@/components/ui/tab-bar';
+import { SessionBar } from '@/features/session/session-bar';
 import { ErrorScreen } from '@/components/ui/error-screen';
 import { recordError } from '@/lib/error-reporting';
 import { strings } from '@/strings';
@@ -24,22 +26,26 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false }}
-    >
-      {TABS.map((tab) => (
-        <Tabs.Screen
-          key={tab.name}
-          name={tab.name}
-          options={{
-            title: tab.title,
-            tabBarIcon: ({ color, size }) => (
-              <MaterialCommunityIcons name={tab.icon} color={color as string} size={size} />
-            ),
-          }}
-        />
-      ))}
-    </Tabs>
+    <View className="flex-1 bg-background">
+      <SessionBar />
+
+      <Tabs
+        tabBar={(props) => <TabBar {...props} />}
+        screenOptions={{ headerShown: false }}
+      >
+        {TABS.map((tab) => (
+          <Tabs.Screen
+            key={tab.name}
+            name={tab.name}
+            options={{
+              title: tab.title,
+              tabBarIcon: ({ color, size }) => (
+                <MaterialCommunityIcons name={tab.icon} color={color as string} size={size} />
+              ),
+            }}
+          />
+        ))}
+      </Tabs>
+    </View>
   );
 }

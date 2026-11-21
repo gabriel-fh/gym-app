@@ -15,6 +15,7 @@ import { ErrorScreen } from '@/components/ui/error-screen';
 import { SessionProvider } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
+import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
 import { migrateStorage } from '@/lib/storage';
 import { navigationThemes, useScheme } from '@/theme';
@@ -52,6 +53,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 
 function Routes() {
   useAuthGuard();
+  useAlarmDeepLink();
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }

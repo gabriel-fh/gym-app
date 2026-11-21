@@ -52,6 +52,8 @@ export const sessionExerciseSchema = z.object({
   status: z.enum(['pending', 'done', 'skipped']).default('pending'),
   skipReason: z.string().nullable().default(null),
   target: targetSchema,
+  /** What I wrote about this movement, kept against the movement across phases. */
+  note: z.string().default(''),
   sets: z.array(setLogSchema).default([]),
 });
 

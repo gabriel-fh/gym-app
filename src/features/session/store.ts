@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import { cancelAlarm, scheduleAlarm, type RestSound } from '@/lib/notifications';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
+import { enqueue } from '@/lib/sync-queue';
 import { strings } from '@/strings';
 
 import {
@@ -20,6 +21,7 @@ import {
   resumeExercise,
   skipExercise,
   undoLastSet,
+  writeNote,
   type LogInput,
 } from './actions';
 import { sessionDraftSchema, type SessionDraft } from './model';
@@ -76,6 +78,8 @@ type Actions = {
   /** Starts the rest that belongs to one exercise, without logging anything. */
   restFor: (exerciseId: string) => Promise<void>;
   resume: (exerciseId: string) => void;
+  /** Saves what I wrote about a movement, against the movement itself. */
+  saveNote: (exerciseId: string, note: string) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
   stopRest: () => Promise<void>;
@@ -89,20 +93,26 @@ async function clearAlarm(draft: SessionDraft | null): Promise<void> {
   }
 }
 
-/** The alarm carries what comes next, so the lock screen is enough to act on. */
-function upNext(draft: SessionDraft): string {
+/**
+ * The alarm carries what comes next, so the lock screen is enough to act on, and the
+ * id of the exercise it belongs to, so tapping it lands on that exercise rather than
+ * on whatever screen the app was left on.
+ */
+async function scheduleRest(
+  draft: SessionDraft,
+  seconds: number,
+  sound: RestSound,
+): Promise<string> {
   const upcoming = currentExercise(draft);
-  return upcoming
-    ? `${upcoming.name}, série ${nextSet(upcoming).setNumber}`
-    : strings.session.restOverLast;
-}
 
-async function scheduleRest(seconds: number, sound: RestSound, body: string): Promise<string> {
   return scheduleAlarm({
     at: new Date(Date.now() + seconds * 1000),
     title: strings.notifications.restDoneTitle,
-    body,
+    body: upcoming
+      ? `${upcoming.name}, série ${nextSet(upcoming).setNumber}`
+      : strings.session.restOverLast,
     sound,
+    data: upcoming ? { exerciseId: upcoming.id } : {},
   });
 }
 
@@ -153,7 +163,7 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     let notificationId: string | null = null;
 
     if (seconds > 0) {
-      notificationId = await scheduleRest(seconds, sound, upNext(logged));
+      notificationId = await scheduleRest(logged, seconds, sound);
     }
 
     const rested = seconds > 0 ? beginRest(logged, seconds, Date.now(), notificationId) : logged;
@@ -219,7 +229,7 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
 
     await clearAlarm(draft);
 
-    const notificationId = await scheduleRest(seconds, sound, upNext(draft));
+    const notificationId = await scheduleRest(draft, seconds, sound);
     const next = beginRest(draft, seconds, Date.now(), notificationId);
 
     write(next);
@@ -233,6 +243,23 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     const next = resumeExercise(draft, exerciseId);
     write(next);
     queueAll(next);
+    set({ draft: next });
+  },
+
+  saveNote: (exerciseId, note) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    const exercise = draft.exercises.find((entry) => entry.id === exerciseId);
+    if (!exercise) return;
+
+    const next = writeNote(draft, exerciseId, note);
+    write(next);
+    enqueue('exercise_notes', `${draft.userId}:${exercise.exerciseId}`, {
+      user_id: draft.userId,
+      exercise_id: exercise.exerciseId,
+      text: note,
+    });
     set({ draft: next });
   },
 
@@ -257,7 +284,7 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     if (moved.rest.status === 'running') {
       const seconds = Math.round((moved.rest.endsAt - Date.now()) / 1000);
       if (seconds > 0) {
-        notificationId = await scheduleRest(seconds, sound, upNext(moved));
+        notificationId = await scheduleRest(moved, seconds, sound);
       }
     }
 

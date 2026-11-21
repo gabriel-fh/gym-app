@@ -1,8 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect, useState } from 'react';
-import { Alert, BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { currentExercise, isSessionComplete, nextSet, progress } from '@/features/session/actions';
 import { ExerciseBlock } from '@/features/session/exercise-block';
+import { FinishSheet } from '@/features/session/finish-sheet';
 import { RestBar } from '@/features/session/rest-bar';
 import { formatClock } from '@/features/session/rest-timer';
 import { useSessionStore } from '@/features/session/store';
@@ -73,22 +75,8 @@ export default function SessionScreen() {
   const draft = useSessionStore((state) => state.draft);
   const store = useSessionStore();
   const [footer, setFooter] = useState(0);
-
-  const leave = () => {
-    Alert.alert(strings.session.leaveTitle, strings.session.leaveBody, [
-      { text: strings.session.leaveKeep, style: 'cancel' },
-      { text: strings.session.leaveExit, onPress: () => router.back() },
-    ]);
-  };
-
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      leave();
-      return true;
-    });
-
-    return () => subscription.remove();
-  }, []);
+  const checkIn = useRef<BottomSheetModal>(null);
+  const [minutes, setMinutes] = useState(0);
 
   useEffect(() => {
     if (!draft) {
@@ -108,23 +96,8 @@ export default function SessionScreen() {
     ? `${upcoming.name}, ${strings.session.setOpen.replace('%s', String(nextSet(upcoming).setNumber))}`
     : strings.session.restOverLast;
 
-  const finish = () => {
-    Alert.alert(strings.session.finishDay, strings.session.finishConfirm, [
-      { text: strings.common.cancel, style: 'cancel' },
-      {
-        text: strings.session.finishDay,
-        onPress: () =>
-          void store
-            .finish(complete ? 'completed' : 'partial', {
-              effort: null,
-              energy: null,
-              sleep: null,
-              notes: null,
-            })
-            .then(() => router.replace('/')),
-      },
-    ]);
-  };
+  // Read when the sheet opens, not on every render: the clock is not a pure value.
+  const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} · ${minutes} ${strings.session.minutes}`;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
@@ -132,7 +105,7 @@ export default function SessionScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={strings.common.back}
-          onPress={leave}
+          onPress={() => router.back()}
           className="-ml-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
         >
           <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
@@ -192,8 +165,27 @@ export default function SessionScreen() {
           onSkip={() => void store.stopRest()}
         />
 
-        <Button label={strings.session.finishDay} icon="flag-checkered" onPress={finish} />
+        <Button
+          label={strings.session.finishDay}
+          icon="flag-checkered"
+          onPress={() => {
+            setMinutes(
+              Math.max(0, Math.round((Date.now() - new Date(draft.startedAt).getTime()) / 60000)),
+            );
+            checkIn.current?.present();
+          }}
+        />
       </View>
+
+      <FinishSheet
+        ref={checkIn}
+        summary={summary}
+        onFinish={(values) =>
+          void store
+            .finish(complete ? 'completed' : 'partial', values)
+            .then(() => router.replace('/'))
+        }
+      />
     </View>
   );
 }

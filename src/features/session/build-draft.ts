@@ -60,6 +60,7 @@ export type DraftContext = {
   /** One id per workout exercise, in the same order, generated on the device. */
   exerciseIds: string[];
   imageUrls?: Record<string, string | null>;
+  notes?: Record<string, string>;
 };
 
 /**
@@ -114,6 +115,7 @@ export function buildDraft(
       status: 'pending',
       skipReason: null,
       target: applyOverride(row, override),
+      note: context.notes?.[row.exercise_id] ?? '',
       sets: [],
     };
   });
