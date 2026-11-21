@@ -274,6 +274,23 @@ passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como 
 treino que aconteceu e não foi registrado na hora continua tendo acontecido. Ele entra
 sem séries, porque não há nada honesto para pôr nelas.
 
+## Progresso
+
+**Um número que é a resposta inteira não vira gráfico.** Sequência e treinos da fase
+são dois ladrilhos com o número grande; plotar dois pontos para dizer "1" seria um
+gráfico desenhado para parecer análise.
+
+**A aderência é uma série só, então não leva legenda.** O título já a nomeia. As barras
+são finas, com a ponta arredondada presa na base, a grade é recessiva e nenhum número é
+escrito em cima de barra nenhuma: o valor da semana aparece no lugar da legenda quando a
+barra é tocada.
+
+**O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
+barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
+
+**Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
+tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
+
 ## Movimento
 
 Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`

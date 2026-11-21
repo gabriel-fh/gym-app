@@ -63,8 +63,8 @@ sub-componentes compostos. Animam com Reanimated + Skia e aceitam `animate`, `gr
 
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
-| `bar-chart` | Barras verticais com tooltip e eixo que destaca a barra ativa. `data: {label, value}[]` | `Root`, `Bars`, `Grid`, `Highlight`, `YAxis`, `XAxis`, `Tooltip`. `onBarChange`, `barRatio`, `tickCount`, `enablePan` | **Forte candidato.** Volume por sessão, reps totais por semana, aderência semanal (tela Progresso) |
-| `line-chart` | Linha com área, cursor, crosshair e curva `linear`/`natural`/`step`. `data: {x, y}[]` | `Root`, `Line`, `Area`, `Grid`, `Indicator`, `Cursor`, `Tooltip`. `onPointChange`, `panDelay` | **Forte candidato.** Evolução de carga por exercício, peso corporal ao longo da fase |
+| `bar-chart` | Barras verticais com tooltip e eixo que destaca a barra ativa. `data: {label, value}[]` | `Root`, `Bars`, `Grid`, `Highlight`, `YAxis`, `XAxis`, `Tooltip`. `onBarChange`, `barRatio`, `tickCount`, `enablePan` | **Instalado.** Aderência semanal na tela Progresso, com `barRatio` 0,3 e `radius` 6: o padrão desenha barras largas demais |
+| `line-chart` | Linha com área, cursor, crosshair e curva `linear`/`natural`/`step`. `data: {x, y}[]` | `Root`, `Line`, `Area`, `Grid`, `Indicator`, `Cursor`, `Tooltip`. `onPointChange`, `panDelay` | **Instalado, ainda sem uso.** Progresso por exercício e peso corporal |
 | `pie-chart` | Rosca ou pizza com legenda, rótulo central e fatia ativa deslocada | `Root`, `Slices`, `Label`, `Legend`, `Tooltip`. `innerRadius`, `padAngle`, `activeOffset` | Distribuição de foco (pull/push/legs/core) na fase |
 | `radar-chart` | Teia com múltiplas séries, níveis e eixos nomeados | `Root`, `Grid`, `Axes`, `Shapes`, `Labels`, `Tooltip`. `axes`, `levels`, `maxValue` | Comparar teste inicial contra teste final da fase |
 | `radial-chart` | Anéis concêntricos, `variant` `circle` ou `semicircle`, cada ponto com seu `max` | `Root`, `Tracks`, `Bars`, `Label`, `Legend`, `Tooltip`. `barWidth`, `sweepAngle`, `cap` | Meta de barras (10/20/30), anéis de aderência da semana |
