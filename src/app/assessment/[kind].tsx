@@ -132,6 +132,12 @@ export default function AssessmentScreen() {
       return;
     }
 
+    // Touching a field and leaving it empty is not an answer, so it writes no row.
+    // Clearing one that had a number is, and that one goes through as null.
+    if (parsed === null && item.value === null) {
+      return;
+    }
+
     queueResult({
       userId: session.user.id,
       programId: data.programId,
