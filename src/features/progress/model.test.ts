@@ -3,10 +3,13 @@ import {
   paceOf,
   buildWeeks,
   historiesOf,
+  ladderOf,
   normalise,
   recordsOf,
   shortLabels,
   streakOf,
+  type LadderItem,
+  type Record_,
   type SetReading,
 } from './model';
 
@@ -144,11 +147,7 @@ describe('historiesOf', () => {
   });
 
   it('keeps one point per day, the best set of that day', () => {
-    const [history] = historiesOf([
-      set({ reps: 2 }),
-      set({ reps: 5 }),
-      set({ reps: 3 }),
-    ]);
+    const [history] = historiesOf([set({ reps: 2 }), set({ reps: 5 }), set({ reps: 3 })]);
 
     expect(history.points).toEqual([{ date: '2026-11-23', value: 5 }]);
   });
@@ -182,10 +181,7 @@ describe('shortLabels, nomes longos', () => {
   });
 
   it('separa dois eixos que cortariam para o mesmo nome', () => {
-    expect(shortLabels(['Agachamento búlgaro', 'Agachamento livre'])).toEqual([
-      'Búlgaro',
-      'Livre',
-    ]);
+    expect(shortLabels(['Agachamento búlgaro', 'Agachamento livre'])).toEqual(['Búlgaro', 'Livre']);
   });
 
   it('deixa em paz o que já cabe', () => {
@@ -221,5 +217,88 @@ describe('paceOf', () => {
 
   it('devolve só o ponto de partida quando não há semana', () => {
     expect(paceOf([])).toEqual({ planned: [0], done: [0], total: 0 });
+  });
+});
+
+describe('ladderOf', () => {
+  const items: LadderItem[] = [
+    {
+      key: 'pull_up_pronated_max',
+      label: 'Barra pronada, barra reta',
+      unit: 'reps',
+      exerciseId: 'pronada',
+      slug: 'pull-up-pronated',
+    },
+    {
+      key: 'neutral_pull_up_max',
+      label: 'Barra nos pegadores do meio',
+      unit: 'reps',
+      exerciseId: 'neutra',
+      slug: 'neutral-grip-pull-up',
+    },
+    {
+      key: 'push_up_max',
+      label: 'Flexões',
+      unit: 'reps',
+      exerciseId: 'flexao',
+      slug: 'push-up',
+    },
+  ];
+
+  const record = (exerciseId: string, best: number): Record_ => ({
+    exerciseId,
+    name: exerciseId,
+    unit: 'reps',
+    best,
+    at: '2026-11-25',
+  });
+
+  it('lê os degraus em ordem e aponta o próximo acima da melhor série', () => {
+    const ladder = ladderOf({ pull_up_ladder: [30, 10, 20] }, items, [record('pronada', 7)], []);
+
+    expect(ladder).toMatchObject({ rungs: [10, 20, 30], current: 7, next: 10, unit: 'reps' });
+  });
+
+  it('fica com a melhor leitura entre a série registrada e a avaliação', () => {
+    const ladder = ladderOf(
+      { pull_up_ladder: [10, 20] },
+      items,
+      [record('pronada', 7)],
+      [{ itemKey: 'neutral_pull_up_max', value: 9 }],
+    );
+
+    expect(ladder?.current).toBe(9);
+    expect(ladder?.itemKey).toBe('neutral_pull_up_max');
+  });
+
+  it('não conta movimento que a avaliação não mede em uma série', () => {
+    const ladder = ladderOf(
+      { pull_up_ladder: [10] },
+      items,
+      [record('negativa', 12), record('pronada', 4)],
+      [],
+    );
+
+    expect(ladder?.current).toBe(4);
+  });
+
+  it('não confunde a escada com outro movimento', () => {
+    const ladder = ladderOf({ push_up_ladder: [40] }, items, [record('pronada', 7)], []);
+
+    expect(ladder).toMatchObject({ itemKey: 'push_up_max', current: 0, next: 40 });
+  });
+
+  it('não tem próximo degrau quando o último já foi feito', () => {
+    const ladder = ladderOf({ pull_up_ladder: [10, 20] }, items, [record('pronada', 22)], []);
+
+    expect(ladder?.next).toBeNull();
+  });
+
+  it('devolve nada sem meta, sem degrau válido ou sem item que meça', () => {
+    expect(ladderOf({}, items, [], [])).toBeNull();
+    expect(ladderOf({ pull_up_ladder: [] }, items, [], [])).toBeNull();
+    expect(ladderOf({ pull_up_ladder: ['dez'] }, items, [], [])).toBeNull();
+    expect(ladderOf({ dip_ladder: [10] }, items, [], [])).toBeNull();
+    expect(ladderOf(null, items, [], [])).toBeNull();
   });
 });

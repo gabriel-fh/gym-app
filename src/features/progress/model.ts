@@ -194,7 +194,10 @@ export function shortLabels(labels: readonly string[]): string[] {
 }
 
 /** Each spoke against its own ceiling, because the items are not in the same unit. */
-export function normalise(values: readonly (number | null)[], ceilings: readonly number[]): number[] {
+export function normalise(
+  values: readonly (number | null)[],
+  ceilings: readonly number[],
+): number[] {
   return values.map((value, index) => {
     const ceiling = ceilings[index];
     return value === null || !ceiling ? 0 : value / ceiling;
@@ -366,4 +369,115 @@ export function paceOf(weeks: readonly Week[]): Pace {
     done: [0, ...doneLine],
     total: planned,
   };
+}
+
+export type LadderItem = {
+  key: string;
+  label: string;
+  unit: string;
+  exerciseId: string | null;
+  slug: string;
+};
+
+export type Ladder = {
+  key: string;
+  /** The assessment item of the movement that holds the best reading. */
+  itemKey: string;
+  label: string;
+  unit: 'reps' | 'seconds';
+  /** The rungs the phase set, lowest first. */
+  rungs: number[];
+  /** The best single set so far, logged or measured. */
+  current: number;
+  /** The rung being climbed, or null once the last one is done. */
+  next: number | null;
+};
+
+const LADDER_SUFFIX = '_ladder';
+
+function rungsOf(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const numbers = value.filter(
+    (entry): entry is number => typeof entry === 'number' && Number.isFinite(entry) && entry > 0,
+  );
+
+  return Array.from(new Set(numbers)).sort((a, b) => a - b);
+}
+
+/**
+ * A goal like `pull_up_ladder: [10, 20, 30]` is a set of rungs for one movement, and
+ * the reading that climbs them is the best single set of it: ten pull-ups means ten in
+ * a row, not ten across the week.
+ *
+ * Which movements count is read from the assessment, never from a slug written here:
+ * an item measures a maximum in one set, so a negative or an assisted rep, which has no
+ * item, never passes for the real thing.
+ */
+export function ladderOf(
+  goals: unknown,
+  items: readonly LadderItem[],
+  records: readonly Record_[],
+  results: readonly { itemKey: string; value: number | null }[],
+): Ladder | null {
+  if (typeof goals !== 'object' || goals === null || Array.isArray(goals)) {
+    return null;
+  }
+
+  const measured = new Map<string, number>();
+
+  for (const result of results) {
+    if (result.value === null) {
+      continue;
+    }
+    measured.set(result.itemKey, Math.max(measured.get(result.itemKey) ?? 0, result.value));
+  }
+
+  const logged = new Map(records.map((record) => [record.exerciseId, record]));
+
+  for (const [key, value] of Object.entries(goals)) {
+    if (!key.endsWith(LADDER_SUFFIX)) {
+      continue;
+    }
+
+    const rungs = rungsOf(value);
+    const prefix = key.slice(0, -LADDER_SUFFIX.length).replaceAll('_', '-');
+    const matched = items.filter(
+      (item) => item.slug.includes(prefix) && (item.unit === 'reps' || item.unit === 'seconds'),
+    );
+
+    if (rungs.length === 0 || matched.length === 0) {
+      continue;
+    }
+
+    let best = matched[0];
+    let current = 0;
+
+    for (const item of matched) {
+      const record = item.exerciseId ? logged.get(item.exerciseId) : undefined;
+      const reading = Math.max(
+        measured.get(item.key) ?? 0,
+        record && record.unit === item.unit ? record.best : 0,
+      );
+
+      if (reading > current) {
+        current = reading;
+        best = item;
+      }
+    }
+
+    return {
+      key,
+      itemKey: best.key,
+      label: best.label,
+      unit: matched[0].unit === 'seconds' ? 'seconds' : 'reps',
+      rungs,
+      current,
+      next: rungs.find((rung) => rung > current) ?? null,
+    };
+  }
+
+  return null;
 }

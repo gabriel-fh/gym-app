@@ -6,12 +6,13 @@ import BarChart from '@/components/ui/reacticx/charts/bar-chart';
 import type { IBarChartPoint } from '@/components/ui/reacticx/charts/bar-chart/types';
 import LineChart from '@/components/ui/reacticx/charts/line-chart';
 import RadarChart from '@/components/ui/reacticx/charts/radar-chart';
+import RadialChart from '@/components/ui/reacticx/charts/radial-chart';
 import { Choice } from '@/components/ui/choice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
-import { barRatioFor, paceOf } from '@/features/progress/model';
+import { barRatioFor, paceOf, shortLabels } from '@/features/progress/model';
 import { usePhases } from '@/features/progress/use-phases';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
@@ -46,6 +47,33 @@ function Tile({ value, label, hint }: { value: string; label: string; hint: stri
         {value}
       </Text>
       <Caption numberOfLines={1}>{hint}</Caption>
+    </View>
+  );
+}
+
+/** The name a lifter says out loud, falling back to the item label cut at the qualifier. */
+function ladderName(itemKey: string, label: string): string {
+  return strings.progress.axisNames[itemKey] ?? shortLabels([label])[0];
+}
+
+/**
+ * A rung of the ladder: done, the one being climbed, or still ahead. The state is
+ * carried by the dot and by the weight, never by the ember alone, because small text
+ * in ember does not hold up in the light theme.
+ */
+function Rung({ label, state }: { label: string; state: 'done' | 'next' | 'ahead' }) {
+  const colors = useThemeColors();
+
+  return (
+    <View className="flex-row items-center gap-2">
+      <View
+        className="size-2 rounded-full border"
+        style={{
+          backgroundColor: state === 'done' ? colors.accentFill : 'transparent',
+          borderColor: state === 'ahead' ? colors.border : colors.accentFill,
+        }}
+      />
+      <Caption className={state === 'ahead' ? undefined : 'font-bold text-text'}>{label}</Caption>
     </View>
   );
 }
@@ -104,6 +132,7 @@ export default function ProgressScreen() {
   const notStarted = Boolean(data?.phase && localDateToday() < data.phase.startsOn);
   const plotted = bars.length > 0;
 
+  const ladder = data?.ladder ?? null;
   const weights = data?.weights ?? [];
   const demands = data?.demands ?? [];
   const pace = paceOf(weeks);
@@ -133,6 +162,54 @@ export default function ProgressScreen() {
         />
       </View>
 
+      {ladder ? (
+        <View className="gap-3 rounded-lg bg-surface p-4">
+          <View className="gap-0.5">
+            <Label>{strings.progress.ladder}</Label>
+            <Caption numberOfLines={2}>
+              {ladder.next === null ? strings.progress.ladderDone : strings.progress.ladderHint}
+            </Caption>
+          </View>
+
+          <RadialChart.Root
+            data={[
+              {
+                label: ladderName(ladder.itemKey, ladder.label),
+                value: ladder.current,
+                max: ladder.next ?? ladder.rungs[ladder.rungs.length - 1],
+              },
+            ]}
+            variant="semicircle"
+            barWidth={14}
+            enableGesture={false}
+            style={{ height: 140 }}
+          >
+            <RadialChart.Tracks color={colors.surfaceMuted} cap="round" />
+            <RadialChart.Bars colors={[colors.accentFill]} cap="round" />
+            <RadialChart.Label
+              placeholder={ladderName(ladder.itemKey, ladder.label)}
+              placeholderValue={`${ladder.current} ${UNIT[ladder.unit]}`}
+              labelStyle={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
+              valueStyle={{
+                color: colors.text,
+                fontSize: typeScale.title.size,
+                fontVariant: ['tabular-nums'],
+              }}
+            />
+          </RadialChart.Root>
+
+          <View className="flex-row justify-between">
+            {ladder.rungs.map((rung) => (
+              <Rung
+                key={rung}
+                label={String(rung)}
+                state={ladder.current >= rung ? 'done' : rung === ladder.next ? 'next' : 'ahead'}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
       <View className="gap-3 rounded-lg bg-surface p-4">
         <View className="gap-0.5">
           <Label>{strings.progress.adherence}</Label>
@@ -154,13 +231,8 @@ export default function ProgressScreen() {
               format={(value) => String(Math.round(value))}
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
-            <BarChart.Bars
-              color={planned ? colors.surfaceMuted : colors.accentFill}
-              radius={12}
-            />
-            <BarChart.XAxis
-              style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
-            />
+            <BarChart.Bars color={planned ? colors.surfaceMuted : colors.accentFill} radius={12} />
+            <BarChart.XAxis style={{ color: colors.textMuted, fontSize: typeScale.caption.size }} />
           </BarChart.Root>
         ) : null}
       </View>
@@ -268,9 +340,7 @@ export default function ProgressScreen() {
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
             <BarChart.Bars color={colors.accentFill} radius={12} />
-            <BarChart.XAxis
-              style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
-            />
+            <BarChart.XAxis style={{ color: colors.textMuted, fontSize: typeScale.caption.size }} />
           </BarChart.Root>
         ) : null}
 
@@ -319,7 +389,10 @@ export default function ProgressScreen() {
                 ? strings.progress.weightNeedTwo
                 : strings.progress.weightHint
                     .replace('%s', String(weights[weights.length - 1].value))
-                    .replace('%s', format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'))}
+                    .replace(
+                      '%s',
+                      format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'),
+                    )}
           </Caption>
         </View>
 
