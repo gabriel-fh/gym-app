@@ -331,3 +331,39 @@ export function barRatioFor(count: number): number {
 
   return count === 2 ? 0.22 : 0.35;
 }
+
+export type Pace = {
+  /** Workouts the phase has asked for by the end of each week, running total. */
+  planned: number[];
+  /** Workouts done by then, running total. */
+  done: number[];
+  /** Where the running totals end. */
+  total: number;
+};
+
+/**
+ * The phase as a climb rather than as a row of weeks: what it has asked for by now
+ * against what has been done by now. Two lines that start together and separate say
+ * ahead or behind in one look, which four pairs of bars never quite do.
+ */
+export function paceOf(weeks: readonly Week[]): Pace {
+  let planned = 0;
+  let done = 0;
+
+  const plannedLine: number[] = [];
+  const doneLine: number[] = [];
+
+  for (const week of weeks) {
+    planned += week.planned;
+    done += week.done;
+    plannedLine.push(planned);
+    doneLine.push(done);
+  }
+
+  // The lines start at the opening of the phase, where both are nothing.
+  return {
+    planned: [0, ...plannedLine],
+    done: [0, ...doneLine],
+    total: planned,
+  };
+}

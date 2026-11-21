@@ -288,6 +288,8 @@ export const strings = {
     phaseActive: 'Em andamento',
     phaseDoneLabel: 'Encerrada',
     phaseScheduled: 'Agendada',
+    pace: 'Ritmo da fase',
+    paceHint: 'Treinos acumulados. A linha clara é o que a fase pede até cada semana.',
     shape: 'Formato da fase',
     shapeHint: 'O que a fase pede em cada movimento contra a sua melhor série dele.',
     shapeEmpty: 'Aparece quando a fase tiver exercícios com meta.',
