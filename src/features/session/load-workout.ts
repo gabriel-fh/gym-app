@@ -12,6 +12,29 @@ import type { SessionDraft } from './model';
  * needs every number, the cues and the per-week exceptions.
  */
 
+/**
+ * The contract writes a warmup line either as plain text or as a reference to an
+ * exercise with its own wording. Only the wording reaches the screen.
+ */
+function warmupLines(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((entry) => {
+      if (typeof entry === 'string') {
+        return entry;
+      }
+      if (entry && typeof entry === 'object' && 'text' in entry) {
+        const text = (entry as { text?: unknown }).text;
+        return typeof text === 'string' ? text : null;
+      }
+      return null;
+    })
+    .filter((line): line is string => Boolean(line));
+}
+
 type Options = {
   userId: string;
   programId: string | null;
@@ -53,6 +76,12 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
       rows.map((row) => row.id),
     );
 
+  const { data: workout } = await supabase
+    .from('program_workouts')
+    .select('warmup')
+    .eq('id', options.programWorkoutId)
+    .maybeSingle();
+
   const signed = await signExerciseImages(rows.map((row) => row.exercise.image_path));
 
   const imageUrls = Object.fromEntries(
@@ -72,6 +101,7 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     localDate: options.localDate,
     weekNumber: options.weekNumber,
     startedAt: new Date().toISOString(),
+    warmup: warmupLines(workout?.warmup),
     exerciseIds: rows.map(() => randomUUID()),
     imageUrls,
   });

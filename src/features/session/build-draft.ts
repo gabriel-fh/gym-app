@@ -56,6 +56,7 @@ export type DraftContext = {
   localDate: string;
   weekNumber: number | null;
   startedAt: string;
+  warmup?: string[];
   /** One id per workout exercise, in the same order, generated on the device. */
   exerciseIds: string[];
   imageUrls?: Record<string, string | null>;
@@ -128,6 +129,7 @@ export function buildDraft(
     startedAt: context.startedAt,
     workoutCode: context.workoutCode,
     workoutName: context.workoutName,
+    warmup: context.warmup ?? [],
     warmupDone: false,
     exercises,
     rest: { status: 'idle' },

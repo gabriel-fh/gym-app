@@ -68,6 +68,8 @@ export const sessionDraftSchema = z.object({
   startedAt: z.string(),
   workoutCode: z.string().nullable(),
   workoutName: z.string().nullable(),
+  /** The warmup of the workout, already flattened to the lines it shows. */
+  warmup: z.array(z.string()).default([]),
   warmupDone: z.boolean().default(false),
   exercises: z.array(sessionExerciseSchema),
   rest: restStateSchema,
