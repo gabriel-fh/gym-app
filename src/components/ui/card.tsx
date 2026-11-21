@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+
+import { Pressable } from '@/components/ui/reacticx/atoms/pressable';
 
 type Props = {
   children: ReactNode;
@@ -13,6 +15,12 @@ type Props = {
   tone?: 'surface' | 'ink';
   className?: string;
 };
+
+/**
+ * Just enough travel to say the block took the touch, with the lightest tap under it.
+ * A card is a large target; anything more reads as a toy.
+ */
+const PRESS = { scale: 0.985, useSpring: true, damping: 18, stiffness: 320 } as const;
 
 /**
  * A surface is separated from the ground by a step in tone, never by a line, never by
@@ -42,7 +50,8 @@ export function Card({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      className="active:opacity-90"
+      pressAnimation={PRESS}
+      feedback={{ haptic: true, hapticType: 'light' }}
     >
       {body}
     </Pressable>

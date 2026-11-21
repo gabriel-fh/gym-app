@@ -23,6 +23,7 @@ Ordem de trabalho:
 
 | Componente | Caminho | Onde é usado |
 | --- | --- | --- |
+| `pressable` | `atoms/pressable` | toque padrão do app: recuo e háptico leve |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
 | `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
@@ -349,7 +350,7 @@ copiar inteiros, porque trazem paleta e ícones próprios.
 
 Em ordem de retorno.
 
-1. `pressable` (atoms): padroniza toque, háptico e escala no app inteiro.
+1. ~~`pressable` (atoms)~~: instalado. Padroniza toque, háptico e escala no app inteiro.
 2. `context-menu`: toque longo no exercício.
 3. `animated-chip`: RIR, tipo de problema, filtros.
 4. `number-flow` ou `animated-text`: números que mudam, no timer e nas séries.
