@@ -1,4 +1,14 @@
-import { addDays, daysBetween, isoWeekday, localDateToday, toLocalDate } from './local-date';
+import {
+  addDays,
+  addMonths,
+  calendarMonth,
+  daysBetween,
+  isoWeekday,
+  localDateToday,
+  monthKey,
+  startOfMonth,
+  toLocalDate,
+} from './local-date';
 
 describe('local date', () => {
   it('takes the day from the device calendar, not from UTC', () => {
@@ -34,5 +44,40 @@ describe('local date', () => {
     expect(isoWeekday('2026-11-23')).toBe(1);
     expect(isoWeekday('2026-11-28')).toBe(6);
     expect(isoWeekday('2026-11-29')).toBe(7);
+  });
+});
+
+describe('calendário do mês', () => {
+  it('abre o mês no dia primeiro', () => {
+    expect(startOfMonth('2026-03-17')).toBe('2026-03-01');
+    expect(startOfMonth('2026-03-01')).toBe('2026-03-01');
+  });
+
+  it('anda de mês sem pular para o mês seguinte num mês mais curto', () => {
+    expect(addMonths('2026-03-31', -1)).toBe('2026-02-28');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2026-03-15', 1)).toBe('2026-04-15');
+    expect(addMonths('2026-12-15', 1)).toBe('2027-01-15');
+  });
+
+  it('monta seis semanas inteiras começando no domingo', () => {
+    const grid = calendarMonth('2026-03-17');
+
+    expect(grid).toHaveLength(42);
+    expect(isoWeekday(grid[0])).toBe(7);
+    expect(grid[0]).toBe('2026-03-01');
+    expect(grid.at(-1)).toBe('2026-04-11');
+  });
+
+  it('mantém a altura mesmo quando o mês começa no sábado', () => {
+    const grid = calendarMonth('2026-08-10');
+
+    expect(grid).toHaveLength(42);
+    expect(grid[0]).toBe('2026-07-26');
+    expect(grid).toContain('2026-08-31');
+  });
+
+  it('nomeia o mês pela chave', () => {
+    expect(monthKey('2026-03-17')).toBe('2026-03');
   });
 });

@@ -375,3 +375,11 @@ gradiente de malha e grão; os textos decorativos (`dust-text`, `letter-swarm`, 
 `gradient-wave-text`, `circular-text`, `curved-marquee`, `liquid-chrome-text`, `shimmer-wave-text`,
 `dia-text`); os botões com glow (`radiant-button`, `border-beam`); e as barras com vidro e sombra
 (`morphing-tabbar`, `curved-bottom-tabs`). A seção 9.3 do brief proíbe cada um deles por nome.
+
+## O que não existe no registro
+
+Buscas feitas direto no registro, não só neste catálogo, para não repetir o trabalho.
+
+| Procurado | Resultado |
+| --- | --- |
+| calendário do mês | Não existe. `cal` devolve só três carrosséis. A grade do mês é escrita à mão |
