@@ -171,3 +171,16 @@ describe('historiesOf', () => {
     expect(histories.find((h) => h.exerciseId === 'b')).toMatchObject({ unit: 'seconds' });
   });
 });
+
+describe('shortLabels, nomes longos', () => {
+  it('corta numa palavra e nunca no meio dela', () => {
+    expect(shortLabels(['Elevação lateral com mochila ou garrafas'])).toEqual(['Elevação']);
+    expect(shortLabels(['Elevação de joelhos pendurado'])).toEqual(['Elevação de']);
+    expect(shortLabels(['Agachamento búlgaro'])).toEqual(['Agachamento']);
+  });
+
+  it('deixa em paz o que já cabe', () => {
+    expect(shortLabels(['Chin-up (palma virada para você)'])).toEqual(['Chin-up']);
+    expect(shortLabels(['Prancha'])).toEqual(['Prancha']);
+  });
+});

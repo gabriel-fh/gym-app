@@ -135,11 +135,33 @@ export function recordsOf(sets: readonly SetReading[]): Record_[] {
 
 /**
  * A spoke of the radar has room for a word, not for a sentence. The name is cut at the
- * first comma, which is where these labels put the qualifier, and two that collide keep
- * the initial of what set them apart: "Hand grip D" and "Hand grip E".
+ * first comma or bracket, which is where these labels put the qualifier, and two that
+ * collide keep the initial of what set them apart: "Hand grip D" and "Hand grip E".
  */
+/** A spoke holds about this much before the chart starts cutting the name itself. */
+const LABEL_CHARS = 13;
+
+/** Cuts on a word, never mid-syllable, and never leaves the cut showing. */
+function cap(name: string): string {
+  if (name.length <= LABEL_CHARS) {
+    return name;
+  }
+
+  const words = name.split(/\s+/);
+  let out = words[0];
+
+  for (const word of words.slice(1)) {
+    if (`${out} ${word}`.length > LABEL_CHARS) {
+      break;
+    }
+    out = `${out} ${word}`;
+  }
+
+  return out;
+}
+
 export function shortLabels(labels: readonly string[]): string[] {
-  const bases = labels.map((label) => label.split(',')[0].trim());
+  const bases = labels.map((label) => label.split(/[,(]/)[0].trim());
   const seen = new Map<string, number>();
 
   for (const base of bases) {
@@ -147,9 +169,9 @@ export function shortLabels(labels: readonly string[]): string[] {
   }
 
   return labels.map((label, index) => {
-    const base = bases[index];
+    const base = cap(bases[index]);
 
-    if ((seen.get(base) ?? 0) < 2) {
+    if ((seen.get(bases[index]) ?? 0) < 2) {
       return base;
     }
 
@@ -223,4 +245,64 @@ export function historiesOf(sets: readonly SetReading[]): History[] {
       points: [...history.points].sort((a, b) => a.date.localeCompare(b.date)),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Beyond this the spokes and their names stop being readable on a phone. */
+export const RADAR_AXES = 7;
+
+export type Demand = {
+  exerciseId: string;
+  name: string;
+  short: string;
+  /** What the phase asks of one set of it. */
+  target: number;
+  /** The best set logged so far. */
+  done: number;
+};
+
+/**
+ * What the phase asks of each movement against what has been done of it. This is the
+ * shape of the phase while it is being lived, which is the question the assessment only
+ * answers at the end.
+ */
+export function demandsOf(
+  prescriptions: readonly { exerciseId: string; name: string; target: number }[],
+  histories: readonly History[],
+): Demand[] {
+  const best = new Map(histories.map((history) => [history.exerciseId, history]));
+
+  const unique = new Map<string, { exerciseId: string; name: string; target: number }>();
+
+  for (const row of prescriptions) {
+    const current = unique.get(row.exerciseId);
+
+    if (!current || row.target > current.target) {
+      unique.set(row.exerciseId, row);
+    }
+  }
+
+  const seen = new Map<string, number>();
+
+  for (const row of prescriptions) {
+    seen.set(row.exerciseId, (seen.get(row.exerciseId) ?? 0) + 1);
+  }
+
+  // A radar with twenty spokes is a scribble. The phase leans on a handful of
+  // movements, and those are the ones the shape is about.
+  const rows = Array.from(unique.values())
+    .sort((a, b) => {
+      const byCount = (seen.get(b.exerciseId) ?? 0) - (seen.get(a.exerciseId) ?? 0);
+      return byCount !== 0 ? byCount : a.name.localeCompare(b.name, 'pt-BR');
+    })
+    .slice(0, RADAR_AXES);
+
+  const short = shortLabels(rows.map((row) => row.name));
+
+  return rows.map((row, index) => ({
+    exerciseId: row.exerciseId,
+    name: row.name,
+    short: short[index],
+    target: row.target,
+    done: best.get(row.exerciseId)?.points.at(-1)?.value ?? 0,
+  }));
 }

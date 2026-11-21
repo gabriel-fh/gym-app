@@ -104,6 +104,7 @@ export default function ProgressScreen() {
   const plotted = bars.length > 0;
 
   const weights = data?.weights ?? [];
+  const demands = data?.demands ?? [];
   const histories = data?.histories ?? [];
   const history = histories.find((entry) => entry.exerciseId === movement) ?? histories[0] ?? null;
 
@@ -143,7 +144,7 @@ export default function ProgressScreen() {
             data={bars}
             maxY={ceiling}
             tickCount={3}
-            barRatio={0.3}
+            barRatio={0.16}
             style={{ height: 150 }}
           >
             <BarChart.Grid color={colors.border} thickness={1} />
@@ -153,7 +154,7 @@ export default function ProgressScreen() {
             />
             <BarChart.Bars
               color={planned ? colors.surfaceMuted : colors.accentFill}
-              radius={6}
+              radius={12}
             />
             <BarChart.XAxis
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
@@ -202,7 +203,7 @@ export default function ProgressScreen() {
               value: point.value,
             }))}
             tickCount={3}
-            barRatio={0.3}
+            barRatio={0.16}
             style={{ height: 150 }}
           >
             <BarChart.Grid color={colors.border} thickness={1} />
@@ -210,7 +211,7 @@ export default function ProgressScreen() {
               format={(value) => String(Math.round(value))}
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
-            <BarChart.Bars color={colors.accentFill} radius={6} />
+            <BarChart.Bars color={colors.accentFill} radius={12} />
             <BarChart.XAxis
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
@@ -273,29 +274,29 @@ export default function ProgressScreen() {
 
       <View className="gap-3 rounded-lg bg-surface p-4">
         <View className="gap-0.5">
-          <Label>{strings.progress.profile}</Label>
-          <Caption>
-            {profile.data?.hasFinal
-              ? strings.progress.profileHint
-              : strings.progress.profileWaiting}
+          <Label>{strings.progress.shape}</Label>
+          <Caption numberOfLines={2}>
+            {demands.length > 0 ? strings.progress.shapeHint : strings.progress.shapeEmpty}
           </Caption>
         </View>
 
-        {profile.data?.hasFinal ? (
+        {demands.length >= 3 ? (
           <>
             <RadarChart.Root
               data={[
-                { name: strings.progress.start, values: profile.data.initial },
-                { name: strings.progress.end, values: profile.data.final },
+                { name: strings.progress.asked, values: demands.map(() => 1) },
+                {
+                  name: strings.progress.did,
+                  values: demands.map((demand) =>
+                    demand.target > 0 ? Math.min(1, demand.done / demand.target) : 0,
+                  ),
+                },
               ]}
-              axes={profile.data.axes.map((axis) => axis.short)}
+              axes={demands.map((demand) => demand.short)}
               maxValue={1}
               levels={4}
-              // Room for the names: the default radius pushes them off both edges.
               radius={96}
               labelInset={30}
-              // A 300 tall chart that captures the pan traps the page's own scroll.
-              // The shape is read, not interrogated: the numbers live in the assessment.
               enableGesture={false}
               style={{ height: 300 }}
             >
@@ -310,14 +311,12 @@ export default function ProgressScreen() {
               />
               <RadarChart.Labels
                 style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
-                activeStyle={{ color: colors.text }}
               />
             </RadarChart.Root>
 
-            {/* Two series, so the names are present and the shape is never colour alone. */}
             <View className="flex-row justify-center gap-5">
-              <Key color={colors.textMuted} label={strings.progress.start} />
-              <Key color={colors.accent} label={strings.progress.end} />
+              <Key color={colors.textMuted} label={strings.progress.asked} />
+              <Key color={colors.accent} label={strings.progress.did} />
             </View>
           </>
         ) : null}

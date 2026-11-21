@@ -5,9 +5,11 @@ import { supabase } from '@/lib/supabase';
 
 import {
   buildWeeks,
+  demandsOf,
   historiesOf,
   recordsOf,
   streakOf,
+  type Demand,
   type History,
   type Record_,
   type SetReading,
@@ -21,6 +23,8 @@ export type Progress = {
   records: Record_[];
   /** One line per movement, for the exercise chart. */
   histories: History[];
+  /** What the phase asks of each movement against the best set of it so far. */
+  demands: Demand[];
   /** What the scale said through the phase, oldest first. */
   weights: { date: LocalDate; value: number }[];
   /** Workouts done in the phase, and workouts the phase asks for. */
@@ -34,6 +38,7 @@ const EMPTY: Progress = {
   streak: 0,
   records: [],
   histories: [],
+  demands: [],
   weights: [],
   done: 0,
   planned: 0,
@@ -63,7 +68,7 @@ export function useProgress(userId: string | undefined) {
         return EMPTY;
       }
 
-      const [schedule, sessions, body] = await Promise.all([
+      const [schedule, sessions, body, workouts] = await Promise.all([
         supabase
           .from('program_schedule')
           .select('weekday, kind')
@@ -80,7 +85,17 @@ export function useProgress(userId: string | undefined) {
           .gte('local_date', program.starts_on)
           .lte('local_date', program.ends_on)
           .order('local_date', { ascending: true }),
+        supabase.from('program_workouts').select('id').eq('program_id', program.id),
       ]);
+
+      const workoutIds = (workouts.data ?? []).map((row) => row.id);
+
+      const prescribed = workoutIds.length
+        ? await supabase
+            .from('program_workout_exercises')
+            .select('exercise_id, reps_min, reps_max, seconds_min, seconds_max, exercises(name)')
+            .in('program_workout_id', workoutIds)
+        : { data: [] };
 
       const weekdays = (schedule.data ?? []).map((row) => row.weekday);
       const doneDates = new Set((sessions.data ?? []).map((row) => row.local_date));
@@ -144,6 +159,17 @@ export function useProgress(userId: string | undefined) {
         streak: streakOf(today, weekdays, doneDates),
         records: recordsOf(sets),
         histories: historiesOf(sets),
+        demands: demandsOf(
+          (prescribed.data ?? []).flatMap((row) => {
+            const target =
+              row.reps_max ?? row.reps_min ?? row.seconds_max ?? row.seconds_min ?? null;
+
+            return target === null || !row.exercises
+              ? []
+              : [{ exerciseId: row.exercise_id, name: row.exercises.name, target }];
+          }),
+          historiesOf(sets),
+        ),
         weights: (body.data ?? []).flatMap((row) =>
           row.weight_kg === null ? [] : [{ date: row.local_date, value: Number(row.weight_kg) }],
         ),
