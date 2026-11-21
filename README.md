@@ -30,6 +30,10 @@ desenvolvimento.
 | `npm run doctor`       | `expo-doctor`, antes de cada build                           |
 | `npm run brand:assets` | regera ícones e splashes a partir de `assets/brand/mark.svg` |
 | `npm run brand:sounds` | regera os sons do alarme                                     |
+| `npm run db:types`     | regera `src/types/database.ts` a partir do banco             |
+| `npm run db:seed`      | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>` |
+| `npm run db:media`     | copia as imagens dos exercícios para o Storage               |
+| `npm run test:rls`     | prova de RLS com duas contas descartáveis                    |
 
 ## Variantes
 
@@ -66,7 +70,22 @@ chave pública do Supabase, por `EXPO_PUBLIC_*`. A service role e a chave da Cla
 só em secrets de Edge Function. `gitleaks` roda no CI e no hook de pre-commit; o hook é ligado
 por `npm install`, que aponta `core.hooksPath` para `.githooks`.
 
+## Banco
+
+O schema vive em `supabase/migrations`, versionado e aplicado em ordem. O contrato de
+programa, que é a única porta de entrada de fase, está em `docs/program-contract.md`.
+
+`npm run test:rls` cria duas contas descartáveis, prova que uma não lê nem escreve dado da
+outra e apaga as duas no fim. Ele precisa da service role, que nunca fica em arquivo: o
+script a busca na CLI do Supabase, que tem o próprio login (`npx supabase login`). Para rodar
+com uma chave explícita, exporte `SUPABASE_SERVICE_ROLE_KEY` na sessão do shell.
+
 ## Pendências conhecidas
 
 - Assinatura de código do EAS Update ainda não configurada.
-- Depois que a conta existir, desligar novos cadastros no painel do Supabase.
+- Depois que a conta existir, desligar novos cadastros no painel do Supabase, em
+  Authentication > Sign In / Up, ou com `enable_signup = false` em `supabase/config.toml`
+  seguido de `npx supabase config push`.
+- `set_program_status` e `set_program_week_offset` aparecem nos advisors como funções
+  `security definer` executáveis por quem está logado. É proposital: são a única forma de o
+  app tocar numa fase, e as duas conferem dono e transição antes de escrever.

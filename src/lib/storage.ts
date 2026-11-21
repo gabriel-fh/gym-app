@@ -6,6 +6,7 @@
  * Everything read back is parsed with zod, because a value written by an older
  * build is as untrusted as anything else crossing a boundary.
  */
+import { getRandomBytes } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { createMMKV, type MMKV } from 'react-native-mmkv';
 import { z } from 'zod';
@@ -26,8 +27,7 @@ function readOrCreateEncryptionKey(): string {
     return existing;
   }
 
-  const bytes = new Uint8Array(ENCRYPTION_KEY_BYTES);
-  crypto.getRandomValues(bytes);
+  const bytes = getRandomBytes(ENCRYPTION_KEY_BYTES);
   const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
   SecureStore.setItem(ENCRYPTION_KEY_NAME, key, {

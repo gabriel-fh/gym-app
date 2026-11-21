@@ -31,15 +31,16 @@ Branch `etapa-0/fundacao`.
 
 Branch `etapa-1/dados-e-conta`.
 
-- Migrations, RLS em todas as tabelas, teste automatizado de RLS com dois usuários
-- Tipos gerados em `src/types/database.ts`
-- `import_program` e `docs/program-contract.md`
-- Seed da Fase 1 pelo contrato, entrando como `scheduled`
-- Catálogo de exercícios do `free-exercise-db`, com nome em pt-BR e imagens no Storage
-- Autenticação com e-mail e senha, confirmação, redefinição por deep link
-- Primeiro uso: perfil, equipamento, horário do lembrete, tema, tela de permissão e
-  "Testar alarme"
-- Advisors de segurança do Supabase rodados e corrigidos
+- [x] Migrations com 25 tabelas e RLS em todas elas
+- [x] Teste automatizado de RLS com dois usuários (`npm run test:rls`)
+- [x] Tipos gerados em `src/types/database.ts` (`npm run db:types`)
+- [x] `import_program` e `docs/program-contract.md`
+- [x] Fase 1 em `supabase/seed/phase-1.json`, entrando como `scheduled` (`npm run db:seed`)
+- [x] Imagens dos exercícios no bucket privado `exercise-media` (`npm run db:media`)
+- [x] Autenticação com e-mail e senha, confirmação e redefinição por deep link
+- [x] Primeiro uso: perfil, equipamento, horário do lembrete, tema, tela de permissão e
+      "Testar alarme"
+- [x] Advisors de segurança do Supabase rodados e corrigidos
 
 ## Etapa 2: treino
 

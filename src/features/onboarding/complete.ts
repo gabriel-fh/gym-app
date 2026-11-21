@@ -1,3 +1,5 @@
+import { randomUUID } from 'expo-crypto';
+
 import { localDateToday } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 
@@ -62,7 +64,7 @@ export async function completeOnboarding(userId: string, draft: Draft): Promise<
   if (weight !== null) {
     const { error: weightError } = await supabase.from('body_metrics').upsert(
       {
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         user_id: userId,
         local_date: localDateToday(),
         weight_kg: weight,
