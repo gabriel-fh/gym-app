@@ -18,7 +18,6 @@ divergirem. Nunca escreva um hex solto num componente.
 | background | `#F2F2F7` | `#101113` |
 | surface | `#FFFFFF` | `#1B1C20` |
 | surfaceMuted | `#E8E8ED` | `#26272D` |
-| surfaceSunken | `#E8E8ED` | `#141518` |
 | border | `#DCDCE2` | `#303138` |
 | text | `#111114` | `#F3F1EA` |
 | textMuted | `#6D6D73` | `#9A9BA1` |
@@ -39,12 +38,11 @@ Regras:
   preenchimento de progresso, o traço vivo. É sempre forma e nunca carrega letra.
   `accentFill` é a tinta de uma ação ou de um bloco com letra em cima, porque
   near-white sobre brasa aberta dá 2.9:1 e sobre a fechada dá 4.4:1.
-- **`surfaceSunken` é o material do que está quieto:** um botão desativado e o
-  quadradinho da letra de um treino que não é o de hoje. `surfaceMuted` não serve
-  para isso, porque levantar uma superfície no escuro é clarear e no claro é
-  escurecer, então os dois invertem de um tema para o outro.
+- **O que está quieto recebe a cor do fundo do app:** um botão desativado e o
+  quadradinho da letra de um treino que não é o de hoje. Nos dois temas é o mesmo
+  token, `background`, então os dois sempre combinam entre si.
 - **A marca do treino** (o quadrado com a letra A, B ou C) é `accentFill` quando é o
-  treino de hoje e `surfaceSunken` quando não é, o mesmo material do botão desativado.
+  treino de hoje e `background` quando não é, o mesmo material do botão desativado.
   Os cartões da semana são todos brancos; quem diz qual é o dia é a letra, não o card.
 - Os tokens `ink`, `onInk` e companhia foram apagados. Não existe campo escuro.
 
@@ -85,7 +83,7 @@ Vêm dos blocos de ajustes do próprio Reacticx, que acertam isso num telefone.
 | Raio de controle | 14 |
 | Raio de campo e bloco pequeno | 8 |
 | Vão entre seções | 26 |
-| Altura da tab bar | 72 mais o inset do aparelho |
+| Altura da tab bar | 80 mais o inset do aparelho |
 | Alvo de toque na sessão de treino | 56 no mínimo |
 
 ## Ícones
@@ -113,14 +111,23 @@ Cada item aqui já esteve no app e foi removido porque na tela não funcionava.
 
 ## Tab bar
 
-Branca e translúcida, flutuando sobre a página, que corre por baixo dela. O blur é o
-`dimezisBlurView` do `expo-blur`, porque o caminho padrão do Android quase não borra,
-com um lavado de `surface` por cima: sem ele as palavras de baixo continuam legíveis e
-a barra parece defeito em vez de vidro. A aba em que você está é a única coisa da
-barra que carrega a brasa, ícone e rótulo.
+É a `curved-bottom-tabs` do Reacticx, adaptada. A barra é `surface` com um traço de
+`border` por cima, porque branco sobre `#F2F2F7` é um degrau de 3% e a curva sumia. A
+aba em que você está vira um círculo em `accentFill` que sobe para fora da barra, e o
+entalhe desliza até debaixo dele.
 
-A altura soma o inset do aparelho, senão o rótulo é cortado na área do gesto. O mesmo
-valor entra no fim de toda tela de aba, pelo `Screen`.
+Três coisas mudaram em relação ao registro, e o motivo é regra deste projeto:
+
+- O registro pinta a barra e o botão com gradiente SVG. Aqui os dois recebem uma cor
+  chapada, dos tokens.
+- O registro chama `useSharedValue` dentro de `tabs.map` e guarda num ref, o que quebra
+  as regras de hooks e só sobrevive porque o número de abas nunca muda. Aqui um único
+  shared value guarda o índice ativo e cada aba deriva o próprio salto.
+- A altura soma o inset do aparelho, senão o rótulo é cortado na área do gesto. O mesmo
+  valor (`tabBarHeight`) entra no fim de toda tela de aba, pelo `Screen`.
+
+**O custo, aceito:** a aba ativa perde o rótulo, porque vira o círculo. Quem diz onde
+você está é o ícone dentro do círculo e o entalhe embaixo dele.
 
 ## Movimento
 
