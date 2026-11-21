@@ -151,6 +151,8 @@ export const strings = {
     noPhaseBody:
       'Quando uma fase entrar, o treino do dia aparece aqui com os exercícios e o tempo estimado.',
     week: 'Semana',
+    weekCount: 'treinos nesta semana',
+    untilStart: 'dias para começar',
     start: 'Começar treino',
     soon: 'A sessão de treino chega na etapa 2.',
     restDay: 'Dia de descanso',

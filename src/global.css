@@ -7,25 +7,27 @@
   :root {
     --color-background: 244 242 236;
     --color-surface: 255 255 255;
-    --color-surface-muted: 234 231 223;
-    --color-border: 217 214 204;
+    --color-surface-muted: 233 229 219;
+    --color-border: 220 216 205;
     --color-text: 16 17 19;
     --color-text-muted: 93 95 99;
     --color-accent: 255 79 31;
-    --color-on-accent: 16 17 19;
+    --color-accent-fill: 217 59 18;
+    --color-on-accent: 255 246 242;
     --color-danger: 180 35 24;
     --color-success: 21 112 74;
   }
 
   .dark:root {
     --color-background: 16 17 19;
-    --color-surface: 25 27 30;
-    --color-surface-muted: 34 37 42;
-    --color-border: 52 55 60;
+    --color-surface: 26 28 32;
+    --color-surface-muted: 36 39 44;
+    --color-border: 47 50 56;
     --color-text: 243 241 234;
     --color-text-muted: 154 156 161;
     --color-accent: 255 79 31;
-    --color-on-accent: 16 17 19;
+    --color-accent-fill: 217 59 18;
+    --color-on-accent: 255 246 242;
     --color-danger: 255 138 122;
     --color-success: 95 191 139;
   }

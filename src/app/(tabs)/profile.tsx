@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { List } from '@/components/ui/reacticx/primitives/list';
 import { Screen } from '@/components/ui/screen';
-import { Body, Muted, SectionLabel } from '@/components/ui/typography';
+import { Body, Caption, Label, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { parseSettings } from '@/features/settings/settings';
 import { useToday } from '@/features/today/use-today';
@@ -38,16 +38,16 @@ export default function ProfileScreen() {
           <Mark size={30} bars={colors.text} stroke={colors.accent} />
         </View>
         <View className="flex-1 gap-1">
-          <SectionLabel>{strings.today.phase}</SectionLabel>
+          <Label>{strings.today.phase}</Label>
           <Body className="font-medium" numberOfLines={1}>
             {today.data?.program?.name ?? strings.profile.noPhase}
           </Body>
           {today.data?.program && today.data.weekNumber ? (
-            <Muted className="text-sm">
+            <Caption>
               {strings.today.weekOf
                 .replace('%s', String(today.data.weekNumber))
                 .replace('%s', String(today.data.program.weeks))}
-            </Muted>
+            </Caption>
           ) : null}
         </View>
       </View>

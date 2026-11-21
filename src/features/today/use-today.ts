@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { daysBetween, isoWeekday, localDateToday, type LocalDate } from '@/lib/local-date';
+import { signExerciseImages } from '@/features/exercises/media';
+import {
+  daysBetween,
+  isoWeek,
+  isoWeekday,
+  localDateToday,
+  type LocalDate,
+} from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums, Tables } from '@/types/database';
 
@@ -9,12 +16,21 @@ type Program = Pick<
   'id' | 'name' | 'phase_number' | 'weeks' | 'starts_on' | 'ends_on' | 'status' | 'week_offset'
 >;
 
+export type PlannedExercise = {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  /** Already written the way the card shows it: "5 x 2" or "3 x 30 a 60 s". */
+  prescription: string;
+};
+
 type Workout = {
   id: string;
   code: string;
   name: string;
+  focus: string[];
   estimatedMinutes: number | null;
-  exerciseCount: number;
+  exercises: PlannedExercise[];
 };
 
 export type TodayItem = {
@@ -24,17 +40,54 @@ export type TodayItem = {
   workout: Workout | null;
 };
 
+export type WeekDay = {
+  date: LocalDate;
+  kind: Enums<'day_kind'>;
+};
+
 export type Today = {
   localDate: LocalDate;
   program: Program | null;
-  /** The seven weekdays of the phase, Monday first, so rest days are real. */
-  week: Enums<'day_kind'>[];
+  /** The seven dates of this week with what the phase asks of each. */
+  week: WeekDay[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
   daysLeft: number | null;
   started: boolean;
   item: TodayItem | null;
 };
+
+function describe(row: {
+  sets: number | null;
+  reps_min: number | null;
+  reps_max: number | null;
+  seconds_min: number | null;
+  seconds_max: number | null;
+  rir_target: number | null;
+}): string {
+  const range = (low: number | null, high: number | null, unit: string) => {
+    if (low === null && high === null) {
+      return null;
+    }
+    if (low !== null && high !== null && low !== high) {
+      return `${low} a ${high} ${unit}`;
+    }
+    return `${low ?? high} ${unit}`;
+  };
+
+  const target =
+    range(row.reps_min, row.reps_max, 'reps') ??
+    range(row.seconds_min, row.seconds_max, 's') ??
+    (row.rir_target !== null ? `RIR ${row.rir_target}` : 'máximo');
+
+  if (!row.sets) {
+    return target;
+  }
+
+  const sets = row.sets === 1 ? '1 série' : `${row.sets} séries`;
+
+  return `${sets} · ${target}`;
+}
 
 async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
   if (!workoutId) {
@@ -44,31 +97,43 @@ async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
   const [workout, exercises] = await Promise.all([
     supabase
       .from('program_workouts')
-      .select('id, code, name, estimated_minutes')
+      .select('id, code, name, focus, estimated_minutes')
       .eq('id', workoutId)
       .maybeSingle(),
     supabase
       .from('program_workout_exercises')
-      .select('id', { count: 'exact', head: true })
-      .eq('program_workout_id', workoutId),
+      .select(
+        'id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, exercises(name, image_path)',
+      )
+      .eq('program_workout_id', workoutId)
+      .order('position', { ascending: true }),
   ]);
 
   if (!workout.data) {
     return null;
   }
 
+  const rows = exercises.data ?? [];
+  const signed = await signExerciseImages(rows.map((row) => row.exercises?.image_path ?? null));
+
   return {
     id: workout.data.id,
     code: workout.data.code,
     name: workout.data.name,
+    focus: workout.data.focus,
     estimatedMinutes: workout.data.estimated_minutes,
-    exerciseCount: exercises.count ?? 0,
+    exercises: rows.map((row) => ({
+      id: row.id,
+      name: row.exercises?.name ?? '',
+      imageUrl: row.exercises?.image_path ? (signed[row.exercises.image_path] ?? null) : null,
+      prescription: describe(row),
+    })),
   };
 }
 
 /**
- * The phase in force and what today asks of me. The day comes from the device
- * calendar, so a session that starts at 23:40 still belongs to that day.
+ * The phase in force and what today asks of me. The day comes from the device calendar,
+ * so a session that starts at 23:40 still belongs to that day.
  */
 export function useToday(userId: string | undefined) {
   const localDate = localDateToday();
@@ -89,11 +154,13 @@ export function useToday(userId: string | undefined) {
         throw error;
       }
 
+      const dates = isoWeek(localDate);
+
       if (!program) {
         return {
           localDate,
           program: null,
-          week: [],
+          week: dates.map((date) => ({ date, kind: 'rest' as Enums<'day_kind'> })),
           weekNumber: null,
           daysLeft: null,
           started: false,
@@ -114,12 +181,12 @@ export function useToday(userId: string | undefined) {
         .eq('program_id', program.id)
         .order('weekday', { ascending: true });
 
-      const week = Array.from(
-        { length: 7 },
-        (_, index) =>
-          weekly?.find((entry) => entry.weekday === index + 1)?.kind ??
+      const week: WeekDay[] = dates.map((date) => ({
+        date,
+        kind:
+          weekly?.find((entry) => entry.weekday === isoWeekday(date))?.kind ??
           ('rest' as Enums<'day_kind'>),
-      );
+      }));
 
       // A date can depart from the weekly pattern, so the exception wins.
       const override = await supabase

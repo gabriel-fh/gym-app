@@ -12,16 +12,20 @@ the numerals and in one accent used as a stroke.
 
 These are the habits the first pass fell into, listed so they do not come back.
 
-- Pill-shaped everything. The corner is 6 for a control, 10 for a card, 14 at
-  the most. Nothing in the app is a blob.
-- Hairlines as texture. A rule appears only between rows inside one group. Two
-  groups are separated by space.
-- A screen made of label-and-value text rows with nothing drawn on it.
-- The accent on more than one thing per screen. Ember fills the primary action,
-  or marks the day, never both at once in the same block.
-- Accent on small text. In the light theme orange text fails contrast, so ember
-  is a fill, a 1.5 px edge or a stroke, never a caption.
-- A border under a shadow. One elevation cue per surface, and it is the border.
+- **The small upper-case letter-spaced label.** It is the clearest single tell of
+  a generated interface. Groups and fields are named in sentence case at 14.
+- Pill-shaped everything. The corner is 6 for a control, 12 for a card, 16 at the
+  most. Nothing in the app is a blob.
+- **Hairlines as texture, and borders as elevation.** A surface is separated from
+  the ground by a step in tone. The only rules left are the ones inside a grouped
+  table, which is a table and keeps a table's conventions.
+- A screen made of label-and-value text rows with nothing drawn on it. A workout
+  shows the still of each movement.
+- **Ember under a letter.** Open ember with near-black on it reads as a hazard
+  sign. The signal never carries text; the closed-down fill does.
+- A row of identical abstract marks standing in for information. The week is
+  dates, the way a calendar is read.
+- A border under a shadow, and shadows on things at rest.
 - Nested cards.
 
 ## Color
@@ -38,27 +42,39 @@ Tokens live in `src/theme/tokens.ts` and are mirrored into `src/global.css`;
 | text | Iron `#101113` | Chalk `#F3F1EA` |
 | textMuted | `#5D5F63` | `#9A9CA1` |
 | accent | Ember `#FF4F1F` | Ember `#FF4F1F` |
-| onAccent | Iron `#101113` | Iron `#101113` |
+| accentFill | Ember Deep `#D93B12` | Ember Deep `#D93B12` |
+| onAccent | `#FFF6F2` | `#FFF6F2` |
 
-Ember is the only accent. Both themes get the same care and both reach AA.
+Ember is the only accent and it has two jobs that never swap.
+
+- **`accent` is the signal.** Today's date cell, the edge of the day that asks
+  something, a progress fill, the focused field's ring. It is always a shape and
+  there is never a letter on top of it.
+- **`accentFill` is the paint of the primary action.** The same hue closed down
+  until near-white on it reaches 4.4:1, which open ember never does without
+  resorting to near-black, and ember under near-black is a hazard sign.
+
+A disabled action is not a faded accent: it is `surfaceMuted` with muted text.
 
 ## Type
 
 Space Grotesk, one family, embedded in the binary by the `expo-font` plugin so
 the first frame is never a fallback face.
 
-| Role | Size | Weight | Notes |
-| --- | --- | --- | --- |
-| Screen title | 32 / 36 | bold | tracking -0.8 |
-| Welcome title | 40 / 42 | bold | tracking -1.2, the one display moment |
-| Card headline | 24 | bold | |
-| Body | 16 / 24 | regular | |
-| Lead | 17 | regular | subtitles and explanations |
-| Label | 12 | medium | upper case, tracking 1.2, the ledger voice |
-| Numeral | any | bold | `fontVariant: ['tabular-nums']`, always |
+Two steps do the visible work and the rest stays out of the way. The scale lives
+in `typeScale` and the components in `src/components/ui/typography.tsx`.
 
-Every number the eye reads down a column is tabular. The timer in stage 2 is the
-extreme case of the same rule.
+| Role | Size / line | Weight | Notes |
+| --- | --- | --- | --- |
+| Display | 44 / 46 | bold | tracking -1.6, tabular. One per screen, almost always a count |
+| Screen title | 30 / 34 | bold | tracking -0.9 |
+| Headline | 20 / 26 | bold | tracking -0.3 |
+| Body | 16 / 24 | regular | |
+| Caption | 14 / 20 | regular | |
+| Label | 14 / 20 | medium | sentence case, names a group or a field |
+
+Every number the eye reads down a column or watches change is tabular. The timer
+in stage 2 is the extreme case of the same rule.
 
 ## Shape and space
 
@@ -71,10 +87,15 @@ extreme case of the same rule.
 
 ## Signature elements
 
-- **The week strip** (`src/components/ui/week-strip.tsx`). Seven days drawn as
-  tally strokes: a filled stroke for a day earned, an ember stroke for today, an
-  outline for what is planned, a dashed stroke for a day missed, a dot for rest.
-  It is the mark's own gesture doing a job.
+- **The week** (`src/components/ui/day-strip.tsx`). Seven dates, the way a gym
+  app is read: the day of the month in a cell whose fill says what the day is.
+  Ink for a day trained, ember for today, surface for what is still ahead, bare
+  for rest. How full the cell is carries the state, so none of it rests on
+  colour. Above it, the week's count in the display step: **0 / 5**.
+- **The still of the movement** (`src/components/ui/exercise-thumb.tsx`). Every
+  exercise on the day's card carries its photograph from the private bucket,
+  signed in one batch. Three of the catalogue's exercises have no match in the
+  open set and show a drawn mark, never a broken frame.
 - **The step bars** (`src/components/ui/steps.tsx`). The same strokes, counting
   the first-run flow.
 - **The icon block** (`src/components/ui/icon-badge.tsx`). A drawn icon on a

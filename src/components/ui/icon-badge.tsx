@@ -6,25 +6,26 @@ import { useThemeColors } from '@/theme';
 type Props = {
   name: keyof typeof MaterialCommunityIcons.glyphMap;
   size?: number;
-  /** The ember square, for the one thing the screen is about. */
+  /** The one accented thing on the screen. The glyph goes ember on a plain tile. */
   accent?: boolean;
 };
 
-/** A drawn icon on its own block, the app's stand-in for an illustration. */
-export function IconBadge({ name, size = 56, accent = false }: Props) {
+/**
+ * A drawn icon on a tile of surface tone. The accent variant tints the glyph, never the
+ * tile: an ember block with a black glyph on it reads as a hazard sign.
+ */
+export function IconBadge({ name, size = 52, accent = false }: Props) {
   const colors = useThemeColors();
 
   return (
     <View
       style={{ width: size, height: size }}
-      className={`items-center justify-center rounded-sm ${
-        accent ? 'bg-accent' : 'border border-border bg-surface'
-      }`}
+      className="items-center justify-center rounded-md bg-surface-muted"
     >
       <MaterialCommunityIcons
         name={name}
-        size={Math.round(size * 0.5)}
-        color={accent ? colors.onAccent : colors.text}
+        size={Math.round(size * 0.48)}
+        color={accent ? colors.accent : colors.text}
       />
     </View>
   );

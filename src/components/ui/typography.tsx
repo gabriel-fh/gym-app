@@ -1,44 +1,111 @@
 import { Text, type TextProps } from 'react-native';
 
+import { typeScale } from '@/theme/tokens';
+
 type Props = TextProps & { className?: string };
 
-/** The screen's name. Tight tracking, because the face is wide by nature. */
+/**
+ * One very large step, one small step, and as little as possible in between. The
+ * display step belongs to one thing per screen, almost always a count.
+ */
+export function Display({ className = '', style, ...rest }: Props) {
+  return (
+    <Text
+      style={[
+        {
+          fontSize: typeScale.display.size,
+          lineHeight: typeScale.display.lineHeight,
+          letterSpacing: typeScale.display.tracking,
+          fontVariant: ['tabular-nums'],
+        },
+        style,
+      ]}
+      className={`font-bold text-text ${className}`}
+      {...rest}
+    />
+  );
+}
+
 export function ScreenTitle({ className = '', style, ...rest }: Props) {
   return (
     <Text
       accessibilityRole="header"
-      style={[{ letterSpacing: -0.8 }, style]}
-      className={`font-bold text-[32px] leading-[36px] text-text ${className}`}
+      style={[
+        {
+          fontSize: typeScale.title.size,
+          lineHeight: typeScale.title.lineHeight,
+          letterSpacing: typeScale.title.tracking,
+        },
+        style,
+      ]}
+      className={`font-bold text-text ${className}`}
+      {...rest}
+    />
+  );
+}
+
+export function Headline({ className = '', style, ...rest }: Props) {
+  return (
+    <Text
+      style={[
+        {
+          fontSize: typeScale.headline.size,
+          lineHeight: typeScale.headline.lineHeight,
+          letterSpacing: typeScale.headline.tracking,
+        },
+        style,
+      ]}
+      className={`font-bold text-text ${className}`}
       {...rest}
     />
   );
 }
 
 /**
- * The ledger's label voice: small, upper case, widely tracked. It names a group,
- * never a value.
+ * Names a group or a field. Sentence case at a readable size: the small upper-case
+ * letter-spaced label is the single clearest tell of a generated interface.
  */
-export function SectionLabel({ className = '', style, ...rest }: Props) {
+export function Label({ className = '', style, ...rest }: Props) {
   return (
     <Text
-      style={[{ letterSpacing: 1.2, textTransform: 'uppercase' }, style]}
-      className={`font-medium text-xs text-text-muted ${className}`}
+      style={[{ fontSize: typeScale.caption.size, lineHeight: typeScale.caption.lineHeight }, style]}
+      className={`font-medium text-text-muted ${className}`}
       {...rest}
     />
   );
 }
 
-export function Body({ className = '', ...rest }: Props) {
-  return <Text className={`font-sans text-base leading-6 text-text ${className}`} {...rest} />;
-}
-
-export function Muted({ className = '', ...rest }: Props) {
+export function Body({ className = '', style, ...rest }: Props) {
   return (
-    <Text className={`font-sans text-base leading-6 text-text-muted ${className}`} {...rest} />
+    <Text
+      style={[{ fontSize: typeScale.body.size, lineHeight: typeScale.body.lineHeight }, style]}
+      className={`font-sans text-text ${className}`}
+      {...rest}
+    />
   );
 }
 
-/** Any number the eye reads down a column. */
+export function Muted({ className = '', style, ...rest }: Props) {
+  return (
+    <Text
+      style={[{ fontSize: typeScale.body.size, lineHeight: typeScale.body.lineHeight }, style]}
+      className={`font-sans text-text-muted ${className}`}
+      {...rest}
+    />
+  );
+}
+
+export function Caption({ className = '', style, ...rest }: Props) {
+  return (
+    <Text
+      style={[{ fontSize: typeScale.caption.size, lineHeight: typeScale.caption.lineHeight }, style]}
+      className={`font-sans text-text-muted ${className}`}
+      {...rest}
+    />
+  );
+}
+
+/** Any number the eye reads down a column or watches change. */
 export function Numeral({ className = '', style, ...rest }: Props) {
   return (
     <Text

@@ -339,9 +339,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: fontFamily.medium,
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: 1.2,
+    fontSize: 14,
     paddingLeft: 2,
   },
   sectionFooter: {

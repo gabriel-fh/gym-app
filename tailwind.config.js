@@ -13,6 +13,7 @@ module.exports = {
         text: 'rgb(var(--color-text) / <alpha-value>)',
         'text-muted': 'rgb(var(--color-text-muted) / <alpha-value>)',
         accent: 'rgb(var(--color-accent) / <alpha-value>)',
+        'accent-fill': 'rgb(var(--color-accent-fill) / <alpha-value>)',
         'on-accent': 'rgb(var(--color-on-accent) / <alpha-value>)',
         danger: 'rgb(var(--color-danger) / <alpha-value>)',
         success: 'rgb(var(--color-success) / <alpha-value>)',
@@ -24,8 +25,8 @@ module.exports = {
       },
       borderRadius: {
         sm: '6px',
-        md: '10px',
-        lg: '14px',
+        md: '12px',
+        lg: '16px',
       },
     },
   },

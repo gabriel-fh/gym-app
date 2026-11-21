@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-nat
 
 import { useThemeColors } from '@/theme';
 
-import { SectionLabel } from './typography';
+import { Label } from './typography';
 
 type Props = Omit<TextInputProps, 'className' | 'style'> & {
   label: string;
@@ -28,18 +28,20 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
 
-  const border = error
-    ? 'border-danger'
+  // The field is a filled surface at rest. A ring appears only to show focus or to
+  // name an error, both of which have to be visible.
+  const ring = error
+    ? 'border-[1.5px] border-danger'
     : focused
-      ? 'border-text'
-      : 'border-border';
+      ? 'border-[1.5px] border-accent'
+      : 'border-[1.5px] border-transparent';
 
   return (
     <View className="w-full gap-2">
-      <SectionLabel>{label}</SectionLabel>
+      <Label>{label}</Label>
 
       <View
-        className={`h-14 flex-row items-center gap-3 rounded-sm border bg-surface px-4 ${border}`}
+        className={`h-[58px] flex-row items-center gap-3 rounded-md bg-surface-muted px-4 ${ring}`}
       >
         {icon ? (
           <MaterialCommunityIcons

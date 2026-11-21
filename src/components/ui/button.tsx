@@ -19,13 +19,13 @@ type Props = {
   testID?: string;
 };
 
-// Ember fills a block and never carries small text; the light theme would fail
-// contrast if it did.
+// The primary action is painted in the closed-down ember and lettered in near-white.
+// The open ember is a signal elsewhere and never sits under a letter.
 const container: Record<Variant, string> = {
-  primary: 'bg-accent active:opacity-85',
-  secondary: 'border-[1.5px] border-text bg-transparent active:opacity-60',
+  primary: 'bg-accent-fill active:opacity-85',
+  secondary: 'bg-surface-muted active:opacity-75',
   ghost: 'bg-transparent active:opacity-60',
-  danger: 'border-[1.5px] border-danger bg-transparent active:opacity-60',
+  danger: 'bg-transparent active:opacity-60',
 };
 
 const label: Record<Variant, string> = {
@@ -35,7 +35,7 @@ const label: Record<Variant, string> = {
   danger: 'text-danger',
 };
 
-const height: Record<Size, number> = { lg: 56, md: 48 };
+const height: Record<Size, number> = { lg: 58, md: 48 };
 
 export function Button({
   label: text,
@@ -51,8 +51,9 @@ export function Button({
   const colors = useThemeColors();
   const inactive = disabled || loading;
 
-  const tint =
-    variant === 'primary'
+  const tint = inactive
+    ? colors.textMuted
+    : variant === 'primary'
       ? colors.onAccent
       : variant === 'danger'
         ? colors.danger
@@ -69,21 +70,21 @@ export function Button({
       onPress={onPress}
       testID={testID}
       style={{ height: height[size] }}
-      className={`flex-row items-center justify-center gap-2 rounded-md ${
-        fullWidth ? 'w-full px-6' : variant === 'ghost' ? 'self-start px-0' : 'self-start px-6'
-      } ${container[variant]} ${inactive ? 'opacity-40' : ''}`}
+      className={`flex-row items-center justify-center gap-2.5 rounded-md ${
+        fullWidth ? 'w-full px-6' : variant === 'ghost' ? 'self-start px-0' : 'self-start px-5'
+      } ${inactive ? 'bg-surface-muted' : container[variant]}`}
     >
       {loading ? (
         <ActivityIndicator color={tint} />
       ) : (
         <>
-          {icon ? <MaterialCommunityIcons name={icon} size={20} color={tint} /> : null}
+          {icon ? <MaterialCommunityIcons name={icon} size={21} color={tint} /> : null}
           <View>
             <Text
-              style={{ letterSpacing: 0.2 }}
+              style={{ letterSpacing: -0.2 }}
               className={`text-center font-bold ${
-                size === 'lg' ? 'text-[17px]' : 'text-base'
-              } ${label[variant]}`}
+                size === 'lg' ? 'text-[18px]' : 'text-[16px]'
+              } ${inactive ? 'text-text-muted' : label[variant]}`}
             >
               {text}
             </Text>

@@ -6,7 +6,10 @@
 export const brand = {
   iron: '#101113',
   chalk: '#F3F1EA',
+  /** The signal. It marks state and never carries a letter. */
   ember: '#FF4F1F',
+  /** The same hue closed down until near-white text on it reaches 4.4:1. */
+  emberDeep: '#D93B12',
   paper: '#F4F2EC',
 } as const;
 
@@ -20,37 +23,43 @@ export type SemanticColors = {
   text: string;
   textMuted: string;
   accent: string;
+  /** Fills that carry text. Never the signal itself. */
+  accentFill: string;
   onAccent: string;
   danger: string;
   success: string;
 };
 
 /**
- * Ember is the only accent. In the light theme it carries fills and large shapes, never
- * small text, because orange on paper does not reach AA at body sizes.
+ * Ember is the only accent, and it has two jobs that never swap. As `accent` it is a
+ * signal: today, progress, the live stroke, always as shape, never under a letter. As
+ * `accentFill` it is the closed-down tone that a primary action is painted with, and the
+ * text on it is near-white, because ember under black reads as a hazard sign.
  */
 export const colors: Record<ColorSchemeName, SemanticColors> = {
   light: {
     background: brand.paper,
     surface: '#FFFFFF',
-    surfaceMuted: '#EAE7DF',
-    border: '#D9D6CC',
+    surfaceMuted: '#E9E5DB',
+    border: '#DCD8CD',
     text: brand.iron,
     textMuted: '#5D5F63',
     accent: brand.ember,
-    onAccent: brand.iron,
+    accentFill: brand.emberDeep,
+    onAccent: '#FFF6F2',
     danger: '#B42318',
     success: '#15704A',
   },
   dark: {
     background: brand.iron,
-    surface: '#191B1E',
-    surfaceMuted: '#22252A',
-    border: '#34373C',
+    surface: '#1A1C20',
+    surfaceMuted: '#24272C',
+    border: '#2F3238',
     text: brand.chalk,
     textMuted: '#9A9CA1',
     accent: brand.ember,
-    onAccent: brand.iron,
+    accentFill: brand.emberDeep,
+    onAccent: '#FFF6F2',
     danger: '#FF8A7A',
     success: '#5FBF8B',
   },
@@ -66,11 +75,23 @@ export const radius = {
   /** Inputs, rows and blocks. */
   sm: 6,
   /** Cards and the primary action. */
-  md: 10,
+  md: 12,
   /** The widest a surface goes; nothing in the app is a blob. */
-  lg: 14,
-  /** Chips and counters only, never a full-width control. */
+  lg: 16,
+  /** Chips, day cells and counters only, never a full-width control. */
   full: 999,
+} as const;
+
+/**
+ * Two sizes do the visible work and the rest stays out of the way. The display step is
+ * for one thing per screen, usually a count.
+ */
+export const typeScale = {
+  display: { size: 44, lineHeight: 46, tracking: -1.6 },
+  title: { size: 30, lineHeight: 34, tracking: -0.9 },
+  headline: { size: 20, lineHeight: 26, tracking: -0.3 },
+  body: { size: 16, lineHeight: 24, tracking: 0 },
+  caption: { size: 14, lineHeight: 20, tracking: 0 },
 } as const;
 
 /** Touch targets in the session screen never go below this. */
