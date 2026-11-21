@@ -389,6 +389,7 @@ export const strings = {
     updateError: 'Não deu para procurar. Veja a conexão.',
     updateUnsupported:
       'A atualização pelo ar só vale no app instalado, não no modo de desenvolvimento.',
+    saveFailed: 'Não deu para guardar. Veja a conexão.',
     offline: 'Sem conexão',
     pending: '%s para enviar',
     synced: 'Tudo enviado',

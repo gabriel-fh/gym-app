@@ -485,6 +485,13 @@ export default function PhaseScreen() {
 
   return (
     <Screen title={data?.name ?? strings.phase.title} subtitle={range} above={<Back />}>
+      {phase.isLoading && !data ? (
+        <View className="gap-6">
+          <View className="h-24 rounded-lg bg-surface" />
+          <View className="h-56 rounded-lg bg-surface" />
+        </View>
+      ) : null}
+
       {data ? (
         <>
           {data.goal ? (

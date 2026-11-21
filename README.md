@@ -1,6 +1,8 @@
 # Gym App
 
-App Android pessoal para registrar treinos.
+App Android pessoal de calistenia: conduz o treino do dia série por série, cronometra o
+descanso com alarme que toca de tela bloqueada, registra tudo offline, mostra o progresso da
+fase e tem um coach de IA que lê o registro de verdade.
 
 Requisitos e decisões: [docs/spec.md](docs/spec.md). Plano por etapas:
 [docs/plano.md](docs/plano.md).
@@ -33,6 +35,32 @@ desenvolvimento.
 | `npm run db:seed`      | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>` |
 | `npm run db:media`     | copia as imagens dos exercícios para o Storage               |
 | `npm run test:rls`     | prova de RLS com duas contas descartáveis                    |
+
+## O que tem dentro
+
+| Tela       | O que faz                                                                 |
+| ---------- | ------------------------------------------------------------------------- |
+| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme       |
+| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações       |
+| Progresso  | aderência, ritmo, escada da fase, peso, formato da fase e recordes         |
+| Coach      | conversa com streaming que lê o treino, com teto diário                    |
+| Perfil     | conta, aparência, alarme e a tela de configurações completa                |
+| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório     |
+
+## Edge Functions
+
+| Função         | O que faz                                                                |
+| -------------- | ------------------------------------------------------------------------ |
+| `coach-chat`   | conversa com streaming, contexto compacto e limite de 40 mensagens por dia |
+| `phase-review` | lê o relatório da fase e devolve o veredito em saída estruturada          |
+
+As duas precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
+e o app diz na tela que o coach ainda não está ligado.
+
+```sh
+npx supabase secrets set ANTHROPIC_API_KEY=... --project-ref zhmkabeapfjiltvdaecj
+npx supabase functions deploy coach-chat phase-review --project-ref zhmkabeapfjiltvdaecj
+```
 
 ## Variantes
 
@@ -82,9 +110,12 @@ com uma chave explícita, exporte `SUPABASE_SERVICE_ROLE_KEY` na sessão do shel
 ## Pendências conhecidas
 
 - Assinatura de código do EAS Update ainda não configurada.
+- APK de produção e um update de ponta a ponta ainda não foram feitos.
+- `ANTHROPIC_API_KEY` ainda não está nos secrets, então o coach e a avaliação respondem 503.
+- Proteção contra senha vazada desligada no painel do Supabase, em Authentication.
 - Depois que a conta existir, desligar novos cadastros no painel do Supabase, em
   Authentication > Sign In / Up, ou com `enable_signup = false` em `supabase/config.toml`
   seguido de `npx supabase config push`.
-- `set_program_status` e `set_program_week_offset` aparecem nos advisors como funções
-  `security definer` executáveis por quem está logado. É proposital: são a única forma de o
-  app tocar numa fase, e as duas conferem dono e transição antes de escrever.
+- `set_program_status`, `set_program_week_offset` e `close_phase` aparecem nos advisors como
+  funções `security definer` executáveis por quem está logado. É proposital: são a única forma
+  de o app tocar numa fase, e as três conferem dono e transição antes de escrever.
