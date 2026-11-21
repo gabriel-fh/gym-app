@@ -262,6 +262,7 @@ export const strings = {
     ofPhase: 'de %s na fase',
     adherence: 'Aderência',
     adherenceHint: 'Treinos feitos em cada semana da fase.',
+    adherencePlanned: 'O que a fase pede em cada semana. Vira o que foi feito no primeiro treino.',
     week: 'Semana %s',
     weekShort: 'S%s',
     weekResult: '%s de %s treinos',
