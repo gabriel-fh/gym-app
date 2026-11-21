@@ -17,6 +17,8 @@ type Props = {
   scroll?: boolean;
   /** Something that sits beside the title, such as the step counter. */
   headerRight?: ReactNode;
+  /** The body takes the rest of the screen, for a page that scrolls on its own. */
+  fill?: boolean;
   /** A stamp above the title, such as the brand lockup. */
   above?: ReactNode;
 };
@@ -29,6 +31,7 @@ export function Screen({
   scroll = true,
   headerRight,
   above,
+  fill = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const inTabs = useSegments()[0] === '(tabs)';
@@ -53,7 +56,7 @@ export function Screen({
     </View>
   ) : null;
 
-  const body = <View className="gap-6 px-5">{children}</View>;
+  const body = <View className={`gap-6 px-5 ${fill ? 'flex-1' : ''}`}>{children}</View>;
 
   return (
     <KeyboardAvoidingView

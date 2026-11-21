@@ -88,10 +88,11 @@ Branch `etapa-5/notificacoes-e-config`.
 
 Branch `etapa-6/ia`. Depende da chave da Claude API.
 
-- Edge Function `coach-chat` com streaming, contexto compacto e limites por dia
-- Edge Function `phase-review` com relatório calculado em código e saída estruturada
-- Telas do coach e da revisão da fase, registro de uso e custo em `ai_usage`
-- Advisors de segurança do Supabase rodados de novo
+- [x] Edge Function `coach-chat` com streaming, contexto compacto e limites por dia
+- [x] Edge Function `phase-review` com relatório calculado em código e saída estruturada
+- [x] Telas do coach e da revisão da fase, registro de uso e custo em `ai_usage`
+- [x] Advisors de segurança do Supabase rodados de novo
+- Falta só a chave: `ANTHROPIC_API_KEY` nos secrets do projeto, posta por você
 
 ## Etapa 7: acabamento
 

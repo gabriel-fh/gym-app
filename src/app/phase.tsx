@@ -14,6 +14,7 @@ import { closePhase } from '@/features/phase/closing';
 import { weeksWord } from '@/features/phase/label';
 import { shiftFor } from '@/features/phase/model';
 import { adherenceOf, deltaOf, type PhaseReport } from '@/features/phase/report';
+import { askReview } from '@/features/phase/review';
 import { queueNote } from '@/features/phase/persist';
 import { usePhase } from '@/features/phase/use-phase';
 import { useNotes } from '@/features/phase/use-notes';
@@ -366,6 +367,52 @@ function Accept({ id }: { id: string }) {
   );
 }
 
+/**
+ * The coach's reading of the report. The numbers were settled when the phase closed;
+ * this is the part that needs a coach, and it is asked for, never automatic.
+ */
+function ReviewCard({ programId, summary }: { programId: string; summary: string | null }) {
+  const client = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const ask = async () => {
+    setAsking(true);
+    setFailure(null);
+
+    try {
+      await askReview(programId);
+      await client.invalidateQueries({ queryKey: ['phase'] });
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : strings.review.failed);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return (
+    <View className="gap-3 rounded-lg bg-surface p-4">
+      <View className="gap-0.5">
+        <Label>{strings.review.title}</Label>
+        <Caption>{strings.review.hint}</Caption>
+      </View>
+
+      {summary ? <Body>{summary}</Body> : null}
+      {failure ? <Caption className="text-danger">{failure}</Caption> : null}
+
+      {summary ? null : (
+        <Button
+          label={asking ? strings.review.asking : strings.review.ask}
+          variant="secondary"
+          size="md"
+          onPress={ask}
+          loading={asking}
+        />
+      )}
+    </View>
+  );
+}
+
 export default function PhaseScreen() {
   const { session } = useSession();
   const params = useLocalSearchParams<{ id?: string }>();
@@ -512,7 +559,10 @@ export default function PhaseScreen() {
           )}
 
           {data.report ? (
-            <Report report={data.report} />
+            <>
+              <Report report={data.report} />
+              <ReviewCard programId={data.id} summary={data.reviewSummary} />
+            </>
           ) : data.over && data.status !== 'proposed' ? (
             <Closing
               phase={{
