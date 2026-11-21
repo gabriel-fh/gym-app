@@ -90,6 +90,14 @@ Um update por EAS Update cobre só mudança de JavaScript e de asset. Qualquer m
 ou seja, dependência com código nativo, permissão, plugin, ícone, splash ou som registrado no
 plugin, exige build novo e instalação do APK.
 
+O perfil de produção lê as variáveis do ambiente `production` no EAS, não do `.env` da
+máquina: `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` estão lá como texto
+plano, que é o que elas são, públicas por desenho. Build sem elas compila e quebra ao abrir.
+
+```sh
+npx eas-cli env:list --environment production
+```
+
 ## Segredos
 
 O bundle e os updates podem ser baixados por qualquer pessoa. No app entram apenas a URL e a

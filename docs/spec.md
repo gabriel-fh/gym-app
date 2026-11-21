@@ -30,6 +30,7 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 | Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`      |
 | Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                   |
 | Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado        |
+| Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano |
 
 ## Versões
 
