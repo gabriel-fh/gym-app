@@ -85,7 +85,6 @@ export default function ProgressScreen() {
   const profile = useProfile(session?.user.id, progress.data?.phase?.id ?? null);
   const phases = usePhases(session?.user.id);
 
-  const [picked, setPicked] = useState<number | null>(null);
   const [movement, setMovement] = useState<string | null>(null);
 
   const data = progress.data;
@@ -101,7 +100,6 @@ export default function ProgressScreen() {
   // A full week reaches the top, so the bar says "done out of owed" without a second
   // series fighting the first for the same axis.
   const ceiling = Math.max(1, ...weeks.map((week) => week.planned));
-  const selected = picked === null ? null : (weeks[picked] ?? null);
   const notStarted = Boolean(data?.phase && localDateToday() < data.phase.startsOn);
   const plotted = bars.length > 0;
 
@@ -136,13 +134,7 @@ export default function ProgressScreen() {
         <View className="gap-0.5">
           <Label>{strings.progress.adherence}</Label>
           <Caption numberOfLines={2}>
-            {selected
-              ? strings.progress.weekResult
-                  .replace('%s', String(selected.done))
-                  .replace('%s', String(selected.planned))
-              : planned
-                ? strings.progress.adherencePlanned
-                : strings.progress.adherenceHint}
+            {planned ? strings.progress.adherencePlanned : strings.progress.adherenceHint}
           </Caption>
         </View>
 
@@ -153,8 +145,6 @@ export default function ProgressScreen() {
             tickCount={3}
             barRatio={0.3}
             style={{ height: 150 }}
-            onBarChange={(_point, index) => setPicked(index)}
-            onGestureEnd={() => setPicked(null)}
           >
             <BarChart.Grid color={colors.border} thickness={1} />
             <BarChart.YAxis
@@ -163,12 +153,10 @@ export default function ProgressScreen() {
             />
             <BarChart.Bars
               color={planned ? colors.surfaceMuted : colors.accentFill}
-              activeColor={colors.accent}
               radius={6}
             />
             <BarChart.XAxis
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
-              activeStyle={{ color: colors.text }}
             />
           </BarChart.Root>
         ) : null}
@@ -181,7 +169,7 @@ export default function ProgressScreen() {
             {!history
               ? strings.progress.bestSet
               : history.points.length < 2
-                ? strings.progress.needTwo
+                ? strings.progress.bestPerSession
                 : strings.progress.lastPoint
                     .replace('%s', String(history.points[history.points.length - 1].value))
                     .replace('%s', UNIT[history.unit])
@@ -207,52 +195,26 @@ export default function ProgressScreen() {
           <Caption>{strings.progress.noRecords}</Caption>
         )}
 
-        {history && history.points.length === 1 ? (
-          <Reading
-            value={String(history.points[0].value)}
-            unit={UNIT[history.unit]}
-            at={format(fromLocalDate(history.points[0].date), 'dd/MM')}
-          />
-        ) : null}
-
-        {history && history.points.length >= 2 ? (
-          <LineChart.Root
-            data={history.points.map((point, index) => ({ x: index, y: point.value }))}
-            curve="linear"
-            minY={0}
-            // Without it the first point sits on the edge and the last one hangs off it.
-            horizontalPadding={14}
-            verticalPadding={14}
-            enablePan
-            // A quick swipe belongs to the page; a finger that stays belongs to the line.
-            panDelay={220}
-            style={{ height: 160 }}
+        {history && history.points.length > 0 ? (
+          <BarChart.Root
+            data={history.points.slice(-8).map((point) => ({
+              label: format(fromLocalDate(point.date), 'dd/MM'),
+              value: point.value,
+            }))}
+            tickCount={3}
+            barRatio={0.3}
+            style={{ height: 150 }}
           >
-            <LineChart.Grid count={3} color={colors.border} thickness={1} />
-            <LineChart.Area colors={[colors.accent]} opacity={0.12} />
-            <LineChart.Line color={colors.accent} thickness={2} />
-            <LineChart.Indicator color={colors.accent} radius={5} borderColor={colors.surface} />
-            <LineChart.Cursor
-              color={colors.accent}
-              radius={5}
-              borderColor={colors.surface}
-              showCrosshair
-              crosshairColor={colors.border}
+            <BarChart.Grid color={colors.border} thickness={1} />
+            <BarChart.YAxis
+              format={(value) => String(Math.round(value))}
+              style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
-            <LineChart.Tooltip
-              format={(point) =>
-                strings.progress.pointAt
-                  .replace('%s', String(point.y))
-                  .replace('%s', UNIT[history.unit])
-                  .replace(
-                    '%s',
-                    history.points[point.x]
-                      ? format(fromLocalDate(history.points[point.x].date), 'dd/MM')
-                      : '',
-                  )
-              }
+            <BarChart.Bars color={colors.accentFill} radius={6} />
+            <BarChart.XAxis
+              style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
-          </LineChart.Root>
+          </BarChart.Root>
         ) : null}
       </View>
 

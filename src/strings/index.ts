@@ -273,7 +273,7 @@ export const strings = {
     phaseStarts: 'A fase começa em %s.',
     byExercise: 'Progresso por exercício',
     bestSet: 'A melhor série de cada treino.',
-    needTwo: 'A linha começa no segundo treino.',
+    bestPerSession: 'A melhor série de cada treino, do mais antigo para o mais novo.',
     pointAt: '%s %s em %s',
     lastPoint: 'A melhor série de cada treino. A última foi %s %s, em %s.',
     weight: 'Peso',
