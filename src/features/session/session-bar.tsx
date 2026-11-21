@@ -40,11 +40,7 @@ export function SessionBar() {
   const reading = read(draft.rest, now);
   const elapsed = Math.max(0, Math.round((now - new Date(draft.startedAt).getTime()) / 1000));
 
-  const seconds = resting
-    ? reading.overrunSeconds > 0
-      ? reading.overrunSeconds
-      : reading.remainingSeconds
-    : elapsed;
+  const seconds = resting ? reading.remainingSeconds : elapsed;
 
   const minutes = Math.floor(seconds / 60);
   const clock = `${minutes.toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;

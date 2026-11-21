@@ -24,19 +24,19 @@ describe('rest timer', () => {
   it('survives the app being away, because it reads the clock', () => {
     const state = startRest(90, NOW);
 
-    // Two minutes in another app: the rest is long over, and by how much.
+    // Two minutes in another app: the rest is long over.
     const reading = read(state, NOW + 120_000);
 
     expect(reading.done).toBe(true);
     expect(reading.remainingSeconds).toBe(0);
-    expect(reading.overrunSeconds).toBe(30);
   });
 
-  it('counts up once the rest is over, so I see how long I took', () => {
+  it('stops at zero instead of climbing once the rest is over', () => {
     const state = startRest(60, NOW);
 
-    expect(read(state, NOW + 75_000).overrunSeconds).toBe(15);
-    expect(read(state, NOW + 200_000).overrunSeconds).toBe(140);
+    expect(read(state, NOW + 75_000).remainingSeconds).toBe(0);
+    expect(read(state, NOW + 200_000).remainingSeconds).toBe(0);
+    expect(read(state, NOW + 200_000).done).toBe(true);
   });
 
   it('adds and removes fifteen seconds', () => {

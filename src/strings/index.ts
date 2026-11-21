@@ -160,7 +160,6 @@ export const strings = {
     rest: 'Descanso',
     restBetween: 'Descanso entre séries',
     restStart: 'Começar descanso',
-    restOver: 'Passou',
     restSkip: 'Pular descanso',
     restOverLast: 'Era a última série.',
     pending: 'A fazer',
