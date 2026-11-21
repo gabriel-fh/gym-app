@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
 
 import { planWeeks, weekInForce, type PlanWeek } from './model';
+import { parseReport, type PhaseReport } from './report';
 
 export type PhaseDetail = {
   id: string;
@@ -28,6 +29,11 @@ export type PhaseDetail = {
   over: boolean;
   /** Set when the phase has already been closed with a report. */
   closedAt: string | null;
+  /** The report written when the phase closed. */
+  report: PhaseReport | null;
+  /** Items of the final assessment, and how many of them were answered. */
+  finalDone: number;
+  finalTotal: number;
 };
 
 /**
@@ -59,7 +65,7 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
         return null;
       }
 
-      const [workouts, schedule, sessions, report] = await Promise.all([
+      const [workouts, schedule, sessions, report, items, finals] = await Promise.all([
         supabase
           .from('program_workouts')
           .select('id, program_workout_exercises(id, sets)')
@@ -76,9 +82,19 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
           .in('status', ['completed', 'partial']),
         supabase
           .from('phase_reports')
-          .select('created_at')
+          .select('created_at, report')
           .eq('program_id', program.id)
           .maybeSingle(),
+        supabase
+          .from('program_assessment_items')
+          .select('key', { count: 'exact', head: true })
+          .eq('program_id', program.id),
+        supabase
+          .from('assessment_results')
+          .select('item_key')
+          .eq('program_id', program.id)
+          .eq('kind', 'final')
+          .not('value', 'is', null),
       ]);
 
       const exercises = (workouts.data ?? []).flatMap((workout) =>
@@ -138,6 +154,9 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
         started: daysBetween(program.starts_on, today) >= 0,
         over: daysBetween(today, program.ends_on) < 0,
         closedAt: report.data?.created_at ?? null,
+        report: parseReport(report.data?.report),
+        finalDone: (finals.data ?? []).length,
+        finalTotal: items.count ?? 0,
       };
     },
   });

@@ -1324,6 +1324,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      close_phase: {
+        Args: { comments: string; program_id: string; report: Json }
+        Returns: {
+          created_at: string
+          id: string
+          program_id: string
+          report: Json
+          updated_at: string
+          user_comments: string | null
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "phase_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       import_program: {
         Args: { payload: Json; target_user: string }
         Returns: string

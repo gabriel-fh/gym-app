@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 
@@ -10,11 +10,14 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { closePhase } from '@/features/phase/closing';
 import { shiftFor } from '@/features/phase/model';
+import { adherenceOf, deltaOf, type PhaseReport } from '@/features/phase/report';
 import { queueNote } from '@/features/phase/persist';
 import { usePhase } from '@/features/phase/use-phase';
 import { useNotes } from '@/features/phase/use-notes';
 import { useSync } from '@/lib/sync';
+import { formatMinutes } from '@/lib/duration';
 import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
@@ -142,6 +145,181 @@ function Diary({ programId }: { programId: string }) {
           ))}
         </View>
       )}
+    </View>
+  );
+}
+
+/** One line of the report: a name on the left, the number on the right. */
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-row items-baseline justify-between gap-4 py-1">
+      <Caption className="flex-1">{label}</Caption>
+      <Body className="font-medium" style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </Body>
+    </View>
+  );
+}
+
+/** The phase as it was closed: the numbers, and what was written about them. */
+function Report({ report }: { report: PhaseReport }) {
+  const percent = Math.round(adherenceOf(report) * 100);
+
+  return (
+    <View className="gap-2 rounded-lg bg-surface p-4">
+      <View className="gap-0.5">
+        <Label>{strings.phase.report}</Label>
+        <Caption>
+          {strings.phase.reportClosedOn.replace(
+            '%s',
+            format(fromLocalDate(report.closedOn), 'dd/MM/yyyy'),
+          )}
+        </Caption>
+      </View>
+
+      <Line
+        label={strings.phase.reportWorkouts}
+        value={strings.phase.reportWorkoutsValue
+          .replace('%s', String(report.workouts.done))
+          .replace('%s', String(report.workouts.planned))}
+      />
+      <Line label={strings.phase.reportAdherence} value={`${percent}%`} />
+      <Line label={strings.phase.reportVolume} value={String(report.volume.sets)} />
+      <Line label={strings.phase.reportReps} value={String(report.volume.reps)} />
+      {report.volume.seconds > 0 ? (
+        <Line
+          label={strings.phase.reportSeconds}
+          value={formatMinutes(Math.round(report.volume.seconds / 60))}
+        />
+      ) : null}
+      {report.weight ? (
+        <Line
+          label={strings.phase.reportWeight}
+          value={strings.phase.reportWeightValue
+            .replace('%s', report.weight.first.toFixed(1))
+            .replace('%s', report.weight.last.toFixed(1))}
+        />
+      ) : null}
+      <Line
+        label={strings.phase.reportIssues}
+        value={String(Object.values(report.issues).reduce((total, count) => total + count, 0))}
+      />
+
+      {report.assessment.length > 0 ? (
+        <View className="gap-1 pt-2">
+          <Label>{strings.phase.reportAssessment}</Label>
+          {report.assessment.map((item) => {
+            const delta = deltaOf(item);
+
+            return (
+              <Line
+                key={item.key}
+                label={item.label}
+                value={
+                  delta === null
+                    ? strings.phase.reportNoFinal
+                    : `${item.initial} para ${item.final} ${item.unit}`
+                }
+              />
+            );
+          })}
+        </View>
+      ) : null}
+
+      {report.comments ? (
+        <View className="gap-1 pt-2">
+          <Label>{strings.phase.reportComments}</Label>
+          <Body>{report.comments}</Body>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The close of the phase, without the coach: the final assessment, a comment, and a
+ * report the app works out from what was logged.
+ */
+function Closing({
+  phase,
+}: {
+  phase: {
+    id: string;
+    number: number;
+    name: string;
+    startsOn: string;
+    endsOn: string;
+    weeks: number;
+    finalDone: number;
+    finalTotal: number;
+  };
+}) {
+  const client = useQueryClient();
+  const [comments, setComments] = useState('');
+  const [closing, setClosing] = useState(false);
+  const colors = useThemeColors();
+
+  const close = () => {
+    Alert.alert(strings.phase.close, strings.phase.closeConfirm, [
+      { text: strings.phase.cancel, style: 'cancel' },
+      {
+        text: strings.phase.confirm,
+        onPress: async () => {
+          setClosing(true);
+
+          try {
+            await closePhase(phase, comments);
+            await client.invalidateQueries();
+          } catch {
+            Alert.alert(strings.phase.close, strings.phase.closeFailed);
+          } finally {
+            setClosing(false);
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View className="gap-3 rounded-lg bg-surface p-4">
+      <View className="gap-0.5">
+        <Label>{strings.phase.close}</Label>
+        <Caption>{strings.phase.closeHint}</Caption>
+      </View>
+
+      <Caption className="text-text">
+        {strings.phase.closeFinal
+          .replace('%s', String(phase.finalDone))
+          .replace('%s', String(phase.finalTotal))}
+      </Caption>
+
+      {phase.finalDone < phase.finalTotal ? (
+        <Button
+          label={strings.phase.closeDoFinal}
+          variant="secondary"
+          size="md"
+          onPress={() => router.push({ pathname: '/assessment/[kind]', params: { kind: 'final' } })}
+        />
+      ) : null}
+
+      <TextInput
+        value={comments}
+        onChangeText={setComments}
+        placeholder={strings.phase.closeComment}
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel={strings.phase.closeComment}
+        multiline
+        style={{
+          minHeight: 72,
+          padding: 14,
+          borderRadius: radius.sm,
+          backgroundColor: colors.surfaceMuted,
+          color: colors.text,
+          fontSize: typeScale.body.size,
+        }}
+      />
+
+      <Button label={strings.phase.close} size="md" onPress={close} loading={closing} />
     </View>
   );
 }
@@ -286,6 +464,23 @@ export default function PhaseScreen() {
               </View>
             </View>
           </View>
+
+          {data.report ? (
+            <Report report={data.report} />
+          ) : data.over ? (
+            <Closing
+              phase={{
+                id: data.id,
+                number: data.number,
+                name: data.name,
+                startsOn: data.startsOn,
+                endsOn: data.endsOn,
+                weeks: data.weeks,
+                finalDone: data.finalDone,
+                finalTotal: data.finalTotal,
+              }}
+            />
+          ) : null}
 
           <Diary programId={data.id} />
 
