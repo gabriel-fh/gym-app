@@ -9,7 +9,6 @@ module.exports = {
         background: 'rgb(var(--color-background) / <alpha-value>)',
         surface: 'rgb(var(--color-surface) / <alpha-value>)',
         'surface-muted': 'rgb(var(--color-surface-muted) / <alpha-value>)',
-        'surface-sunken': 'rgb(var(--color-surface-sunken) / <alpha-value>)',
         border: 'rgb(var(--color-border) / <alpha-value>)',
         text: 'rgb(var(--color-text) / <alpha-value>)',
         'text-muted': 'rgb(var(--color-text-muted) / <alpha-value>)',

@@ -24,6 +24,7 @@ Ordem de trabalho:
 | Componente | Caminho | Onde é usado |
 | --- | --- | --- |
 | `pressable` | `atoms/pressable` | toque padrão do app: recuo e háptico leve |
+| `curved-bottom-tabs` | `base/curved-bottom-tabs` | a tab bar, com cor chapada no lugar do gradiente |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
 | `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
@@ -120,7 +121,7 @@ mapear para os tokens.
 | `animated-input-bar` | Campo cujo placeholder troca de frase letra a letra, com blur | `placeholders: string[]`, `animationInterval`, `blurIntensityRange` | Entrada do Coach, com atalhos girando como placeholder |
 | `border-beam` | Feixe que corre pela borda de um bloco | `colors`, `beamLength`, `glow`, `intensity` | Nenhum. É brilho decorativo, contra a seção 9.3 do brief |
 | `button` | Botão com estado de carregamento composto e gradiente opcional | `Root`, `Content`, `Loading`, `Indicator`, `Label`. `isLoading`, `withPressAnimation` | Já temos `Button`. Olhar só a transição de `loading` |
-| `curved-bottom-tabs` | Barra de abas com curva e botão flutuante no centro, badge e teclado | `tabs`, `currentIndex`, `onPress`, `gradient`, `barHeight`, `shadow` | Não. Pede gradiente e sombra; o brief manda barra chapada |
+| `curved-bottom-tabs` | Barra de abas com curva e botão flutuante, badge e teclado | `tabs`, `currentIndex`, `onPress`, `gradient`, `barHeight`, `shadow` | **Instalado e adaptado.** Gradiente trocado por cor chapada, hooks tirados do `map`, inset do aparelho somado à altura. A aba ativa perde o rótulo: é o custo do desenho |
 | `fade-component` | Crossfade entre duas faces, controlado ou por ref imperativa | `From`, `To`. `animation` `timing\|spring`, `state`, `blockHiddenTouches` | **Candidato.** Trocar "Começar treino" por "Continuar treino", trocar meta por valor registrado |
 | `flip-card` | Cartão que vira em `horizontal`, `vertical` ou `depth`, com háptico | `Front`, `Back`, `Trigger`. `isFlipped`, `springConfig`, `blurTint` | Cartão do exercício virando para mostrar as dicas. Puxa o fork de blur |
 | `gradient-avatar` | Avatar gerado por token, com esquemas de cor derivados | `token`, `size`, `palette`, `sheen` | Não. É gradiente |
