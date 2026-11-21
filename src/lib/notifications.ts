@@ -163,3 +163,111 @@ export async function scheduleTestAlarm(sound: RestSound = 'twoBeeps'): Promise<
     data: { kind: 'test' },
   });
 }
+
+export const REMINDER_CHANNEL_ID = 'reminders';
+export const PROGRAM_CHANNEL_ID = 'program';
+
+/**
+ * The nudge before the workout. It is not an alarm: default importance, the phone's
+ * own sound, and nothing that cuts through a conversation.
+ */
+export async function ensureReminderChannel(): Promise<void> {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+
+  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+    name: strings.notifications.reminderChannel,
+    description: strings.notifications.reminderChannelDescription,
+    importance: AndroidImportance.DEFAULT,
+    enableVibrate: true,
+    lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
+    lightColor: brand.ember,
+  });
+}
+
+/** A phase arriving is news, not an interruption. */
+export async function ensureProgramChannel(): Promise<void> {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+
+  await Notifications.setNotificationChannelAsync(PROGRAM_CHANNEL_ID, {
+    name: strings.notifications.programChannel,
+    description: strings.notifications.programChannelDescription,
+    importance: AndroidImportance.DEFAULT,
+    enableVibrate: false,
+    lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
+    lightColor: brand.ember,
+  });
+}
+
+/** Everything this app ever posts, so Android has the channels before the first ask. */
+export async function ensureChannels(sound: RestSound = 'twoBeeps'): Promise<void> {
+  await ensureRestChannel(sound);
+  await ensureReminderChannel();
+  await ensureProgramChannel();
+}
+
+type ReminderOptions = {
+  at: Date;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+};
+
+/**
+ * A reminder is scheduled as an ordinary notification, never as an alarm clock: the
+ * phone may hold it back a few minutes and nothing is lost.
+ */
+export async function scheduleReminder({
+  at,
+  title,
+  body,
+  data,
+}: ReminderOptions): Promise<string> {
+  await ensureReminderChannel();
+
+  return Notifications.scheduleNotificationAsync({
+    content: { title, body, color: brand.ember, data: data ?? {} },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: at,
+      channelId: REMINDER_CHANNEL_ID,
+    },
+  });
+}
+
+/** The notice that a phase is waiting, posted while the app is the one that saw it. */
+export async function postProgramNotice(name: string): Promise<void> {
+  await ensureProgramChannel();
+
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: strings.notifications.programTitle,
+      body: strings.notifications.programBody.replace('%s', name),
+      color: brand.ember,
+      data: { kind: 'program' },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 1,
+      channelId: PROGRAM_CHANNEL_ID,
+      repeats: false,
+    },
+  });
+}
+
+/** Scheduled notifications of one channel, so a reschedule replaces instead of stacking. */
+export async function cancelScheduled(channelId: string): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+
+  await Promise.all(
+    scheduled
+      .filter((item) => {
+        const trigger = item.trigger as { channelId?: string } | null;
+        return trigger?.channelId === channelId;
+      })
+      .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+  );
+}

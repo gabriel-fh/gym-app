@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import type { LocalDate } from '@/lib/local-date';
+import { postProgramNotice } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 
 export type ProposedPhase = {
@@ -60,7 +61,14 @@ export function usePhaseChannel(userId: string | undefined) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'programs', filter: `user_id=eq.${userId}` },
-        () => {
+        (payload) => {
+          const row = payload.new as { status?: string; name?: string } | null;
+
+          // The app is the only thing watching, so the notice is posted from here.
+          if (payload.eventType === 'INSERT' && row?.status === 'proposed') {
+            void postProgramNotice(row.name ?? '');
+          }
+
           void client.invalidateQueries({ queryKey: ['proposed'] });
           void client.invalidateQueries({ queryKey: ['phase'] });
           void client.invalidateQueries({ queryKey: ['phases'] });

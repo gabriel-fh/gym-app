@@ -80,9 +80,9 @@ Branch `etapa-4/fases`.
 
 Branch `etapa-5/notificacoes-e-config`.
 
-- Canais `reminders` e `program`, lembrete do treino, horário de silêncio
-- Configurações completas, ajuda de bateria, exportar dados em JSON
-- Experiência de update e faixa de conectividade
+- [x] Canais `reminders` e `program`, lembrete do treino, horário de silêncio
+- [x] Configurações completas, ajuda de bateria, exportar dados em JSON
+- [x] Experiência de update e faixa de conectividade
 
 ## Etapa 6: IA
 

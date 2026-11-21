@@ -16,9 +16,13 @@ import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
 import { usePhaseChannel } from '@/features/phase/use-proposed';
+import { parseSettings } from '@/features/settings/settings';
+import { useWorkoutReminders } from '@/features/settings/use-reminders';
+import { useToday } from '@/features/today/use-today';
 import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
+import { isoWeekday } from '@/lib/local-date';
 import { migrateStorage } from '@/lib/storage';
 import { useFlushOnReconnect } from '@/lib/sync';
 import { navigationThemes, useScheme } from '@/theme';
@@ -55,9 +59,15 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 }
 
 function Routes() {
-  const { session } = useSession();
+  const { session, profile } = useSession();
+  const today = useToday(session?.user.id);
+
+  const weekdays = (today.data?.week ?? [])
+    .filter((day) => day.kind === 'workout')
+    .map((day) => isoWeekday(day.date));
 
   useAuthGuard();
+  useWorkoutReminders(parseSettings(profile?.settings), weekdays);
   useAlarmDeepLink();
   usePhaseChannel(session?.user.id);
   useRestEnds();

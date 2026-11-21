@@ -1,5 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useRef, useState } from 'react';
@@ -106,6 +107,22 @@ export default function ProfileScreen() {
       </View>
 
       <List theme={scheme}>
+        <List.Section>
+          <List.Section.Title>{strings.settings.section}</List.Section.Title>
+          <List.Section.Content>
+            <List.Item onPress={() => router.push('/settings')}>
+              <List.Item.Icon>
+                <RowIcon name="tune" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.settings.title}</List.Item.Title>
+                <List.Item.Subtitle numberOfLines={2}>{strings.settings.open}</List.Item.Subtitle>
+              </List.Item.Content>
+              <List.Item.Chevron />
+            </List.Item>
+          </List.Section.Content>
+        </List.Section>
+
         <List.Section>
           <List.Section.Title>{strings.profile.alarm}</List.Section.Title>
           <List.Section.Content>
