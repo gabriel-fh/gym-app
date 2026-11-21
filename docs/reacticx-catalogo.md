@@ -25,7 +25,7 @@ Ordem de trabalho:
 | --- | --- | --- |
 | `pressable` | `atoms/pressable` | toque padrão do app: recuo e háptico leve |
 | `parallax-header` | `templates/parallax-header` | a tela do exercício: a foto encolhe e vira navbar |
-| `range-slider` | `molecules/range-slider` | esforço, energia e sono no fim do treino |
+| `range-slider` | `molecules/range-slider` | toda nota: esforço, energia, sono, intensidade da dor, repetições em reserva |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
 | `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
@@ -178,7 +178,7 @@ mapear para os tokens.
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
 | `number-flow` | Número que rola dígito a dígito, com separadores e decimais | `value`, `decimals`, `groupSeparator`, `fontSize` | **Forte candidato.** Contagem de reps, volume total, cronômetro de descanso |
-| `range-slider` | Slider com marcas, passo e cores de trilha, preenchimento, cursor e marca | `min`, `max`, `step`, `showTicks`, `fillColor`, `thumbColor`, `tickColor` | **Instalado.** Esforço, energia e sono no check-in. Tem um tique por passo, que uma escala de 1 a 10 precisa, e o `Gesture.Pan().minDistance(0).onBegin` faz o toque já marcar, então serve para tocar e para arrastar |
+| `range-slider` | Slider com marcas, passo e cores de trilha, preenchimento, cursor e marca | `min`, `max`, `step`, `showTicks`, `fillColor`, `thumbColor`, `tickColor` | **Instalado.** Toda nota do app passa por ele, pelo `Scale` em `components/ui`. Tem um tique por passo, que uma escala de 1 a 10 precisa, e o `Gesture.Pan().minDistance(0).onBegin` faz o toque já marcar, então serve para tocar e para arrastar |
 | `seek-bar` | Barra de busca de mídia que engorda ao arrastar, com `tapToSeek` | `value`, `onValueChange`, `activeHeight`, `trackScale` | Ajustar o descanso arrastando |
 | `squiggly-slider` | Slider cuja trilha preenchida é uma onda animada | `wavelength`, `amplitude`, `speed` | Nenhum. Decorativo |
 | `search-bar` | Busca que expande ao focar, com botão cancelar e ícones de ponta | `onSearch`, `focusedWidth`, `renderLeadingIcons`, `centerWhenUnfocused` | Buscar exercício |
@@ -252,7 +252,7 @@ mapear para os tokens.
 | `circular-progress` | Anel de progresso dirigido por `SharedValue`, com ícone central | `progress`, `size`, `strokeWidth`, `renderIcon`, `gap` | **Instalado.** Timer de descanso |
 | `progress` | Barra de progresso com percentual, indeterminado, pulso e gradiente | `progress`, `showPercentage`, `indeterminate`, `pulsate` | **Instalado.** Progresso da fase |
 | `rolling-counter` | Contador que rola dígito a dígito, com stagger, motion blur e bordas desvanecidas | `IReusableDigit`, `ICounter`. `stagger`, `fadeEdges`, `motionBlur` | **Instalado.** Contagem de séries e reps |
-| `segmented-control` | Seletor segmentado com presets |  | **Instalado, e não usado.** Cobre a si mesmo com um `BlurView` de intensidade 0, que no Android desenha uma caixa escura: é o mesmo defeito já corrigido na navbar do parallax. Soma um pulo de escala de 1,3x e `marginVertical: 20` fixo, e a seção de design proíbe vidro decorativo |
+| `segmented-control` | Seletor segmentado com presets |  | **Instalado, ainda sem uso.** Vem com um `BlurView` de intensidade 0 por cima, um pulo de escala de 1,3x e `marginVertical: 20` fixo. Nada disso impede usá-lo: o arquivo é nosso depois de copiado e essas três linhas saem. Quando aparecer uma escolha de 3 ou 4 opções curtas e exclusivas, é este |
 | `check-box` | Caixa de marcação com traço desenhado | `checked`, `stroke`, `showBorder`, `size` | **Instalado.** Checklist de aquecimento |
 | `theme-switch` | Troca de tema com 13 tipos de revelação (círculo, persiana, cortina, íris, relógio), Provider com paleta própria | `ThemeProvider`, `ThemeSwitcher`. `animationType`, `easing`, `touchX/Y` | **Candidato ao Perfil.** Usar só a revelação; a paleta é a nossa, de `tokens.ts` |
 | `morph-loader` | Loader que transforma entre formas arredondadas (Material shapes) | `shapes`, `rotationDuration`, `morphDuration`, `easing` | Carregamento com personalidade, uma cor só |

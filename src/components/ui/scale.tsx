@@ -1,16 +1,19 @@
 import { Text, View } from 'react-native';
 
 import RangeSlider from '@/components/ui/reacticx/molecules/range-slider';
-import { Caption, Label } from './typography';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
+import { Caption, Label } from './typography';
+
 type Props = {
   label: string;
-  /** One word per step, so the number means something. Index 0 is the value 1. */
+  /** One word per step, so the number means something. */
   words: readonly string[];
   value: number | null;
   onChange: (value: number | null) => void;
+  /** The number the first word stands for. Effort starts at 1, reps in reserve at 0. */
+  startsAt?: number;
 };
 
 /**
@@ -22,12 +25,17 @@ type Props = {
  * is the only reason the scale is there.
  *
  * The bar is the registry's `range-slider`: it has a tick per step, which a rating
- * from one to ten needs, and a tap anywhere on it commits, so it can be
- * answered with a hand that has just let go of the bar.
+ * needs, and a tap anywhere on it commits, so it can be answered with a hand that
+ * has just let go of the bar. Every rating in the app is this one control: a row of
+ * numbered buttons for one question and a bar for the next is two controls for one
+ * kind of answer.
  */
-export function Scale({ label, words, value, onChange }: Props) {
-  const colors = useThemeColors();
+export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
   const answered = value !== null;
+  const colors = useThemeColors();
+
+  // The bar at rest is the question still unanswered, so the steps start one along.
+  const step = answered ? value - startsAt + 1 : 0;
 
   return (
     <View className="gap-2.5">
@@ -46,20 +54,19 @@ export function Scale({ label, words, value, onChange }: Props) {
             >
               {value}
             </Text>
-            <Caption>{words[value - 1]}</Caption>
+            <Caption>{words[step - 1]}</Caption>
           </View>
         ) : null}
       </View>
 
       <RangeSlider
         accessibilityLabel={label}
-        value={value ?? 0}
+        value={step}
         min={0}
         max={words.length}
         step={1}
         showTicks
-        // Zero is the bar at rest, which is the question still unanswered.
-        onValueChange={(next) => onChange(next === 0 ? null : next)}
+        onValueChange={(next) => onChange(next === 0 ? null : startsAt + next - 1)}
         // Ember is the cursor, not the field: a bar filled in the accent paints a
         // third of the sheet in it and leaves a stray sliver when nothing is answered.
         trackColor={colors.surfaceMuted}

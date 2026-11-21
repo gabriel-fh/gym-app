@@ -40,7 +40,13 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
 
   const backdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.4} />
+      <BottomSheetBackdrop
+        {...props}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        opacity={0.4}
+        pressBehavior="close"
+      />
     ),
     [],
   );
@@ -48,6 +54,7 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
   return (
     <BottomSheetModal
       ref={ref}
+      enablePanDownToClose
       backdropComponent={backdrop}
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radius.lg }}
       handleIndicatorStyle={{ backgroundColor: colors.border }}

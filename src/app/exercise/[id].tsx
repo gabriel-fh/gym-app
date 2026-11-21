@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,12 +93,6 @@ export default function ExerciseScreen() {
 
   const setSheet = useRef<BottomSheetModal | null>(null);
   const issueSheet = useRef<BottomSheetModal | null>(null);
-
-  // The sheet is mounted only while a set is open, so it presents itself on mount.
-  const openSheet = useCallback((node: BottomSheetModal | null) => {
-    setSheet.current = node;
-    node?.present();
-  }, []);
 
   const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
   const [key, setKey] = useState(signature);
@@ -260,7 +254,13 @@ export default function ExerciseScreen() {
                     key={set.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${strings.session.editSet} ${set.setNumber}`}
-                    onPress={() => setEditing(set)}
+                    onPress={() => {
+                      if (editing) {
+                        return;
+                      }
+                      setEditing(set);
+                      setSheet.current?.present();
+                    }}
                     className="flex-row items-center gap-3 py-1 active:opacity-60"
                   >
                     <Caption style={{ fontVariant: ['tabular-nums'] }} className="w-6">
@@ -404,17 +404,18 @@ export default function ExerciseScreen() {
         )}
       </View>
 
-      {editing ? (
-        <SetSheet
-          key={editing.id}
-          ref={openSheet}
-          exercise={exercise}
-          set={editing}
-          onSave={(change) => store.edit(exercise.id, editing.id, change)}
-          onClose={() => setSheet.current?.dismiss()}
-          onDismiss={() => setEditing(null)}
-        />
-      ) : null}
+      <SetSheet
+        ref={setSheet}
+        exercise={exercise}
+        set={editing}
+        onSave={(change) => {
+          if (editing) {
+            store.edit(exercise.id, editing.id, change);
+          }
+        }}
+        onClose={() => setSheet.current?.dismiss()}
+        onDismiss={() => setEditing(null)}
+      />
 
       <IssueSheet
         ref={issueSheet}

@@ -214,8 +214,9 @@ export const strings = {
     discardEdit: 'Cancelar',
     rir: 'Repetições em reserva',
     rirShort: 'RIR',
-    rirHelp: 'Quantas ainda dariam quando você parou. 0 é ir até a falha.',
-    rirNone: 'Não sei',
+    rirHelp: 'Quantas ainda dariam quando você parou. Não marcou, deixe a barra parada.',
+    // One word per step, and none of them repeats the number beside it.
+    rirWords: ['fui à falha', 'no limite', 'quase lá', 'com folga', 'tranquilo', 'bem longe'],
     laterSections: 'A evolução de carga chega com o histórico.',
     minutes: 'min',
   },

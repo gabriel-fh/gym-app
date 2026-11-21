@@ -202,9 +202,19 @@ número vale mais escrito depois da série do que chutado antes dela.
 em reserva" e traz uma linha dizendo o que isso é; nas linhas apertadas, a da série e a
 prescrição, continua `RIR`. Uma fileira de dígitos nus sob uma sigla não ensina nada.
 
-**Toda folha tem uma saída visível.** Fechar pelo fundo ou arrastando já descarta, mas
-uma folha cujo único botão salva se lê como uma folha que sempre salva. `Cancelar` fica
-ao lado da ação, em ghost, sem disputar o polegar com ela.
+**Toda nota é a mesma barra.** Esforço, energia, sono, intensidade da dor e repetições
+em reserva são a mesma pergunta: um número numa escala curta. Todas usam o `range-slider`
+do registro, com um tique por passo e a palavra do valor ao lado do número. Uma fileira
+de botões numerados para uma pergunta e uma barra para a seguinte são dois controles
+para um tipo só de resposta. A barra parada é a pergunta sem resposta, então "não
+marquei" não precisa de botão.
+
+**Toda folha tem uma saída visível, e três saídas que funcionam.** Tocar fora, arrastar
+para baixo e o `Cancelar` descartam a edição. A folha fica montada o tempo todo e é
+aberta por chamada: montá-la já apresentando fazia o toque no fundo fechar e a remontagem
+reabrir na hora, que é um cancelar que não cancela. `Cancelar` fica ao lado da ação, em
+ghost, sem disputar o polegar com ela: uma folha cujo único botão salva se lê como uma
+folha que sempre salva.
 
 **"Tive um problema" só pergunta o que o problema tem.** Dor tem região e intensidade;
 uma barra ocupada não tem região, e perguntar mesmo assim é formulário por formulário.
