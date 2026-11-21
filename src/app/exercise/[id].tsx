@@ -1,14 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
-import {
-  AnimatedScrollView,
-  HeaderNavBar,
-} from '@/components/ui/reacticx/templates/parallax-header';
+import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
@@ -17,11 +15,11 @@ import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/featur
 import { RestRow } from '@/features/session/rest-row';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
-import { useScheme, useThemeColors } from '@/theme';
+import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
-/** Tall enough for the still to read, short enough to leave the facts on the fold. */
-const HEADER_IMAGE_HEIGHT = 300;
+/** Enough for the still to read, short enough to leave the facts on the fold. */
+const HEADER_IMAGE_HEIGHT = 220;
 
 /** A fact about the exercise, in a block of its own, the way a gym app prints it. */
 function Fact({
@@ -72,7 +70,6 @@ function Fact({
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useThemeColors();
-  const scheme = useScheme();
   const insets = useSafeAreaInsets();
 
   const draft = useSessionStore((state) => state.draft);
@@ -140,6 +137,38 @@ export default function ExerciseScreen() {
     </Pressable>
   );
 
+  /**
+   * The bar the header hands over to. Its ground is the exercise's own still, blurred:
+   * `expo-blur` on Android barely blurs what is behind it, which left the bar looking
+   * like a transparent hole with a floating button in it.
+   */
+  const navBar = (
+    <View style={{ height: navHeight }} className="overflow-hidden">
+      {exercise.imageUrl ? (
+        <Image
+          source={{ uri: exercise.imageUrl }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={30}
+        />
+      ) : null}
+
+      <View
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.82 }]}
+      />
+
+      <View
+        style={{ paddingTop: insets.top }}
+        className="flex-1 flex-row items-center gap-3 px-5"
+      >
+        {back}
+        <Body numberOfLines={1} className="flex-1 font-medium">
+          {exercise.name}
+        </Body>
+      </View>
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-background">
       <AnimatedScrollView
@@ -152,29 +181,16 @@ export default function ExerciseScreen() {
               style={{ height: HEADER_IMAGE_HEIGHT }}
               className="w-full items-center justify-center bg-surface-muted"
             >
-              <MaterialCommunityIcons name="arm-flex-outline" size={64} color={colors.textMuted} />
+              <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
             </View>
           )
         }
         HeaderNavbarComponent={
-          <HeaderNavBar headerHeight={navHeight} intensity={0}>
+          <View style={{ paddingTop: insets.top + 6 }} className="px-5">
             {back}
-          </HeaderNavBar>
+          </View>
         }
-        TopNavBarComponent={
-          <HeaderNavBar
-            headerHeight={navHeight}
-            intensity={70}
-            tint={scheme === 'dark' ? 'systemThickMaterialDark' : 'systemThickMaterialLight'}
-          >
-            {back}
-            <Body numberOfLines={1} className="font-medium">
-              {exercise.name}
-            </Body>
-            {/* HeaderNavBar lays three children out left, centre and right. */}
-            <View className="h-11 w-11" />
-          </HeaderNavBar>
-        }
+        TopNavBarComponent={navBar}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
