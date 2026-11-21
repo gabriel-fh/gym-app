@@ -91,18 +91,19 @@ export default function ProgressScreen() {
   const data = progress.data;
   const weeks = data?.weeks ?? [];
 
+  const planned = (data?.done ?? 0) === 0;
+
   const bars: IBarChartPoint[] = weeks.map((week) => ({
     label: strings.progress.weekShort.replace('%s', String(week.number)),
-    value: week.done,
+    value: planned ? week.planned : week.done,
   }));
 
   // A full week reaches the top, so the bar says "done out of owed" without a second
   // series fighting the first for the same axis.
   const ceiling = Math.max(1, ...weeks.map((week) => week.planned));
   const selected = picked === null ? null : (weeks[picked] ?? null);
-  // A phase that has not opened has nothing to be behind on, so it shows no bars.
   const notStarted = Boolean(data?.phase && localDateToday() < data.phase.startsOn);
-  const plotted = bars.length > 0 && !notStarted;
+  const plotted = bars.length > 0;
 
   const weights = data?.weights ?? [];
   const histories = data?.histories ?? [];
@@ -134,16 +135,13 @@ export default function ProgressScreen() {
       <View className="gap-3 rounded-lg bg-surface p-4">
         <View className="gap-0.5">
           <Label>{strings.progress.adherence}</Label>
-          <Caption numberOfLines={1}>
+          <Caption numberOfLines={2}>
             {selected
               ? strings.progress.weekResult
                   .replace('%s', String(selected.done))
                   .replace('%s', String(selected.planned))
-              : notStarted
-                ? strings.progress.phaseStarts.replace(
-                    '%s',
-                    format(fromLocalDate(data?.phase?.startsOn ?? ''), 'dd/MM'),
-                  )
+              : planned
+                ? strings.progress.adherencePlanned
                 : strings.progress.adherenceHint}
           </Caption>
         </View>
@@ -164,7 +162,7 @@ export default function ProgressScreen() {
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
             <BarChart.Bars
-              color={colors.accentFill}
+              color={planned ? colors.surfaceMuted : colors.accentFill}
               activeColor={colors.accent}
               radius={6}
             />
