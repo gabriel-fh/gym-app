@@ -190,12 +190,23 @@ export const IssueSheet = forwardRef<BottomSheetModal, Props>(function IssueShee
               />
             </View>
 
-            <Button
-              label={strings.issues.submit}
-              icon="flag-outline"
-              disabled={type === null}
-              onPress={submit}
-            />
+            <View className="flex-row items-center gap-3">
+              <Button
+                label={strings.session.discardEdit}
+                variant="ghost"
+                fullWidth={false}
+                onPress={onClose}
+              />
+
+              <View className="flex-1">
+                <Button
+                  label={strings.issues.submit}
+                  icon="flag-outline"
+                  disabled={type === null}
+                  onPress={submit}
+                />
+              </View>
+            </View>
           </View>
         )}
       </BottomSheetView>

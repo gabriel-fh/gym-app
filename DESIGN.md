@@ -198,6 +198,14 @@ um desfazer seguido de um refazer. É também o único lugar onde o RIR é marca
 fileira de chips no rodapé seriam três coisas a mais para ler antes de cada série, e o
 número vale mais escrito depois da série do que chutado antes dela.
 
+**Sigla só onde já há espaço para explicá-la.** No editor o campo se chama "Repetições
+em reserva" e traz uma linha dizendo o que isso é; nas linhas apertadas, a da série e a
+prescrição, continua `RIR`. Uma fileira de dígitos nus sob uma sigla não ensina nada.
+
+**Toda folha tem uma saída visível.** Fechar pelo fundo ou arrastando já descarta, mas
+uma folha cujo único botão salva se lê como uma folha que sempre salva. `Cancelar` fica
+ao lado da ação, em ghost, sem disputar o polegar com ela.
+
 **"Tive um problema" só pergunta o que o problema tem.** Dor tem região e intensidade;
 uma barra ocupada não tem região, e perguntar mesmo assim é formulário por formulário.
 De intensidade 5 para cima a folha diz uma frase: o que fazer agora, sem diagnóstico.

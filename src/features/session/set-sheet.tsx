@@ -19,8 +19,8 @@ import type { SessionExercise, SetLog } from './model';
 
 /**
  * Zero to five covers what a set of calisthenics is ever stopped at. The scale runs
- * first and the way out sits after it: leading with the long label pushes a digit
- * onto a second row and breaks the one thing a scale has to look like.
+ * first and the way out sits after it, short enough to stay on the same row: a bare
+ * row of digits with a seventh option under it does not read as a scale at all.
  */
 const RIR = ['0', '1', '2', '3', '4', '5', 'none'] as const;
 
@@ -109,7 +109,10 @@ export const SetSheet = forwardRef<BottomSheetModal, Props>(function SetSheet(
           </View>
 
           <View className="gap-2.5">
-            <Label>{strings.session.rir}</Label>
+            <View className="gap-1">
+              <Label>{strings.session.rir}</Label>
+              <Caption>{strings.session.rirHelp}</Caption>
+            </View>
             <Choice
               size="chip"
               label={strings.session.rir}
@@ -119,19 +122,30 @@ export const SetSheet = forwardRef<BottomSheetModal, Props>(function SetSheet(
             />
           </View>
 
-          <Button
-            label={strings.session.saveSet}
-            icon="check"
-            onPress={() => {
-              onSave({
-                reps: byTime ? null : value,
-                seconds: byTime ? value : null,
-                addedLoadKg: load > 0 ? load : null,
-                rir: rir === 'none' ? null : Number(rir),
-              });
-              onClose();
-            }}
-          />
+          <View className="flex-row items-center gap-3">
+            <Button
+              label={strings.session.discardEdit}
+              variant="ghost"
+              fullWidth={false}
+              onPress={onClose}
+            />
+
+            <View className="flex-1">
+              <Button
+                label={strings.session.saveSet}
+                icon="check"
+                onPress={() => {
+                  onSave({
+                    reps: byTime ? null : value,
+                    seconds: byTime ? value : null,
+                    addedLoadKg: load > 0 ? load : null,
+                    rir: rir === 'none' ? null : Number(rir),
+                  });
+                  onClose();
+                }}
+              />
+            </View>
+          </View>
         </View>
       </BottomSheetView>
     </BottomSheetModal>

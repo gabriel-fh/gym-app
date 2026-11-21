@@ -273,7 +273,7 @@ export default function ExerciseScreen() {
                         ? ` · ${set.side === 'left' ? strings.session.left : strings.session.right}`
                         : ''}
                       {set.addedLoadKg ? ` · ${set.addedLoadKg} kg` : ''}
-                      {set.rir !== null ? ` · ${strings.session.rir} ${set.rir}` : ''}
+                      {set.rir !== null ? ` · ${strings.session.rirShort} ${set.rir}` : ''}
                     </Body>
 
                     <Caption style={{ fontVariant: ['tabular-nums'] }}>
