@@ -64,15 +64,16 @@ function toWav(samples) {
   return Buffer.concat([header, body]);
 }
 
+// Android turns each file into a resource, so names take only lowercase and underscore.
 const SOUNDS = {
   // Two rising beeps. Cuts through a room better than a single tone.
-  'rest-done.wav': concat([
+  'rest_done.wav': concat([
     beep({ frequency: 784, seconds: 0.16, gain: 0.85 }),
     silence(0.07),
     beep({ frequency: 1046, seconds: 0.3, gain: 0.85 }),
   ]),
   // One low beep, for training near someone who is asleep.
-  'rest-done-soft.wav': concat([beep({ frequency: 523, seconds: 0.34, gain: 0.5 })]),
+  'rest_done_soft.wav': concat([beep({ frequency: 523, seconds: 0.34, gain: 0.5 })]),
 };
 
 async function main() {

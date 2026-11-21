@@ -74,7 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         icon: './assets/brand/notification-icon.png',
         color: EMBER,
-        sounds: ['./assets/sounds/rest-done.wav', './assets/sounds/rest-done-soft.wav'],
+        sounds: ['./assets/sounds/rest_done.wav', './assets/sounds/rest_done_soft.wav'],
       },
     ],
   ],
