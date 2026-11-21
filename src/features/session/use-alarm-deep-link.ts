@@ -22,7 +22,7 @@ export function useAlarmDeepLink(): void {
       const exerciseId = typeof data?.exerciseId === 'string' ? data.exerciseId : null;
 
       if (response.actionIdentifier === REST_EXTEND_ACTION) {
-        void useSessionStore.getState().extend(REST_EXTEND_SECONDS);
+        void useSessionStore.getState().extend(REST_EXTEND_SECONDS, exerciseId);
       }
 
       if (exerciseId) {

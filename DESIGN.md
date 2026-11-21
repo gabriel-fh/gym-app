@@ -169,10 +169,13 @@ preenchida conforme a série entra, e o traço em brasa cruzando a fileira quand
 estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
 
 **O descanso é a linha que já o nomeia, não um painel.** Parado, a linha mostra o que
-a fase pede e um play; rodando, ela conta ali mesmo e o play vira um stop. Não existe um
-segundo lugar na tela dizendo o mesmo número. Na tela do exercício ela cresce enquanto
-corre, porque ali o descanso é o que está acontecendo; na lista ela continua uma linha,
-porque ali é uma linha de um plano.
+a fase pede e um play; rodando, ela conta ali mesmo e o play vira um stop, do mesmo
+tamanho. Não existe um segundo lugar na tela dizendo o mesmo número.
+
+**O descanso acaba no zero.** O alarme toca e a linha volta a mostrar o que a fase pede.
+Um cronômetro que continua subindo depois do alarme é um número sobre o passado ocupando
+o lugar da próxima série. O `+30 s` do alarme, por isso, começa um descanso novo quando
+já não há nenhum correndo.
 
 **O descanso pertence ao exercício que o começou.** O estado carrega o id, então só o
 bloco dono conta. Todos os blocos contando juntos é todos os blocos mentindo.

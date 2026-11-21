@@ -4,8 +4,9 @@
  * app being backgrounded, killed or reopened, and nothing drifts because an
  * interval was missed.
  *
- * Once the rest is over the timer keeps counting, upward, until the next set is
- * logged: how far past the planned rest I went is information, not an error.
+ * The rest ends at zero. The alarm rings and the state goes back to idle: a number
+ * that keeps climbing after the alarm is a number about the past, sitting where the
+ * next set should be.
  */
 
 export type RestState =
@@ -26,9 +27,7 @@ export type RestState =
     };
 
 export type RestReading = {
-  /** Negative once the rest is over and the timer is counting up. */
   remainingSeconds: number;
-  overrunSeconds: number;
   done: boolean;
 };
 
@@ -96,16 +95,12 @@ export function skipRest(): RestState {
 
 export function read(state: RestState, now: number): RestReading {
   if (state.status !== 'running') {
-    return { remainingSeconds: 0, overrunSeconds: 0, done: true };
+    return { remainingSeconds: 0, done: true };
   }
 
   const remaining = Math.round((state.endsAt - now) / 1000);
 
-  return {
-    remainingSeconds: Math.max(0, remaining),
-    overrunSeconds: Math.max(0, -remaining),
-    done: remaining <= 0,
-  };
+  return { remainingSeconds: Math.max(0, remaining), done: remaining <= 0 };
 }
 
 /**

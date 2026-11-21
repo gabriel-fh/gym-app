@@ -27,7 +27,7 @@ type Props = {
  * The rest, in the row that already names it. While nothing runs it shows what the
  * phase asks for and a play; while it runs it counts down in place. There is no
  * separate panel: a second thing on the screen saying the same number is one thing too
- * many.
+ * many. The count stops at zero, where the alarm is.
  */
 export function RestRow({
   plannedSeconds,
@@ -51,14 +51,9 @@ export function RestRow({
     return () => clearInterval(id);
   }, [running]);
 
-  const reading = read(rest, now);
-  const over = running && reading.overrunSeconds > 0;
-
-  const seconds = running
-    ? over
-      ? reading.overrunSeconds
-      : reading.remainingSeconds
-    : plannedSeconds;
+  // Nothing counts up here: the rest ends at zero, and the row goes back to the
+  // number the phase asks for.
+  const seconds = running ? read(rest, now).remainingSeconds : plannedSeconds;
 
   return (
     <Pressable
@@ -78,7 +73,7 @@ export function RestRow({
         <>
           <View className="flex-row items-center justify-between gap-2">
             <Caption numberOfLines={1} className="flex-1">
-              {over ? strings.session.restOver : strings.session.rest}
+              {strings.session.rest}
             </Caption>
             <MaterialCommunityIcons
               name={running ? 'stop' : 'play'}
@@ -88,7 +83,7 @@ export function RestRow({
           </View>
           <Text
             style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-            className={`font-medium ${over ? 'text-accent' : 'text-text'}`}
+            className="font-medium text-text"
           >
             {formatClock(seconds)}
           </Text>
@@ -97,13 +92,13 @@ export function RestRow({
         <>
           <Text
             style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-            className={`font-semibold ${over ? 'text-accent' : 'text-text'}`}
+            className="font-semibold text-text"
           >
             {formatClock(seconds)}
           </Text>
 
           <Caption className="flex-1">
-            {over ? strings.session.restOver : strings.session.restBetween}
+            {strings.session.restBetween}
           </Caption>
 
           <MaterialCommunityIcons

@@ -16,6 +16,7 @@ import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
 import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
+import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
 import { migrateStorage } from '@/lib/storage';
 import { useFlushOnReconnect } from '@/lib/sync';
@@ -57,6 +58,7 @@ function Routes() {
 
   useAuthGuard();
   useAlarmDeepLink();
+  useRestEnds();
   // Everything the session writes waits in the queue until someone sends it, and
   // only a signed-in app has rows the server will accept.
   useFlushOnReconnect(session !== null);
