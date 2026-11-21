@@ -7,10 +7,12 @@ import {
   buildWeeks,
   demandsOf,
   historiesOf,
+  ladderOf,
   recordsOf,
   streakOf,
   type Demand,
   type History,
+  type Ladder,
   type Record_,
   type SetReading,
   type Week,
@@ -27,6 +29,8 @@ export type Progress = {
   demands: Demand[];
   /** What the scale said through the phase, oldest first. */
   weights: { date: LocalDate; value: number }[];
+  /** The rungs the phase set for one movement, and where the best set stands. */
+  ladder: Ladder | null;
   /** Workouts done in the phase, and workouts the phase asks for. */
   done: number;
   planned: number;
@@ -40,6 +44,7 @@ const EMPTY: Progress = {
   histories: [],
   demands: [],
   weights: [],
+  ladder: null,
   done: 0,
   planned: 0,
 };
@@ -58,7 +63,7 @@ export function useProgress(userId: string | undefined) {
     queryFn: async () => {
       const { data: program } = await supabase
         .from('programs')
-        .select('id, name, starts_on, ends_on, weeks')
+        .select('id, name, starts_on, ends_on, weeks, goals')
         .in('status', ['scheduled', 'active'])
         .order('starts_on', { ascending: false })
         .limit(1)
@@ -68,7 +73,7 @@ export function useProgress(userId: string | undefined) {
         return EMPTY;
       }
 
-      const [schedule, sessions, body, workouts] = await Promise.all([
+      const [schedule, sessions, body, workouts, items, measured] = await Promise.all([
         supabase
           .from('program_schedule')
           .select('weekday, kind')
@@ -86,6 +91,14 @@ export function useProgress(userId: string | undefined) {
           .lte('local_date', program.ends_on)
           .order('local_date', { ascending: true }),
         supabase.from('program_workouts').select('id').eq('program_id', program.id),
+        supabase
+          .from('program_assessment_items')
+          .select('key, label, unit, exercise_id, exercises(slug)')
+          .eq('program_id', program.id),
+        supabase
+          .from('assessment_results')
+          .select('item_key, value')
+          .eq('program_id', program.id),
       ]);
 
       const workoutIds = (workouts.data ?? []).map((row) => row.id);
@@ -148,6 +161,8 @@ export function useProgress(userId: string | undefined) {
         doneDates,
       );
 
+      const records = recordsOf(sets);
+
       return {
         phase: {
           id: program.id,
@@ -157,7 +172,7 @@ export function useProgress(userId: string | undefined) {
         },
         weeks,
         streak: streakOf(today, weekdays, doneDates),
-        records: recordsOf(sets),
+        records,
         histories: historiesOf(sets),
         demands: demandsOf(
           (prescribed.data ?? []).flatMap((row) => {
@@ -172,6 +187,27 @@ export function useProgress(userId: string | undefined) {
         ),
         weights: (body.data ?? []).flatMap((row) =>
           row.weight_kg === null ? [] : [{ date: row.local_date, value: Number(row.weight_kg) }],
+        ),
+        ladder: ladderOf(
+          program.goals,
+          (items.data ?? []).flatMap((row) =>
+            row.exercises
+              ? [
+                  {
+                    key: row.key,
+                    label: row.label,
+                    unit: row.unit,
+                    exerciseId: row.exercise_id,
+                    slug: row.exercises.slug,
+                  },
+                ]
+              : [],
+          ),
+          records,
+          (measured.data ?? []).map((row) => ({
+            itemKey: row.item_key,
+            value: row.value === null ? null : Number(row.value),
+          })),
         ),
         done: weeks.reduce((total, week) => total + week.done, 0),
         planned: weeks.reduce((total, week) => total + week.planned, 0),

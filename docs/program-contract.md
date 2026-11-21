@@ -46,11 +46,17 @@ Sempre `1`. Versão diferente é recusada.
 | `name` | texto | sim | |
 | `source` | `seed`, `chat`, `ai_review` | não, padrão `chat` | `seed` entra como `scheduled` |
 | `goal` | texto | não | Objetivo em uma frase |
-| `goals` | objeto | não | Metas numéricas livres, por exemplo `{"pull_up_ladder": [10, 20, 30]}` |
+| `goals` | objeto | não | Metas numéricas livres. A chave terminada em `_ladder` vira a escada da fase: `{"pull_up_ladder": [10, 20, 30]}` são degraus de reps numa série só |
 | `coach_notes` | texto | não | O que o coach quer que eu lembre na fase inteira |
 | `starts_on` | `YYYY-MM-DD` | sim | |
 | `ends_on` | `YYYY-MM-DD` | sim | Não pode ser antes de `starts_on` |
 | `weeks` | inteiro de 1 a 52 | sim | |
+
+A escada é lida assim: a chave sem o `_ladder` vira o começo do slug do movimento
+(`pull_up_ladder` procura `pull-up`), e só conta o que a avaliação mede em uma série só,
+pelo item com `exercise` e unidade `reps` ou `seconds`. Isso mantém negativa e assistida
+fora da conta. O valor que sobe os degraus é a maior série registrada ou medida, nunca a
+soma da semana.
 
 ### `exercises`
 

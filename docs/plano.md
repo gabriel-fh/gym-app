@@ -64,7 +64,7 @@ Branch `etapa-3/calendario-e-progresso`.
 - [x] Calendário do mês com a letra do treino e os estados distintos sem depender só de cor
 - [x] Bottom sheet do dia, registro de treino passado, hábitos, avaliações
 - [x] Progresso por exercício, aderência, sequência, peso e recordes
-- Meta de barras: esperando a definição do `pull_up_ladder` no `goals` da fase
+- [x] Meta de barras: degraus do `goals` em mostrador radial, com a melhor série de uma vez
 - [x] Histórico de fases e "Trocar imagem"
 
 ## Etapa 4: fases
