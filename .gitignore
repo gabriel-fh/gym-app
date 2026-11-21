@@ -50,3 +50,7 @@ example
 # supabase cli
 supabase/.temp/
 supabase/.branches/
+
+# Arquivos locais com credencial de teste
+*.local.json
+*.local.md

@@ -1,12 +1,16 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/ui/form-error';
+import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
+import { Steps } from '@/components/ui/steps';
+import { Body, Muted } from '@/components/ui/typography';
+import { useSession } from '@/features/auth/session-provider';
 import { completeOnboarding } from '@/features/onboarding/complete';
 import { useOnboardingDraft } from '@/features/onboarding/store';
-import { useSession } from '@/features/auth/session-provider';
 import { scheduleTestAlarm } from '@/lib/notifications';
 import { strings } from '@/strings';
 
@@ -52,21 +56,31 @@ export default function TestAlarmScreen() {
   return (
     <Screen
       title={strings.onboarding.testAlarmTitle}
-      subtitle={
-        stage === 'help' ? strings.onboarding.testAlarmHelp : strings.onboarding.testAlarmBody
-      }
+      headerRight={<Steps current={6} total={6} />}
       footer={
         stage === 'ready' ? (
           <>
-            <Button label={strings.onboarding.testAlarm} onPress={fire} />
-            <Button label={strings.common.skip} variant="ghost" onPress={finish} />
+            <Button label={strings.onboarding.testAlarm} icon="alarm" onPress={fire} />
+            <Button
+              label={strings.common.skip}
+              variant="ghost"
+              size="md"
+              onPress={finish}
+              loading={saving}
+            />
           </>
         ) : stage === 'scheduled' ? (
           <>
-            <Button label={strings.onboarding.testAlarmHeard} onPress={finish} loading={saving} />
+            <Button
+              label={strings.onboarding.testAlarmHeard}
+              icon="check"
+              onPress={finish}
+              loading={saving}
+            />
             <Button
               label={strings.onboarding.testAlarmNotHeard}
               variant="secondary"
+              size="md"
               onPress={() => setStage('help')}
             />
           </>
@@ -75,32 +89,41 @@ export default function TestAlarmScreen() {
             <Button
               label={strings.onboarding.openSettings}
               variant="secondary"
+              icon="cog-outline"
               onPress={() => Linking.openSettings()}
             />
-            <Button label={strings.onboarding.testAlarm} variant="ghost" onPress={fire} />
-            <Button label={strings.onboarding.finish} variant="ghost" onPress={finish} />
+            <Button
+              label={strings.onboarding.finish}
+              variant="ghost"
+              size="md"
+              onPress={finish}
+              loading={saving}
+            />
           </>
         )
       }
     >
-      <View className="gap-4">
-        {stage === 'scheduled' ? (
-          <Text accessibilityLiveRegion="polite" className="font-medium text-lg text-text">
-            {strings.onboarding.testAlarmScheduled}
-          </Text>
-        ) : null}
+      <View className="gap-6">
+        <IconBadge
+          name={stage === 'scheduled' ? 'alarm-check' : stage === 'help' ? 'alarm-off' : 'alarm'}
+          size={64}
+          accent={stage !== 'help'}
+        />
 
         {stage === 'help' ? (
-          <Text className="font-bold text-lg text-text">
-            {strings.onboarding.testAlarmHelpTitle}
-          </Text>
-        ) : null}
+          <View className="gap-3">
+            <Body className="font-bold text-xl">{strings.onboarding.testAlarmHelpTitle}</Body>
+            <Muted className="text-[17px]">{strings.onboarding.testAlarmHelp}</Muted>
+          </View>
+        ) : (
+          <Muted className="text-[17px]">
+            {stage === 'scheduled'
+              ? strings.onboarding.testAlarmScheduled
+              : strings.onboarding.testAlarmBody}
+          </Muted>
+        )}
 
-        {failure ? (
-          <Text accessibilityLiveRegion="polite" className="font-medium text-base text-danger">
-            {failure}
-          </Text>
-        ) : null}
+        <FormError message={failure} />
       </View>
     </Screen>
   );

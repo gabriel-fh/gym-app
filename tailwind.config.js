@@ -23,9 +23,9 @@ module.exports = {
         bold: ['SpaceGrotesk_700Bold'],
       },
       borderRadius: {
-        sm: '8px',
-        md: '12px',
-        lg: '20px',
+        sm: '6px',
+        md: '10px',
+        lg: '14px',
       },
     },
   },

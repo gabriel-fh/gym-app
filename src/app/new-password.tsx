@@ -1,14 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { Text } from 'react-native';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/ui/form-error';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { newPasswordSchema, type NewPasswordValues } from '@/features/auth/credentials';
 import { authErrorMessage } from '@/features/auth/errors';
+import { PasswordRules } from '@/features/auth/password-rules';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
 
@@ -20,6 +21,8 @@ export default function NewPasswordScreen() {
     resolver: zodResolver(newPasswordSchema),
     defaultValues: { password: '' },
   });
+
+  const password = useWatch({ control: form.control, name: 'password' });
 
   const submit = form.handleSubmit(async (values) => {
     setFailure(null);
@@ -37,7 +40,6 @@ export default function NewPasswordScreen() {
   return (
     <Screen
       title={strings.auth.newPasswordTitle}
-      subtitle={strings.auth.passwordHint}
       footer={
         <Button
           label={strings.auth.savePassword}
@@ -49,13 +51,14 @@ export default function NewPasswordScreen() {
       <Controller
         control={form.control}
         name="password"
-        render={({ field, fieldState }) => (
+        render={({ field }) => (
           <TextField
             label={strings.auth.newPassword}
+            icon="lock-outline"
+            revealable
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
-            error={fieldState.error?.message}
             autoCapitalize="none"
             autoComplete="new-password"
             textContentType="newPassword"
@@ -67,11 +70,9 @@ export default function NewPasswordScreen() {
         )}
       />
 
-      {failure ? (
-        <Text accessibilityLiveRegion="polite" className="font-medium text-base text-danger">
-          {failure}
-        </Text>
-      ) : null}
+      <PasswordRules value={password ?? ''} />
+
+      <FormError message={failure} />
     </Screen>
   );
 }

@@ -1,41 +1,64 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { minTouchTarget } from '@/theme/tokens';
+import { useThemeColors } from '@/theme';
 
-type Variant = 'primary' | 'secondary' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Size = 'lg' | 'md';
 
 type Props = {
   label: string;
   onPress: () => void;
   variant?: Variant;
+  size?: Size;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   disabled?: boolean;
   loading?: boolean;
+  /** Off for an action that should not read as the screen's main move. */
+  fullWidth?: boolean;
   testID?: string;
 };
 
-// Ember carries fills and large shapes, never small text: in the light theme
-// orange text does not reach AA.
+// Ember fills a block and never carries small text; the light theme would fail
+// contrast if it did.
 const container: Record<Variant, string> = {
-  primary: 'bg-accent active:opacity-80',
-  secondary: 'bg-surface border border-border active:opacity-80',
-  ghost: 'active:opacity-60',
+  primary: 'bg-accent active:opacity-85',
+  secondary: 'border-[1.5px] border-text bg-transparent active:opacity-60',
+  ghost: 'bg-transparent active:opacity-60',
+  danger: 'border-[1.5px] border-danger bg-transparent active:opacity-60',
 };
 
 const label: Record<Variant, string> = {
   primary: 'text-on-accent',
   secondary: 'text-text',
   ghost: 'text-text-muted',
+  danger: 'text-danger',
 };
+
+const height: Record<Size, number> = { lg: 56, md: 48 };
 
 export function Button({
   label: text,
   onPress,
   variant = 'primary',
+  size = 'lg',
+  icon,
   disabled = false,
   loading = false,
+  fullWidth = true,
   testID,
 }: Props) {
+  const colors = useThemeColors();
   const inactive = disabled || loading;
+
+  const tint =
+    variant === 'primary'
+      ? colors.onAccent
+      : variant === 'danger'
+        ? colors.danger
+        : variant === 'ghost'
+          ? colors.textMuted
+          : colors.text;
 
   return (
     <Pressable
@@ -45,17 +68,27 @@ export function Button({
       disabled={inactive}
       onPress={onPress}
       testID={testID}
-      style={{ minHeight: minTouchTarget }}
-      className={`w-full items-center justify-center rounded-lg px-5 ${container[variant]} ${
-        inactive ? 'opacity-50' : ''
-      }`}
+      style={{ height: height[size] }}
+      className={`flex-row items-center justify-center gap-2 rounded-md px-6 ${
+        fullWidth ? 'w-full' : 'self-start'
+      } ${container[variant]} ${inactive ? 'opacity-40' : ''}`}
     >
       {loading ? (
-        <ActivityIndicator />
+        <ActivityIndicator color={tint} />
       ) : (
-        <View>
-          <Text className={`text-center font-bold text-lg ${label[variant]}`}>{text}</Text>
-        </View>
+        <>
+          {icon ? <MaterialCommunityIcons name={icon} size={20} color={tint} /> : null}
+          <View>
+            <Text
+              style={{ letterSpacing: 0.2 }}
+              className={`text-center font-bold ${
+                size === 'lg' ? 'text-[17px]' : 'text-base'
+              } ${label[variant]}`}
+            >
+              {text}
+            </Text>
+          </View>
+        </>
       )}
     </Pressable>
   );

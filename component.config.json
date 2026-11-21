@@ -1,0 +1,9 @@
+{
+  "$schema": "https://reacticx.com/schema/component.config.json",
+  "outDir": "src/components/ui/reacticx",
+  "aliases": {
+    "components": "@/components/ui/reacticx"
+  },
+  "packageManager": "npm",
+  "installDependencies": "never"
+}

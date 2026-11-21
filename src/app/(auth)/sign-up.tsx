@@ -1,15 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { Text } from 'react-native';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { View } from 'react-native';
 
+import { BrandLockup } from '@/components/brand/lockup';
 import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/ui/form-error';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { signUpSchema, type SignUpValues } from '@/features/auth/credentials';
 import { authErrorMessage } from '@/features/auth/errors';
 import { confirmRedirectUrl } from '@/features/auth/exchange';
+import { PasswordRules } from '@/features/auth/password-rules';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
 
@@ -20,7 +23,10 @@ export default function SignUpScreen() {
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { email: '', password: '' },
+    mode: 'onTouched',
   });
+
+  const password = useWatch({ control: form.control, name: 'password' });
 
   const submit = form.handleSubmit(async (values) => {
     setFailure(null);
@@ -43,6 +49,7 @@ export default function SignUpScreen() {
     <Screen
       title={strings.auth.signUpTitle}
       subtitle={strings.auth.signUpSubtitle}
+      headerRight={<BrandLockup name={strings.app.name} />}
       footer={
         <>
           <Button
@@ -51,55 +58,61 @@ export default function SignUpScreen() {
             loading={form.formState.isSubmitting}
             testID="sign-up-submit"
           />
-          <Button label={strings.auth.hasAccount} variant="ghost" onPress={() => router.back()} />
+          <Button
+            label={strings.auth.hasAccount}
+            variant="ghost"
+            size="md"
+            onPress={() => router.back()}
+          />
         </>
       }
     >
-      <Controller
-        control={form.control}
-        name="email"
-        render={({ field, fieldState }) => (
-          <TextField
-            label={strings.auth.email}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            inputMode="email"
-          />
-        )}
-      />
+      <View className="gap-5">
+        <Controller
+          control={form.control}
+          name="email"
+          render={({ field, fieldState }) => (
+            <TextField
+              label={strings.auth.email}
+              icon="email-outline"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              inputMode="email"
+            />
+          )}
+        />
 
-      <Controller
-        control={form.control}
-        name="password"
-        render={({ field, fieldState }) => (
-          <TextField
-            label={strings.auth.password}
-            hint={strings.auth.passwordHint}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            autoCapitalize="none"
-            autoComplete="new-password"
-            textContentType="newPassword"
-            secureTextEntry
-            onSubmitEditing={() => void submit()}
-            returnKeyType="go"
-          />
-        )}
-      />
+        <Controller
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <TextField
+              label={strings.auth.password}
+              icon="lock-outline"
+              revealable
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              secureTextEntry
+              onSubmitEditing={() => void submit()}
+              returnKeyType="go"
+            />
+          )}
+        />
+      </View>
 
-      {failure ? (
-        <Text accessibilityLiveRegion="polite" className="font-medium text-base text-danger">
-          {failure}
-        </Text>
-      ) : null}
+      <PasswordRules value={password ?? ''} />
+
+      <FormError message={failure} />
     </Screen>
   );
 }

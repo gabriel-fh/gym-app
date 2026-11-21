@@ -1,37 +1,34 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Muted, ScreenTitle } from './typography';
 
 type Props = {
   title?: string;
   subtitle?: string;
   children: ReactNode;
-  /** Pinned at the bottom, within reach of the thumb. */
+  /** Pinned within reach of the thumb. It is held by space, not by a rule. */
   footer?: ReactNode;
   scroll?: boolean;
+  /** Something that sits beside the title, such as the phase badge. */
+  headerRight?: ReactNode;
 };
 
-export function Screen({ title, subtitle, children, footer, scroll = true }: Props) {
+export function Screen({ title, subtitle, children, footer, scroll = true, headerRight }: Props) {
   const insets = useSafeAreaInsets();
 
-  const body = (
-    <View className="gap-6 px-5">
-      {title ? (
-        <View className="gap-2">
-          <Text
-            accessibilityRole="header"
-            className="font-bold text-3xl leading-tight text-text"
-          >
-            {title}
-          </Text>
-          {subtitle ? (
-            <Text className="font-sans text-lg leading-snug text-text-muted">{subtitle}</Text>
-          ) : null}
-        </View>
-      ) : null}
-      {children}
+  const header = title ? (
+    <View className="gap-2 px-5 pb-7">
+      <View className="flex-row items-start justify-between gap-4">
+        <ScreenTitle className="flex-1">{title}</ScreenTitle>
+        {headerRight}
+      </View>
+      {subtitle ? <Muted className="text-[17px]">{subtitle}</Muted> : null}
     </View>
-  );
+  ) : null;
+
+  const body = <View className="gap-6 px-5">{children}</View>;
 
   return (
     <KeyboardAvoidingView
@@ -42,19 +39,23 @@ export function Screen({ title, subtitle, children, footer, scroll = true }: Pro
         <ScrollView
           className="flex-1"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: 28 }}
         >
+          {header}
           {body}
         </ScrollView>
       ) : (
-        <View className="flex-1" style={{ paddingTop: insets.top + 24 }}>
+        <View className="flex-1" style={{ paddingTop: insets.top + 28 }}>
+          {header}
           {body}
         </View>
       )}
+
       {footer ? (
         <View
-          className="gap-3 border-t border-border bg-background px-5 pt-4"
-          style={{ paddingBottom: insets.bottom + 16 }}
+          className="gap-2 bg-background px-5 pt-3"
+          style={{ paddingBottom: insets.bottom + 14 }}
         >
           {footer}
         </View>

@@ -44,6 +44,9 @@ export const strings = {
     email: 'E-mail',
     password: 'Senha',
     passwordHint: 'Pelo menos 10 caracteres, com maiúscula, minúscula e número.',
+    ruleLength: 'Pelo menos 10 caracteres',
+    ruleCase: 'Uma maiúscula e uma minúscula',
+    ruleDigit: 'Um número',
     signIn: 'Entrar',
     signUp: 'Criar conta',
     noAccount: 'Ainda não tenho conta',
@@ -74,6 +77,9 @@ export const strings = {
   onboarding: {
     welcomeTitle: 'Bem-vindo',
     welcomeBody: 'Cinco perguntas rápidas e o app já sabe como te guiar no treino.',
+    promiseTimer: 'Alarme de descanso com a tela bloqueada',
+    promiseLog: 'Cada série registrada, mesmo sem internet',
+    promiseProgress: 'Fase, semana e recorde sempre à vista',
     start: 'Começar',
     profileTitle: 'Sobre você',
     profileBody: 'Tudo aqui é opcional e dá para mudar depois.',
@@ -119,6 +125,45 @@ export const strings = {
     testBody: 'Se você ouviu isso, o alarme funciona com a tela bloqueada.',
     exactAlarmMissing:
       'O Android não deixou o app agendar alarme exato. O alarme pode atrasar com a tela bloqueada.',
+  },
+  profile: {
+    aboutYou: 'Sobre você',
+    alarm: 'Alarme',
+    height: 'Altura',
+    memberSince: 'Conta criada em',
+    testAlarmHint: 'Toca em 5 segundos',
+    settingsLater: 'Som, vibração e descanso automático chegam na etapa 5.',
+  },
+  today: {
+    phase: 'Fase',
+    weekOf: 'Semana %s de %s',
+    daysLeft: '%s dias restantes',
+    startsOn: 'Começa em %s',
+    noPhaseTitle: 'Nenhuma fase ainda',
+    noPhaseBody:
+      'Quando uma fase entrar, o treino do dia aparece aqui com os exercícios e o tempo estimado.',
+    week: 'Semana',
+    soon: 'O treino do dia chega na etapa 2.',
+  },
+  soon: {
+    calendarTitle: 'Seu mês de treino',
+    calendarBody:
+      'O calendário marca cada dia com a letra do treino e abre o resumo do que foi feito.',
+    calendarItemA: 'A, B e C marcados dia a dia',
+    calendarItemB: 'Registrar um treino de um dia passado',
+    calendarItemC: 'Início e fim de fase e dia de avaliação',
+    progressTitle: 'O que mudou desde o começo',
+    progressBody:
+      'Aqui ficam a meta de barras, a aderência por semana, o peso e a comparação dos testes.',
+    progressItemA: 'Melhor série por exercício ao longo do tempo',
+    progressItemB: 'Meta de barras em degraus de 10, 20 e 30',
+    progressItemC: 'Sequência de dias cumpridos',
+    coachTitle: 'Seu coach',
+    coachBody:
+      'Uma conversa que lê o seu registro de verdade e, no fim da fase, propõe a próxima.',
+    coachItemA: 'Perguntas do dia a dia sobre o treino',
+    coachItemB: 'Relatório e avaliação no fim da fase',
+    coachItemC: 'Fase nova proposta para você aceitar',
   },
   equipment: {
     pullUpBar: 'Barra fixa',

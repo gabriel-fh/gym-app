@@ -1,3 +1,7 @@
+// The local-date rules only mean anything in a timezone that is not UTC, so the
+// suite pins one instead of inheriting whatever the machine or the CI runner uses.
+process.env.TZ = 'America/Sao_Paulo';
+
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',

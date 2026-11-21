@@ -63,9 +63,13 @@ export const fontFamily = {
 } as const;
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 20,
+  /** Inputs, rows and blocks. */
+  sm: 6,
+  /** Cards and the primary action. */
+  md: 10,
+  /** The widest a surface goes; nothing in the app is a blob. */
+  lg: 14,
+  /** Chips and counters only, never a full-width control. */
   full: 999,
 } as const;
 

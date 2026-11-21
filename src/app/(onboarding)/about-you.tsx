@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
+import { View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { Steps } from '@/components/ui/steps';
 import { TextField } from '@/components/ui/text-field';
 import { useOnboardingDraft } from '@/features/onboarding/store';
 import { strings } from '@/strings';
@@ -14,35 +16,44 @@ export default function AboutYouScreen() {
     <Screen
       title={strings.onboarding.profileTitle}
       subtitle={strings.onboarding.profileBody}
-      footer={
-        <Button label={strings.common.continue} onPress={() => router.push('/equipment')} />
-      }
+      headerRight={<Steps current={1} total={6} />}
+      footer={<Button label={strings.common.continue} onPress={() => router.push('/equipment')} />}
     >
-      <TextField
-        label={strings.onboarding.displayName}
-        value={draft.displayName}
-        onChangeText={(displayName) => draft.set({ displayName })}
-        autoCapitalize="words"
-        autoComplete="name"
-      />
+      <View className="gap-5">
+        <TextField
+          label={strings.onboarding.displayName}
+          icon="account-outline"
+          value={draft.displayName}
+          onChangeText={(displayName) => draft.set({ displayName })}
+          autoCapitalize="words"
+          autoComplete="name"
+        />
 
-      <TextField
-        label={`${strings.onboarding.heightCm} (${strings.common.optional})`}
-        value={draft.heightCm}
-        onChangeText={(heightCm) => draft.set({ heightCm: heightCm.replace(/[^0-9]/g, '') })}
-        keyboardType="number-pad"
-        inputMode="numeric"
-        maxLength={3}
-      />
-
-      <TextField
-        label={`${strings.onboarding.weightKg} (${strings.common.optional})`}
-        value={draft.weightKg}
-        onChangeText={(weightKg) => draft.set({ weightKg: weightKg.replace(/[^0-9.,]/g, '') })}
-        keyboardType="decimal-pad"
-        inputMode="decimal"
-        maxLength={6}
-      />
+        <View className="flex-row gap-4">
+          <View className="flex-1">
+            <TextField
+              label={`${strings.onboarding.heightCm} (${strings.common.optional})`}
+              icon="human-male-height"
+              value={draft.heightCm}
+              onChangeText={(heightCm) => draft.set({ heightCm: heightCm.replace(/[^0-9]/g, '') })}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              maxLength={3}
+            />
+          </View>
+          <View className="flex-1">
+            <TextField
+              label={`${strings.onboarding.weightKg} (${strings.common.optional})`}
+              icon="scale-bathroom"
+              value={draft.weightKg}
+              onChangeText={(weightKg) => draft.set({ weightKg: weightKg.replace(/[^0-9.,]/g, '') })}
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              maxLength={6}
+            />
+          </View>
+        </View>
+      </View>
     </Screen>
   );
 }
