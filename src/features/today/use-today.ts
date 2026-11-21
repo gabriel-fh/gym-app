@@ -43,6 +43,19 @@ export type TodayItem = {
 export type WeekDay = {
   date: LocalDate;
   kind: Enums<'day_kind'>;
+  /** The letter of the workout that falls on this day, when one does. */
+  code: string | null;
+};
+
+/** A workout of the phase, with the days of the week it lands on. */
+export type WeekWorkout = {
+  id: string;
+  code: string;
+  name: string;
+  focus: string[];
+  estimatedMinutes: number | null;
+  exerciseCount: number;
+  weekdays: number[];
 };
 
 export type Today = {
@@ -50,6 +63,8 @@ export type Today = {
   program: Program | null;
   /** The seven dates of this week with what the phase asks of each. */
   week: WeekDay[];
+  /** The workouts this week runs, in the order of the phase. */
+  weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
   daysLeft: number | null;
@@ -160,7 +175,8 @@ export function useToday(userId: string | undefined) {
         return {
           localDate,
           program: null,
-          week: dates.map((date) => ({ date, kind: 'rest' as Enums<'day_kind'> })),
+          week: dates.map((date) => ({ date, kind: 'rest' as Enums<'day_kind'>, code: null })),
+          weekWorkouts: [],
           weekNumber: null,
           daysLeft: null,
           started: false,
@@ -181,11 +197,37 @@ export function useToday(userId: string | undefined) {
         .eq('program_id', program.id)
         .order('weekday', { ascending: true });
 
-      const week: WeekDay[] = dates.map((date) => ({
-        date,
-        kind:
-          weekly?.find((entry) => entry.weekday === isoWeekday(date))?.kind ??
-          ('rest' as Enums<'day_kind'>),
+      const { data: workouts } = await supabase
+        .from('program_workouts')
+        .select('id, code, name, focus, estimated_minutes, program_workout_exercises(count)')
+        .eq('program_id', program.id)
+        .order('position', { ascending: true });
+
+      const byId = new Map((workouts ?? []).map((row) => [row.id, row]));
+
+      const week: WeekDay[] = dates.map((date) => {
+        const entry = weekly?.find((row) => row.weekday === isoWeekday(date));
+
+        return {
+          date,
+          kind: entry?.kind ?? ('rest' as Enums<'day_kind'>),
+          code: entry?.program_workout_id
+            ? (byId.get(entry.program_workout_id)?.code ?? null)
+            : null,
+        };
+      });
+
+      const weekWorkouts: WeekWorkout[] = (workouts ?? []).map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        focus: row.focus,
+        estimatedMinutes: row.estimated_minutes,
+        exerciseCount: row.program_workout_exercises?.[0]?.count ?? 0,
+        weekdays:
+          weekly
+            ?.filter((entry) => entry.program_workout_id === row.id)
+            .map((entry) => entry.weekday) ?? [],
       }));
 
       // A date can depart from the weekly pattern, so the exception wins.
@@ -208,7 +250,7 @@ export function useToday(userId: string | undefined) {
           }
         : null;
 
-      return { localDate, program, week, weekNumber, daysLeft, started, item };
+      return { localDate, program, week, weekWorkouts, weekNumber, daysLeft, started, item };
     },
   });
 }

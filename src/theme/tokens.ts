@@ -26,6 +26,11 @@ export type SemanticColors = {
   /** Fills that carry text. Never the signal itself. */
   accentFill: string;
   onAccent: string;
+  /** The field the one block that matters is painted with. */
+  ink: string;
+  inkMuted: string;
+  onInk: string;
+  onInkMuted: string;
   danger: string;
   success: string;
 };
@@ -47,6 +52,10 @@ export const colors: Record<ColorSchemeName, SemanticColors> = {
     accent: brand.ember,
     accentFill: brand.emberDeep,
     onAccent: '#FFF6F2',
+    ink: brand.iron,
+    inkMuted: '#24272C',
+    onInk: brand.chalk,
+    onInkMuted: '#9A9CA1',
     danger: '#B42318',
     success: '#15704A',
   },
@@ -60,6 +69,10 @@ export const colors: Record<ColorSchemeName, SemanticColors> = {
     accent: brand.ember,
     accentFill: brand.emberDeep,
     onAccent: '#FFF6F2',
+    ink: '#202329',
+    inkMuted: '#2A2E35',
+    onInk: brand.chalk,
+    onInkMuted: '#9A9CA1',
     danger: '#FF8A7A',
     success: '#5FBF8B',
   },

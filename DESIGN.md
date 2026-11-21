@@ -44,6 +44,10 @@ Tokens live in `src/theme/tokens.ts` and are mirrored into `src/global.css`;
 | accent | Ember `#FF4F1F` | Ember `#FF4F1F` |
 | accentFill | Ember Deep `#D93B12` | Ember Deep `#D93B12` |
 | onAccent | `#FFF6F2` | `#FFF6F2` |
+| ink | Iron `#101113` | `#202329` |
+| inkMuted | `#24272C` | `#2A2E35` |
+| onInk | Chalk `#F3F1EA` | Chalk `#F3F1EA` |
+| onInkMuted | `#9A9CA1` | `#9A9CA1` |
 
 Ember is the only accent and it has two jobs that never swap.
 
@@ -55,6 +59,16 @@ Ember is the only accent and it has two jobs that never swap.
   resorting to near-black, and ember under near-black is a hazard sign.
 
 A disabled action is not a faded accent: it is `surfaceMuted` with muted text.
+
+**Ember never touches grey.** It is painted on a field, the ink block or the page
+ground, and what sits on it is near-white. An ember tile with a near-black glyph
+is a hazard sign, and an ember glyph on a grey tile goes muddy. Both are out.
+
+**The ink field is how the light theme gets weight.** The one block that carries
+a screen is painted in `ink`, so in the light theme the page has a dark thing on
+it rather than one more white rectangle, and the accent has somewhere to live
+that is not grey. In the dark theme `ink` sits a step above `surface`, so the
+same block still lifts off the ground.
 
 ## Type
 
@@ -96,8 +110,11 @@ in stage 2 is the extreme case of the same rule.
   exercise on the day's card carries its photograph from the private bucket,
   signed in one batch. Three of the catalogue's exercises have no match in the
   open set and show a drawn mark, never a broken frame.
-- **The step bars** (`src/components/ui/steps.tsx`). The same strokes, counting
-  the first-run flow.
+- **The letter of the workout** (`src/components/ui/workout-badge.tsx`). A, B or
+  C in a filled block, ember on the ink field and ink on the page ground. It is
+  the workout's identity everywhere it appears.
+- **The step bars** (`src/components/ui/steps.tsx`). Strokes counting the
+  first-run flow.
 - **The icon block** (`src/components/ui/icon-badge.tsx`). A drawn icon on a
   square. It replaces illustration, which this world does not have.
 

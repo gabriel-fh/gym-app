@@ -14,6 +14,10 @@
     --color-accent: 255 79 31;
     --color-accent-fill: 217 59 18;
     --color-on-accent: 255 246 242;
+    --color-ink: 16 17 19;
+    --color-ink-muted: 36 39 44;
+    --color-on-ink: 243 241 234;
+    --color-on-ink-muted: 154 156 161;
     --color-danger: 180 35 24;
     --color-success: 21 112 74;
   }
@@ -28,6 +32,10 @@
     --color-accent: 255 79 31;
     --color-accent-fill: 217 59 18;
     --color-on-accent: 255 246 242;
+    --color-ink: 32 35 41;
+    --color-ink-muted: 42 46 53;
+    --color-on-ink: 243 241 234;
+    --color-on-ink-muted: 154 156 161;
     --color-danger: 255 138 122;
     --color-success: 95 191 139;
   }
