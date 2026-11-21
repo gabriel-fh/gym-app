@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { usePhases } from '@/features/progress/use-phases';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
 import type { Record_ } from '@/features/progress/model';
@@ -62,6 +63,7 @@ export default function ProgressScreen() {
   const colors = useThemeColors();
   const progress = useProgress(session?.user.id);
   const profile = useProfile(session?.user.id, progress.data?.phase?.id ?? null);
+  const phases = usePhases(session?.user.id);
 
   const [picked, setPicked] = useState<number | null>(null);
   const [movement, setMovement] = useState<string | null>(null);
@@ -318,6 +320,58 @@ export default function ProgressScreen() {
             </View>
           </>
         ) : null}
+      </View>
+
+      <View className="gap-3">
+        <View className="gap-0.5">
+          <Label>{strings.progress.phases}</Label>
+          <Caption>{strings.progress.phasesHint}</Caption>
+        </View>
+
+        <View className="gap-1 rounded-lg bg-surface px-4 py-2">
+          {(phases.data ?? []).map((phase) => (
+            <View key={phase.id} className="flex-row items-center gap-3 py-2.5">
+              <View
+                style={{ width: 34, height: 34, borderRadius: 8 }}
+                className={`items-center justify-center ${
+                  phase.status === 'active' ? 'bg-accent-fill' : 'bg-background'
+                }`}
+              >
+                <Text
+                  style={{ fontSize: typeScale.caption.size, fontVariant: ['tabular-nums'] }}
+                  className={`font-bold ${
+                    phase.status === 'active' ? 'text-on-accent' : 'text-text'
+                  }`}
+                >
+                  {phase.number}
+                </Text>
+              </View>
+
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Body numberOfLines={1} className="font-medium">
+                  {phase.name}
+                </Body>
+                <Caption numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
+                  {`${strings.progress.phaseRange
+                    .replace('%s', format(fromLocalDate(phase.startsOn), 'dd/MM'))
+                    .replace('%s', format(fromLocalDate(phase.endsOn), 'dd/MM'))} · ${
+                    phase.done === 1
+                      ? strings.progress.phaseDoneOne
+                      : strings.progress.phaseDone.replace('%s', String(phase.done))
+                  }`}
+                </Caption>
+              </View>
+
+              <Caption>
+                {phase.status === 'active'
+                  ? strings.progress.phaseActive
+                  : phase.status === 'scheduled'
+                    ? strings.progress.phaseScheduled
+                    : strings.progress.phaseDoneLabel}
+              </Caption>
+            </View>
+          ))}
+        </View>
       </View>
 
       <View className="gap-3">
