@@ -1,8 +1,8 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
+import { Back } from '@/components/ui/back';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
@@ -72,21 +72,6 @@ function Row({
         <Caption>{UNIT[item.unit] ?? item.unit}</Caption>
       </View>
     </View>
-  );
-}
-
-function Back() {
-  const colors = useThemeColors();
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={strings.common.back}
-      onPress={() => router.back()}
-      className="-ml-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
-    >
-      <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
-    </Pressable>
   );
 }
 

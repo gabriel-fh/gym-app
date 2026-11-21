@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { resolveImagePaths, signExerciseImages } from '@/features/exercises/media';
+import { weekInForce } from '@/features/phase/model';
 import {
   daysBetween,
   calendarWeek,
@@ -67,6 +68,8 @@ export type Today = {
   weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
+  /** Workouts finished in this calendar week, whole or in part. */
+  weekDone: number;
   daysLeft: number | null;
   started: boolean;
   item: TodayItem | null;
@@ -189,6 +192,7 @@ export function useToday(userId: string | undefined) {
           week: dates.map((date) => ({ date, kind: 'rest' as Enums<'day_kind'>, code: null })),
           weekWorkouts: [],
           weekNumber: null,
+          weekDone: 0,
           daysLeft: null,
           started: false,
           item: null,
@@ -198,9 +202,21 @@ export function useToday(userId: string | undefined) {
       const elapsed = daysBetween(program.starts_on, localDate);
       const started = elapsed >= 0;
       const weekNumber = started
-        ? Math.min(program.weeks, Math.floor(elapsed / 7) + 1 + program.week_offset)
+        ? weekInForce({
+            elapsedDays: elapsed,
+            weeks: program.weeks,
+            weekOffset: program.week_offset,
+          })
         : null;
       const daysLeft = daysBetween(localDate, program.ends_on);
+
+      const { count: weekDone } = await supabase
+        .from('sessions')
+        .select('id', { count: 'exact', head: true })
+        .eq('program_id', program.id)
+        .in('status', ['completed', 'partial'])
+        .gte('local_date', dates[0])
+        .lte('local_date', dates[dates.length - 1]);
 
       const { data: weekly } = await supabase
         .from('program_schedule')
@@ -261,7 +277,17 @@ export function useToday(userId: string | undefined) {
           }
         : null;
 
-      return { localDate, program, week, weekWorkouts, weekNumber, daysLeft, started, item };
+      return {
+        localDate,
+        program,
+        week,
+        weekWorkouts,
+        weekNumber,
+        weekDone: weekDone ?? 0,
+        daysLeft,
+        started,
+        item,
+      };
     },
   });
 }
