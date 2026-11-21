@@ -101,11 +101,14 @@ export const typeScale = {
 export const minTouchTarget = 56;
 
 /**
- * The frosted bar floats over the page, so a screen ends this far above its own end.
- * The device's own bottom inset is added on top of this, both on the bar and on the
- * page, because the bar sits over the gesture area.
+ * The tab bar floats: it clears the bottom edge and both sides. A page ends
+ * `tabBarHeight` above its own end, and the device's bottom inset is added on top of
+ * that, both under the bar and under the page.
  */
-export const tabBarHeight = 80;
+export const tabBarRowHeight = 62;
+export const tabBarGap = 12;
+export const tabBarInset = 16;
+export const tabBarHeight = tabBarRowHeight + tabBarGap;
 
 export function toRgbTriplet(hex: string): string {
   const value = hex.replace('#', '');
