@@ -23,9 +23,9 @@ Branch `etapa-0/fundacao`.
 - [x] ESLint, Prettier, Jest, React Native Testing Library
 - [x] CI com lint, typecheck, testes e gitleaks; hook de pre-commit
 - [x] Projeto EAS criado, `eas.json` com os perfis de desenvolvimento e produção
-- [ ] Repositório privado no GitHub
-- [ ] Build de desenvolvimento rodando no emulador
-- [ ] Transição do splash para o app conferida em captura de tela
+- [x] Repositório privado no GitHub
+- [x] Build de desenvolvimento rodando no emulador
+- [x] Tema claro e escuro conferidos em captura de tela no emulador
 
 ## Etapa 1: dados e conta
 
