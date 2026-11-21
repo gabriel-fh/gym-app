@@ -66,3 +66,39 @@ export function isoWeekday(value: LocalDate): number {
   const day = fromLocalDate(value).getDay();
   return day === 0 ? 7 : day;
 }
+
+/** The first day of the month this date falls in. */
+export function startOfMonth(value: LocalDate): LocalDate {
+  return `${value.slice(0, 8)}01`;
+}
+
+/**
+ * The same day-of-month a number of months away, clamped to the last day when the
+ * target month is shorter: a step back from 31 March lands on 28 February, not on
+ * 3 March, which is what `Date` would do on its own.
+ */
+export function addMonths(value: LocalDate, months: number): LocalDate {
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7)) - 1 + months;
+  const day = dayOfMonth(value);
+
+  const target = new Date(year, month, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+
+  return toLocalDate(new Date(target.getFullYear(), target.getMonth(), Math.min(day, lastDay)));
+}
+
+/**
+ * Every date the month's grid shows, Sunday first and in whole weeks, so the days
+ * either side of the month still fill their row. Always six rows: a grid that changes
+ * height from month to month moves everything under it.
+ */
+export function calendarMonth(value: LocalDate): LocalDate[] {
+  const first = startOfWeek(startOfMonth(value));
+  return Array.from({ length: 42 }, (_, index) => addDays(first, index));
+}
+
+/** `2026-03`, the key a month is cached and compared by. */
+export function monthKey(value: LocalDate): string {
+  return value.slice(0, 7);
+}

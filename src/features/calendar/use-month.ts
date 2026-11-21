@@ -1,0 +1,200 @@
+import { useQuery } from '@tanstack/react-query';
+
+import {
+  calendarMonth,
+  isoWeekday,
+  localDateToday,
+  monthKey,
+  startOfMonth,
+  type LocalDate,
+} from '@/lib/local-date';
+import { supabase } from '@/lib/supabase';
+import type { Enums } from '@/types/database';
+
+/**
+ * What a day of the month turned out to be. The plan says what was owed and the
+ * sessions say what happened, so a day is never read from one of them alone.
+ */
+export type DayOutcome =
+  /** The phase asked for a workout and it was finished. */
+  | 'done'
+  /** It was started and closed early. */
+  | 'partial'
+  /** It was owed, the day has passed, and nothing was logged. */
+  | 'missed'
+  /** Still ahead. */
+  | 'planned'
+  /** The phase asks for nothing: a rest day, or active recovery. */
+  | 'rest'
+  /** Outside every phase. */
+  | 'off';
+
+export type MonthDay = {
+  date: LocalDate;
+  /** False for the days either side that only fill the first and last rows. */
+  inMonth: boolean;
+  outcome: DayOutcome;
+  isToday: boolean;
+  kind: Enums<'day_kind'> | null;
+  /** The letter of the workout the day asks for. */
+  code: string | null;
+  title: string | null;
+};
+
+export type Month = {
+  anchor: LocalDate;
+  days: MonthDay[];
+  done: number;
+  /** Workouts the phase asks for in this month, done or not. */
+  planned: number;
+};
+
+type ScheduleEntry = {
+  kind: Enums<'day_kind'>;
+  title: string | null;
+  program_workout_id: string | null;
+};
+
+function outcomeOf(
+  entry: ScheduleEntry | null,
+  status: Enums<'session_status'> | null,
+  date: LocalDate,
+  today: LocalDate,
+): DayOutcome {
+  if (status === 'completed') {
+    return 'done';
+  }
+
+  if (status === 'partial') {
+    return 'partial';
+  }
+
+  if (!entry) {
+    return 'off';
+  }
+
+  if (entry.kind !== 'workout') {
+    return 'rest';
+  }
+
+  return date < today ? 'missed' : 'planned';
+}
+
+/**
+ * The month with its dates and nothing else, which is what a month outside every phase
+ * really is. It is also what the screen draws while the query is in flight, so the
+ * grid never blinks out and back.
+ */
+export function emptyMonth(anchor: LocalDate): Month {
+  const today = localDateToday();
+  const first = startOfMonth(anchor);
+
+  return {
+    anchor,
+    days: calendarMonth(anchor).map((date) => ({
+      date,
+      inMonth: date.slice(0, 7) === first.slice(0, 7),
+      outcome: 'off' as const,
+      isToday: date === today,
+      kind: null,
+      code: null,
+      title: null,
+    })),
+    done: 0,
+    planned: 0,
+  };
+}
+
+/**
+ * One month of the calendar: what each day asked for and what came of it. A day can
+ * depart from the weekly pattern, so an exception on the date wins over the weekday.
+ */
+export function useMonth(userId: string | undefined, anchor: LocalDate) {
+  const today = localDateToday();
+  const first = startOfMonth(anchor);
+
+  return useQuery<Month>({
+    queryKey: ['month', userId, monthKey(anchor)],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const dates = calendarMonth(anchor);
+      const from = dates[0];
+      const to = dates[dates.length - 1];
+
+      const { data: programs } = await supabase
+        .from('programs')
+        .select('id, starts_on, ends_on')
+        .lte('starts_on', to)
+        .gte('ends_on', from)
+        .order('starts_on', { ascending: true });
+
+      const ids = (programs ?? []).map((row) => row.id);
+
+      const [schedule, overrides, workouts, sessions] = await Promise.all([
+        ids.length
+          ? supabase
+              .from('program_schedule')
+              .select('program_id, weekday, kind, title, program_workout_id')
+              .in('program_id', ids)
+          : Promise.resolve({ data: [] }),
+        ids.length
+          ? supabase
+              .from('program_schedule_overrides')
+              .select('program_id, on_date, kind, title, program_workout_id')
+              .in('program_id', ids)
+              .gte('on_date', from)
+              .lte('on_date', to)
+          : Promise.resolve({ data: [] }),
+        ids.length
+          ? supabase.from('program_workouts').select('id, code').in('program_id', ids)
+          : Promise.resolve({ data: [] }),
+        supabase
+          .from('sessions')
+          .select('local_date, status')
+          .gte('local_date', from)
+          .lte('local_date', to)
+          .neq('status', 'discarded'),
+      ]);
+
+      const codes = new Map((workouts.data ?? []).map((row) => [row.id, row.code]));
+      const byDate = new Map((sessions.data ?? []).map((row) => [row.local_date, row.status]));
+
+      const days: MonthDay[] = dates.map((date) => {
+        const program = (programs ?? []).find(
+          (row) => row.starts_on <= date && date <= row.ends_on,
+        );
+
+        const weekday = isoWeekday(date);
+
+        const entry: ScheduleEntry | null = program
+          ? ((overrides.data ?? []).find(
+              (row) => row.program_id === program.id && row.on_date === date,
+            ) ??
+            (schedule.data ?? []).find(
+              (row) => row.program_id === program.id && row.weekday === weekday,
+            ) ??
+            null)
+          : null;
+
+        return {
+          date,
+          inMonth: date.slice(0, 7) === first.slice(0, 7),
+          outcome: outcomeOf(entry, byDate.get(date) ?? null, date, today),
+          isToday: date === today,
+          kind: entry?.kind ?? null,
+          code: entry?.program_workout_id ? (codes.get(entry.program_workout_id) ?? null) : null,
+          title: entry?.title ?? null,
+        };
+      });
+
+      const inMonth = days.filter((day) => day.inMonth);
+
+      return {
+        anchor,
+        days,
+        done: inMonth.filter((day) => day.outcome === 'done' || day.outcome === 'partial').length,
+        planned: inMonth.filter((day) => day.kind === 'workout').length,
+      };
+    },
+  });
+}

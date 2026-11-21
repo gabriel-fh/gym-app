@@ -45,3 +45,32 @@ export async function signExerciseImages(
 
   return Object.fromEntries(pairs);
 }
+
+/**
+ * The path each movement's picture should actually be read from: mine when I replaced
+ * it, the seeded one otherwise. The override is a row of its own, so the catalog is
+ * never written to and the original picture is always there to fall back on.
+ */
+export async function resolveImagePaths(
+  exercises: readonly { exerciseId: string; imagePath: string | null }[],
+): Promise<Record<string, string | null>> {
+  const ids = Array.from(new Set(exercises.map((entry) => entry.exerciseId)));
+  const resolved: Record<string, string | null> = Object.fromEntries(
+    exercises.map((entry) => [entry.exerciseId, entry.imagePath]),
+  );
+
+  if (ids.length === 0) {
+    return resolved;
+  }
+
+  const { data } = await supabase
+    .from('exercise_images')
+    .select('exercise_id, image_path')
+    .in('exercise_id', ids);
+
+  for (const row of data ?? []) {
+    resolved[row.exercise_id] = row.image_path;
+  }
+
+  return resolved;
+}

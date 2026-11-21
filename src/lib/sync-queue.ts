@@ -25,6 +25,7 @@ export const syncTableSchema = z.enum([
   'issues',
   'phase_notes',
   'exercise_notes',
+  'exercise_images',
   'day_changes',
   'profiles',
 ]);

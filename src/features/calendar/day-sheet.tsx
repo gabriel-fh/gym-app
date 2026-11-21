@@ -1,0 +1,255 @@
+import {
+  BottomSheetBackdrop,
+  BottomSheetModal,
+  BottomSheetTextInput,
+  BottomSheetView,
+  type BottomSheetBackdropProps,
+} from '@gorhom/bottom-sheet';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { forwardRef, useCallback, useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { Button } from '@/components/ui/button';
+import { Body, Caption, Headline, Label } from '@/components/ui/typography';
+import { WorkoutBadge } from '@/components/ui/workout-badge';
+import { fromLocalDate, localDateToday, type LocalDate } from '@/lib/local-date';
+import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
+import { radius, typeScale } from '@/theme/tokens';
+
+import { HabitRow } from './habit-row';
+import type { Day } from './use-day';
+
+type Props = {
+  date: LocalDate | null;
+  day: Day | undefined;
+  onMarkDone: () => void;
+  onHabit: (habitId: string, count: number) => void;
+  onWeight: (weightKg: number | null) => void;
+  onAssessment: (kind: 'initial' | 'final') => void;
+  onDismiss: () => void;
+};
+
+function title(date: LocalDate): string {
+  const written = format(fromLocalDate(date), "EEEE, d 'de' MMMM", { locale: ptBR });
+  return written.charAt(0).toUpperCase() + written.slice(1);
+}
+
+/**
+ * The habits of the phase on this day. The counts are held here and written as they
+ * change, so a pip fills under the thumb instead of waiting for the server to agree.
+ */
+function Habits({
+  habits,
+  onHabit,
+}: {
+  habits: Day['habits'];
+  onHabit: (habitId: string, count: number) => void;
+}) {
+  const [counts, setCounts] = useState<Record<string, number>>(() =>
+    Object.fromEntries(habits.map((habit) => [habit.id, habit.count])),
+  );
+
+  return (
+    <View className="gap-3">
+      <Label>{strings.calendar.habits}</Label>
+
+      <View className="gap-1 rounded-md bg-surface-muted px-4 py-1">
+        {habits.map((habit) => (
+          <HabitRow
+            key={habit.id}
+            habit={habit}
+            count={counts[habit.id] ?? habit.count}
+            onChange={(count) => {
+              setCounts((current) => ({ ...current, [habit.id]: count }));
+              onHabit(habit.id, count);
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * What the scale said, on the date it said it. It lives in the day and not in the
+ * profile because a weight is a reading with a date on it, and the profile only ever
+ * shows the last one.
+ */
+function Weight({
+  weightKg,
+  onWeight,
+}: {
+  weightKg: number | null;
+  onWeight: (weightKg: number | null) => void;
+}) {
+  const colors = useThemeColors();
+  const [text, setText] = useState(weightKg === null ? '' : String(weightKg));
+
+  const commit = (typed: string) => {
+    const clean = typed.replace(/[^0-9.,]/g, '').replace(',', '.');
+    setText(clean);
+
+    const parsed = clean.trim() === '' ? null : Number(clean);
+
+    if (parsed !== null && !Number.isFinite(parsed)) {
+      return;
+    }
+
+    if (parsed === null && weightKg === null) {
+      return;
+    }
+
+    onWeight(parsed);
+  };
+
+  return (
+    <View className="gap-3">
+      <Label>{strings.calendar.body}</Label>
+
+      <View className="flex-row items-center gap-3 rounded-md bg-surface-muted px-4 py-2">
+        <Body className="flex-1">{strings.calendar.weight}</Body>
+
+        <BottomSheetTextInput
+          value={text}
+          onChangeText={commit}
+          keyboardType="decimal-pad"
+          accessibilityLabel={strings.calendar.weight}
+          style={{
+            width: 76,
+            height: 44,
+            borderRadius: radius.sm,
+            backgroundColor: colors.background,
+            color: colors.text,
+            textAlign: 'center',
+            fontSize: typeScale.body.size,
+          }}
+        />
+
+        <View style={{ width: 24 }}>
+          <Caption>{strings.calendar.weightUnit}</Caption>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * One day of the month, opened from its cell: what the phase asked of it, what came of
+ * it, and the one action a past day still accepts. A workout that happened and was
+ * never logged is still a workout that happened.
+ */
+export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
+  { date, day, onMarkDone, onHabit, onWeight, onAssessment, onDismiss },
+  ref,
+) {
+  const colors = useThemeColors();
+
+  const backdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop
+        {...props}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        opacity={0.4}
+        pressBehavior="close"
+      />
+    ),
+    [],
+  );
+
+  const past = date !== null && date < localDateToday();
+  const owed = day?.kind === 'workout' && day.workout !== null;
+  const canMark = past && owed && !day?.session;
+
+  return (
+    <BottomSheetModal
+      ref={ref}
+      onDismiss={onDismiss}
+      enablePanDownToClose
+      backdropComponent={backdrop}
+      backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radius.lg }}
+      handleIndicatorStyle={{ backgroundColor: colors.border }}
+    >
+      <BottomSheetView>
+        <View className="gap-5 px-5 pb-10 pt-2">
+          <Headline>{date ? title(date) : ''}</Headline>
+
+          {day?.workout ? (
+            <View className="flex-row items-center gap-4">
+              <WorkoutBadge code={day.workout.code} size={44} today={day.session !== null} />
+
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Body numberOfLines={2} className="font-medium">
+                  {day.workout.name}
+                </Body>
+                <Caption style={{ fontVariant: ['tabular-nums'] }}>
+                  {strings.calendar.dayPlanned
+                    .replace('%s', String(day.workout.exercises))
+                    .replace('%s', String(day.workout.estimatedMinutes ?? 0))}
+                </Caption>
+              </View>
+            </View>
+          ) : day?.kind ? (
+            <Body>{day.title ?? strings.calendar.dayRest}</Body>
+          ) : (
+            <Caption>{strings.calendar.dayNothing}</Caption>
+          )}
+
+          {day?.session ? (
+            <View className="gap-1.5 rounded-md bg-surface-muted p-4">
+              <Label>
+                {day.session.status === 'completed'
+                  ? strings.calendar.dayDone
+                  : strings.calendar.dayPartial}
+              </Label>
+              <Caption style={{ fontVariant: ['tabular-nums'] }}>
+                {strings.calendar.dayResult
+                  .replace('%s', String(day.session.setsDone))
+                  .replace('%s', String(day.session.minutes ?? 0))}
+              </Caption>
+              {day.session.notes ? <Body>{day.session.notes}</Body> : null}
+            </View>
+          ) : null}
+
+          {day?.assessmentKind ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onAssessment(day.assessmentKind as 'initial' | 'final')}
+              className="flex-row items-center gap-3 rounded-md bg-surface-muted px-4 py-3.5 active:opacity-70"
+            >
+              <MaterialCommunityIcons
+                name="clipboard-text-outline"
+                size={20}
+                color={colors.textMuted}
+              />
+              <Body className="flex-1 font-medium">
+                {day.assessmentKind === 'final'
+                  ? strings.assessment.final
+                  : strings.assessment.initial}
+              </Body>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
+
+          {day && past ? (
+            <Weight key={date ?? 'none'} weightKg={day.weightKg} onWeight={onWeight} />
+          ) : null}
+
+          {day && day.habits.length > 0 ? (
+            <Habits key={date ?? 'none'} habits={day.habits} onHabit={onHabit} />
+          ) : null}
+
+          {canMark ? (
+            <View className="gap-2">
+              <Button label={strings.calendar.markDone} icon="check" onPress={onMarkDone} />
+              <Caption className="text-center">{strings.calendar.markHint}</Caption>
+            </View>
+          ) : null}
+        </View>
+      </BottomSheetView>
+    </BottomSheetModal>
+  );
+});

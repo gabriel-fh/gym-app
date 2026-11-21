@@ -47,6 +47,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-secure-store',
     'expo-audio',
     [
+      'expo-image-picker',
+      {
+        photosPermission:
+          'Para trocar a foto de um exercício pela sua, o app precisa abrir as suas fotos.',
+      },
+    ],
+    [
       'expo-font',
       {
         // Embedded in the binary, so the first frame never shows a fallback face.

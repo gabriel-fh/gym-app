@@ -1,0 +1,173 @@
+import {
+  buildWeeks,
+  historiesOf,
+  normalise,
+  recordsOf,
+  shortLabels,
+  streakOf,
+  type SetReading,
+} from './model';
+
+const PHASE = { startsOn: '2026-11-23', endsOn: '2026-12-18', weeks: 4 };
+// Monday, Tuesday, Wednesday, Thursday, Friday.
+const WEEKDAYS = [1, 2, 3, 4, 5];
+
+describe('buildWeeks', () => {
+  it('counts only the days the phase actually covers', () => {
+    const weeks = buildWeeks(PHASE, WEEKDAYS, new Set(['2026-11-23', '2026-11-24']));
+
+    expect(weeks).toHaveLength(4);
+    expect(weeks[0]).toMatchObject({ number: 1, from: '2026-11-23', planned: 5, done: 2 });
+    // The phase ends on a Friday, so the last week owes five and not seven days of its own.
+    expect(weeks[3]).toMatchObject({ number: 4, to: '2026-12-18', planned: 5, done: 0 });
+  });
+
+  it('leaves out a week the phase never reaches', () => {
+    const short = { startsOn: '2026-11-23', endsOn: '2026-11-27', weeks: 4 };
+
+    expect(buildWeeks(short, WEEKDAYS, new Set())).toHaveLength(1);
+  });
+});
+
+describe('streakOf', () => {
+  it('counts the days in a row that were owed and done', () => {
+    const done = new Set(['2026-11-25', '2026-11-26', '2026-11-27']);
+
+    expect(streakOf('2026-11-27', WEEKDAYS, done)).toBe(3);
+  });
+
+  it('does not break on a day the phase asked nothing of', () => {
+    // 28 and 29 November 2026 are the Saturday and the Sunday.
+    const done = new Set(['2026-11-27', '2026-11-30']);
+
+    expect(streakOf('2026-11-30', WEEKDAYS, done)).toBe(2);
+  });
+
+  it('does not break on a today that is still open', () => {
+    const done = new Set(['2026-11-25', '2026-11-26']);
+
+    expect(streakOf('2026-11-27', WEEKDAYS, done)).toBe(2);
+  });
+
+  it('breaks on a day that was owed and never came', () => {
+    const done = new Set(['2026-11-24', '2026-11-26']);
+
+    expect(streakOf('2026-11-26', WEEKDAYS, done)).toBe(1);
+  });
+});
+
+describe('recordsOf', () => {
+  const set = (over: Partial<SetReading>): SetReading => ({
+    exerciseId: 'a',
+    name: 'Barra pronada',
+    reps: null,
+    seconds: null,
+    addedLoadKg: null,
+    at: '2026-11-23',
+    ...over,
+  });
+
+  it('keeps the best set of each movement', () => {
+    const records = recordsOf([
+      set({ reps: 3 }),
+      set({ reps: 6, at: '2026-11-25' }),
+      set({ reps: 4, at: '2026-11-27' }),
+    ]);
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ best: 6, unit: 'reps', at: '2026-11-25' });
+  });
+
+  it('measures a held movement in seconds', () => {
+    const records = recordsOf([set({ exerciseId: 'b', name: 'Prancha', seconds: 45 })]);
+
+    expect(records[0]).toMatchObject({ unit: 'seconds', best: 45 });
+  });
+
+  it('falls back to the load only when nothing else was counted', () => {
+    const records = recordsOf([
+      set({ exerciseId: 'c', name: 'Peso extra', addedLoadKg: 8 }),
+      set({ exerciseId: 'd', name: 'Barra com peso', reps: 5, addedLoadKg: 10 }),
+    ]);
+
+    expect(records.find((r) => r.exerciseId === 'c')).toMatchObject({ unit: 'kg', best: 8 });
+    expect(records.find((r) => r.exerciseId === 'd')).toMatchObject({ unit: 'reps', best: 5 });
+  });
+
+  it('ignores a set with nothing measured in it', () => {
+    expect(recordsOf([set({})])).toHaveLength(0);
+  });
+});
+
+describe('shortLabels', () => {
+  it('cuts the name at the qualifier', () => {
+    expect(shortLabels(['Barra pronada, barra reta'])).toEqual(['Barra pronada']);
+  });
+
+  it('keeps two that would collide apart by the initial of what differs', () => {
+    expect(shortLabels(['Hand grip, mão direita', 'Hand grip, mão esquerda'])).toEqual([
+      'Hand grip D',
+      'Hand grip E',
+    ]);
+  });
+
+  it('leaves a name with no qualifier alone', () => {
+    expect(shortLabels(['Prancha', 'Flexões'])).toEqual(['Prancha', 'Flexões']);
+  });
+});
+
+describe('normalise', () => {
+  it('puts each spoke against its own ceiling', () => {
+    expect(normalise([5, 45], [10, 60])).toEqual([0.5, 0.75]);
+  });
+
+  it('reads a missing measurement as nothing, not as a full spoke', () => {
+    expect(normalise([null, 30], [10, 60])).toEqual([0, 0.5]);
+  });
+
+  it('never divides by a ceiling of zero', () => {
+    expect(normalise([0], [0])).toEqual([0]);
+  });
+});
+
+describe('historiesOf', () => {
+  const set = (over: Partial<SetReading>): SetReading => ({
+    exerciseId: 'a',
+    name: 'Barra pronada',
+    reps: null,
+    seconds: null,
+    addedLoadKg: null,
+    at: '2026-11-23',
+    ...over,
+  });
+
+  it('keeps one point per day, the best set of that day', () => {
+    const [history] = historiesOf([
+      set({ reps: 2 }),
+      set({ reps: 5 }),
+      set({ reps: 3 }),
+    ]);
+
+    expect(history.points).toEqual([{ date: '2026-11-23', value: 5 }]);
+  });
+
+  it('puts the days in order, oldest first', () => {
+    const [history] = historiesOf([
+      set({ reps: 6, at: '2026-11-27' }),
+      set({ reps: 2, at: '2026-11-23' }),
+      set({ reps: 4, at: '2026-11-25' }),
+    ]);
+
+    expect(history.points.map((point) => point.value)).toEqual([2, 4, 6]);
+  });
+
+  it('gives each movement its own line', () => {
+    const histories = historiesOf([
+      set({ reps: 5 }),
+      set({ exerciseId: 'b', name: 'Prancha', seconds: 40 }),
+    ]);
+
+    expect(histories).toHaveLength(2);
+    expect(histories.find((h) => h.exerciseId === 'b')).toMatchObject({ unit: 'seconds' });
+  });
+});

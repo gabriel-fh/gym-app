@@ -1,0 +1,155 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { localDateToday, type LocalDate } from '@/lib/local-date';
+import { supabase } from '@/lib/supabase';
+
+import {
+  buildWeeks,
+  historiesOf,
+  recordsOf,
+  streakOf,
+  type History,
+  type Record_,
+  type SetReading,
+  type Week,
+} from './model';
+
+export type Progress = {
+  phase: { id: string; name: string; startsOn: LocalDate; endsOn: LocalDate } | null;
+  weeks: Week[];
+  streak: number;
+  records: Record_[];
+  /** One line per movement, for the exercise chart. */
+  histories: History[];
+  /** What the scale said through the phase, oldest first. */
+  weights: { date: LocalDate; value: number }[];
+  /** Workouts done in the phase, and workouts the phase asks for. */
+  done: number;
+  planned: number;
+};
+
+const EMPTY: Progress = {
+  phase: null,
+  weeks: [],
+  streak: 0,
+  records: [],
+  histories: [],
+  weights: [],
+  done: 0,
+  planned: 0,
+};
+
+/**
+ * What the phase has amounted to so far. Everything is read from what was logged, not
+ * from a running total kept somewhere: a count that is stored can drift from the sets
+ * it claims to count, and the sets are the thing that happened.
+ */
+export function useProgress(userId: string | undefined) {
+  const today = localDateToday();
+
+  return useQuery<Progress>({
+    queryKey: ['progress', userId, today],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const { data: program } = await supabase
+        .from('programs')
+        .select('id, name, starts_on, ends_on, weeks')
+        .in('status', ['scheduled', 'active'])
+        .order('starts_on', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!program) {
+        return EMPTY;
+      }
+
+      const [schedule, sessions, body] = await Promise.all([
+        supabase
+          .from('program_schedule')
+          .select('weekday, kind')
+          .eq('program_id', program.id)
+          .eq('kind', 'workout'),
+        supabase
+          .from('sessions')
+          .select('id, local_date')
+          .eq('program_id', program.id)
+          .in('status', ['completed', 'partial']),
+        supabase
+          .from('body_metrics')
+          .select('local_date, weight_kg')
+          .gte('local_date', program.starts_on)
+          .lte('local_date', program.ends_on)
+          .order('local_date', { ascending: true }),
+      ]);
+
+      const weekdays = (schedule.data ?? []).map((row) => row.weekday);
+      const doneDates = new Set((sessions.data ?? []).map((row) => row.local_date));
+      const sessionIds = (sessions.data ?? []).map((row) => row.id);
+      const dateOf = new Map((sessions.data ?? []).map((row) => [row.id, row.local_date]));
+
+      let sets: SetReading[] = [];
+
+      if (sessionIds.length > 0) {
+        const { data: exercises } = await supabase
+          .from('session_exercises')
+          .select('id, session_id, exercise_id, exercises(name)')
+          .in('session_id', sessionIds);
+
+        const rows = exercises ?? [];
+        const ids = rows.map((row) => row.id);
+
+        if (ids.length > 0) {
+          const { data: logs } = await supabase
+            .from('set_logs')
+            .select('session_exercise_id, reps, seconds, added_load_kg')
+            .in('session_exercise_id', ids);
+
+          const byId = new Map(rows.map((row) => [row.id, row]));
+
+          sets = (logs ?? []).flatMap((log) => {
+            const exercise = byId.get(log.session_exercise_id);
+
+            if (!exercise) {
+              return [];
+            }
+
+            return [
+              {
+                exerciseId: exercise.exercise_id,
+                name: exercise.exercises?.name ?? '',
+                reps: log.reps,
+                seconds: log.seconds,
+                addedLoadKg: log.added_load_kg === null ? null : Number(log.added_load_kg),
+                at: dateOf.get(exercise.session_id) ?? today,
+              },
+            ];
+          });
+        }
+      }
+
+      const weeks = buildWeeks(
+        { startsOn: program.starts_on, endsOn: program.ends_on, weeks: program.weeks },
+        weekdays,
+        doneDates,
+      );
+
+      return {
+        phase: {
+          id: program.id,
+          name: program.name,
+          startsOn: program.starts_on,
+          endsOn: program.ends_on,
+        },
+        weeks,
+        streak: streakOf(today, weekdays, doneDates),
+        records: recordsOf(sets),
+        histories: historiesOf(sets),
+        weights: (body.data ?? []).flatMap((row) =>
+          row.weight_kg === null ? [] : [{ date: row.local_date, value: Number(row.weight_kg) }],
+        ),
+        done: weeks.reduce((total, week) => total + week.done, 0),
+        planned: weeks.reduce((total, week) => total + week.planned, 0),
+      };
+    },
+  });
+}

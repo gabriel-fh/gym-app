@@ -1,0 +1,189 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
+
+import { Screen } from '@/components/ui/screen';
+import { Body, Caption, Label } from '@/components/ui/typography';
+import { useSession } from '@/features/auth/session-provider';
+import { queueResult } from '@/features/assessment/persist';
+import { useAssessment, type AssessmentItem } from '@/features/assessment/use-assessment';
+import { localDateToday } from '@/lib/local-date';
+import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
+import { typeScale } from '@/theme/tokens';
+import type { Enums } from '@/types/database';
+
+const UNIT: Record<string, string> = {
+  reps: strings.assessment.unitReps,
+  seconds: strings.assessment.unitSeconds,
+  kg: strings.assessment.unitKg,
+};
+
+/** Only the digits, and only one decimal point: the column holds two decimals. */
+function clean(text: string): string {
+  const digits = text.replace(/[^0-9.,]/g, '').replace(',', '.');
+  const [whole, ...rest] = digits.split('.');
+  return rest.length > 0 ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
+}
+
+function Row({
+  item,
+  value,
+  onChange,
+  onCommit,
+}: {
+  item: AssessmentItem;
+  value: string;
+  onChange: (text: string) => void;
+  onCommit: () => void;
+}) {
+  const colors = useThemeColors();
+
+  return (
+    <View className="flex-row items-center gap-3 py-1.5">
+      <Body numberOfLines={2} className="min-w-0 flex-1">
+        {item.label}
+      </Body>
+
+      <TextInput
+        value={value}
+        // Written as it is typed, not on blur: leaving by the back gesture never blurs
+        // a field on Android, and the last number measured is the one most easily lost.
+        onChangeText={(text) => onChange(clean(text))}
+        onBlur={onCommit}
+        keyboardType="decimal-pad"
+        returnKeyType="done"
+        placeholder=""
+        accessibilityLabel={item.label}
+        style={{
+          width: 76,
+          height: 44,
+          fontSize: typeScale.body.size,
+          color: colors.text,
+          textAlign: 'center',
+          fontVariant: ['tabular-nums'],
+        }}
+        className="rounded-sm bg-background font-sans"
+      />
+
+      {/* A fixed width, so every field in the column starts at the same place. */}
+      <View style={{ width: 34 }}>
+        <Caption>{UNIT[item.unit] ?? item.unit}</Caption>
+      </View>
+    </View>
+  );
+}
+
+function Back() {
+  const colors = useThemeColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.common.back}
+      onPress={() => router.back()}
+      className="-ml-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+    >
+      <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
+    </Pressable>
+  );
+}
+
+/**
+ * The measurements that open and close a phase. It is its own screen, not a sheet:
+ * ten maximum tests with a rest between them is a sitting of its own, and typing is
+ * allowed here in a way it never is between sets.
+ */
+export default function AssessmentScreen() {
+  const { kind, program } = useLocalSearchParams<{ kind: string; program?: string }>();
+  const { session } = useSession();
+
+  const which = (kind === 'final' ? 'final' : 'initial') as Enums<'assessment_kind'>;
+  const assessment = useAssessment(session?.user.id, program ?? null, which);
+
+  const [draft, setDraft] = useState<Record<string, string>>({});
+
+  const data = assessment.data;
+  const title = which === 'final' ? strings.assessment.final : strings.assessment.initial;
+
+  const back = <Back />;
+
+  if (!assessment.isLoading && !data) {
+    return (
+      <Screen title={title} above={back}>
+        <Caption>{strings.assessment.missing}</Caption>
+      </Screen>
+    );
+  }
+
+  const shown = (item: AssessmentItem) =>
+    draft[item.key] ?? (item.value === null ? '' : String(item.value));
+
+  const commit = (item: AssessmentItem, typed?: string) => {
+    if (!session || !data) {
+      return;
+    }
+
+    const text = (typed ?? shown(item)).trim();
+    const parsed = text === '' ? null : Number(text);
+
+    if (parsed !== null && !Number.isFinite(parsed)) {
+      return;
+    }
+
+    // Touching a field and leaving it empty is not an answer, so it writes no row.
+    // Clearing one that had a number is, and that one goes through as null.
+    if (parsed === null && item.value === null) {
+      return;
+    }
+
+    queueResult({
+      userId: session.user.id,
+      programId: data.programId,
+      kind: data.kind,
+      itemKey: item.key,
+      unit: item.unit,
+      value: parsed,
+      date: localDateToday(),
+    });
+  };
+
+  return (
+    <Screen
+      above={back}
+      title={title}
+      subtitle={
+        data
+          ? strings.assessment.progress
+              .replace('%s', String(data.done))
+              .replace('%s', String(data.items.length))
+          : undefined
+      }
+    >
+      <Caption>{strings.assessment.hint}</Caption>
+
+      <View className="gap-1 rounded-lg bg-surface px-4 py-2">
+        {(data?.items ?? []).map((item) => (
+          <Row
+            key={item.key}
+            item={item}
+            value={shown(item)}
+            onChange={(text) => {
+              setDraft((current) => ({ ...current, [item.key]: text }));
+              commit(item, text);
+            }}
+            onCommit={() => commit(item)}
+          />
+        ))}
+      </View>
+
+      {data?.rules ? (
+        <View className="gap-2">
+          <Label>{strings.assessment.rules}</Label>
+          <Body>{data.rules}</Body>
+        </View>
+      ) : null}
+    </Screen>
+  );
+}

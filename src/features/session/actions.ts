@@ -130,6 +130,14 @@ export function editSet(
   }));
 }
 
+export function setImage(
+  draft: SessionDraft,
+  exerciseId: string,
+  imageUrl: string | null,
+): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({ ...entry, imageUrl }));
+}
+
 export function writeNote(draft: SessionDraft, exerciseId: string, note: string): SessionDraft {
   return replace(draft, exerciseId, (entry) => ({ ...entry, note }));
 }

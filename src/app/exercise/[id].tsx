@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,12 @@ import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
+import { SESSION_URL_SECONDS, signExerciseImages } from '@/features/exercises/media';
+import {
+  hasOwnImage,
+  replaceExerciseImage,
+  restoreExerciseImage,
+} from '@/features/exercises/replace-image';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { queueIssue } from '@/features/issues/persist';
 import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
@@ -90,6 +96,29 @@ export default function ExerciseScreen() {
   const [lastPress, setLastPress] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
   const [editing, setEditing] = useState<SetLog | null>(null);
+  const [swapping, setSwapping] = useState(false);
+  const [own, setOwn] = useState(false);
+
+  const userId = draft?.userId ?? null;
+  const catalogId = exercise?.exerciseId ?? null;
+
+  useEffect(() => {
+    if (!userId || !catalogId) {
+      return;
+    }
+
+    let alive = true;
+
+    void hasOwnImage(userId, catalogId).then((result) => {
+      if (alive) {
+        setOwn(result);
+      }
+    });
+
+    return () => {
+      alive = false;
+    };
+  }, [userId, catalogId]);
 
   const setSheet = useRef<BottomSheetModal | null>(null);
   const issueSheet = useRef<BottomSheetModal | null>(null);
@@ -125,6 +154,62 @@ export default function ExerciseScreen() {
       value,
       addedLoadKg: load > 0 ? load : null,
     });
+  };
+
+  const swapImage = async () => {
+    if (!draft || swapping) {
+      return;
+    }
+
+    setSwapping(true);
+
+    try {
+      const result = await replaceExerciseImage(draft.userId, exercise.exerciseId);
+
+      if (result.status === 'denied') {
+        Alert.alert(strings.session.replaceImage, strings.session.imageDenied);
+        return;
+      }
+
+      if (result.status === 'failed') {
+        Alert.alert(strings.session.replaceImage, strings.session.imageFailed);
+        return;
+      }
+
+      if (result.status === 'done') {
+        const signed = await signExerciseImages([result.path], SESSION_URL_SECONDS);
+        store.changeImage(exercise.id, signed[result.path] ?? null);
+        setOwn(true);
+      }
+    } finally {
+      setSwapping(false);
+    }
+  };
+
+  const restoreImage = async () => {
+    if (!draft || swapping) {
+      return;
+    }
+
+    setSwapping(true);
+
+    try {
+      const result = await restoreExerciseImage(draft.userId, exercise.exerciseId);
+
+      if (result.status === 'failed') {
+        Alert.alert(strings.session.restoreImage, strings.session.imageFailed);
+        return;
+      }
+
+      const signed = result.path
+        ? await signExerciseImages([result.path], SESSION_URL_SECONDS)
+        : {};
+
+      store.changeImage(exercise.id, result.path ? (signed[result.path] ?? null) : null);
+      setOwn(false);
+    } finally {
+      setSwapping(false);
+    }
   };
 
   const askSkip = () => {
@@ -342,14 +427,26 @@ export default function ExerciseScreen() {
             />
           </View>
 
-          <Button
-            label={strings.issues.title}
-            variant="ghost"
-            size="md"
-            fullWidth={false}
-            icon="flag-outline"
-            onPress={() => issueSheet.current?.present()}
-          />
+          <View className="flex-row items-center justify-between">
+            <Button
+              label={strings.issues.title}
+              variant="ghost"
+              size="md"
+              fullWidth={false}
+              icon="flag-outline"
+              onPress={() => issueSheet.current?.present()}
+            />
+
+            <Button
+              label={own ? strings.session.restoreImage : strings.session.replaceImage}
+              variant="ghost"
+              size="md"
+              fullWidth={false}
+              icon={own ? 'image-off-outline' : 'image-outline'}
+              loading={swapping}
+              onPress={() => void (own ? restoreImage() : swapImage())}
+            />
+          </View>
         </View>
       </AnimatedScrollView>
 

@@ -1,0 +1,201 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { isoWeekday, type LocalDate } from '@/lib/local-date';
+import { supabase } from '@/lib/supabase';
+import type { Enums } from '@/types/database';
+
+export type DayWorkout = {
+  id: string;
+  code: string;
+  name: string;
+  estimatedMinutes: number | null;
+  exercises: number;
+};
+
+export type DaySession = {
+  id: string;
+  status: Enums<'session_status'>;
+  setsDone: number;
+  minutes: number | null;
+  effort: number | null;
+  notes: string | null;
+};
+
+export type DayHabit = {
+  id: string;
+  name: string;
+  description: string | null;
+  /** How many times the phase asks for it in a day. */
+  min: number;
+  max: number;
+  minutes: number | null;
+  /** How many are in, for this date. */
+  count: number;
+};
+
+export type Day = {
+  date: LocalDate;
+  programId: string | null;
+  kind: Enums<'day_kind'> | null;
+  title: string | null;
+  notes: string | null;
+  workout: DayWorkout | null;
+  session: DaySession | null;
+  habits: DayHabit[];
+  /** Set when the phase's initial or final assessment falls on this date. */
+  assessmentKind: Enums<'assessment_kind'> | null;
+  /** What the scale said on this date, when it was asked. */
+  weightKg: number | null;
+};
+
+/**
+ * One date, opened from the calendar: what the phase asked of it and what came of it.
+ * The exception on the date wins over the weekly pattern, the same rule the month grid
+ * and the Hoje screen read by.
+ */
+export function useDay(userId: string | undefined, date: LocalDate | null) {
+  return useQuery<Day>({
+    queryKey: ['day', userId, date],
+    enabled: Boolean(userId && date),
+    queryFn: async () => {
+      const on = date as LocalDate;
+
+      const { data: program } = await supabase
+        .from('programs')
+        .select('id')
+        .lte('starts_on', on)
+        .gte('ends_on', on)
+        .limit(1)
+        .maybeSingle();
+
+      const [override, weekly, session, habits, logs, assessment, body] = await Promise.all([
+        program
+          ? supabase
+              .from('program_schedule_overrides')
+              .select('kind, title, notes, program_workout_id')
+              .eq('program_id', program.id)
+              .eq('on_date', on)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        program
+          ? supabase
+              .from('program_schedule')
+              .select('kind, title, notes, program_workout_id')
+              .eq('program_id', program.id)
+              .eq('weekday', isoWeekday(on))
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        supabase
+          .from('sessions')
+          .select('id, status, started_at, finished_at, effort, notes')
+          .eq('local_date', on)
+          .neq('status', 'discarded')
+          .order('started_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        program
+          ? supabase
+              .from('habits')
+              .select('id, name, description, times_per_day_min, times_per_day_max, minutes')
+              .eq('program_id', program.id)
+              .order('position', { ascending: true })
+          : Promise.resolve({ data: [] }),
+        supabase.from('habit_logs').select('habit_id, count').eq('local_date', on),
+        program
+          ? supabase
+              .from('program_assessments')
+              .select('kind')
+              .eq('program_id', program.id)
+              .eq('due_on', on)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
+      ]);
+
+      const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
+
+      const entry = override.data ?? weekly.data ?? null;
+
+      const workout = entry?.program_workout_id
+        ? await supabase
+            .from('program_workouts')
+            .select('id, code, name, estimated_minutes, program_workout_exercises(count)')
+            .eq('id', entry.program_workout_id)
+            .maybeSingle()
+        : null;
+
+      let setsDone = 0;
+
+      if (session.data) {
+        const { data: exercises } = await supabase
+          .from('session_exercises')
+          .select('id')
+          .eq('session_id', session.data.id);
+
+        const ids = (exercises ?? []).map((row) => row.id);
+
+        if (ids.length > 0) {
+          const { count } = await supabase
+            .from('set_logs')
+            .select('id', { count: 'exact', head: true })
+            .in('session_exercise_id', ids);
+
+          setsDone = count ?? 0;
+        }
+      }
+
+      const minutes =
+        session.data?.finished_at && session.data.started_at
+          ? Math.max(
+              0,
+              Math.round(
+                (new Date(session.data.finished_at).getTime() -
+                  new Date(session.data.started_at).getTime()) /
+                  60_000,
+              ),
+            )
+          : null;
+
+      return {
+        date: on,
+        programId: program?.id ?? null,
+        kind: entry?.kind ?? null,
+        title: entry?.title ?? null,
+        notes: entry?.notes ?? null,
+        workout: workout?.data
+          ? {
+              id: workout.data.id,
+              code: workout.data.code,
+              name: workout.data.name,
+              estimatedMinutes: workout.data.estimated_minutes,
+              exercises: workout.data.program_workout_exercises?.[0]?.count ?? 0,
+            }
+          : null,
+        assessmentKind: assessment.data?.kind ?? null,
+        weightKg:
+          body.data?.weight_kg === null || body.data?.weight_kg === undefined
+            ? null
+            : Number(body.data.weight_kg),
+        habits: (habits.data ?? []).map((row) => ({
+          id: row.id,
+          name: row.name,
+          description: row.description,
+          min: row.times_per_day_min,
+          max: row.times_per_day_max,
+          minutes: row.minutes,
+          count: counts.get(row.id) ?? 0,
+        })),
+        session: session.data
+          ? {
+              id: session.data.id,
+              status: session.data.status,
+              setsDone,
+              minutes,
+              effort: session.data.effort,
+              notes: session.data.notes,
+            }
+          : null,
+      };
+    },
+  });
+}

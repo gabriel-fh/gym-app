@@ -25,6 +25,7 @@ import {
   nudgeRest,
   stretchRest,
   resumeExercise,
+  setImage,
   skipExercise,
   undoLastSet,
   writeNote,
@@ -89,6 +90,8 @@ type Actions = {
   resume: (exerciseId: string) => void;
   /** Saves what I wrote about a movement, against the movement itself. */
   saveNote: (exerciseId: string, note: string) => void;
+  /** The picture of a movement, replaced while the workout is open. */
+  changeImage: (exerciseId: string, imageUrl: string | null) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
   /**
@@ -220,6 +223,15 @@ export const useSessionStore = create<State & Actions>((set, get) => ({
     const next = endRest(undoLastSet(draft));
     write(next);
     queueAll(next);
+    set({ draft: next });
+  },
+
+  changeImage: (exerciseId, imageUrl) => {
+    const draft = get().draft;
+    if (!draft) return;
+
+    const next = setImage(draft, exerciseId, imageUrl);
+    write(next);
     set({ draft: next });
   },
 

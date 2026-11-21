@@ -236,6 +236,102 @@ dois: o selecionado é marcado por borda mais grossa e por peso, nunca só por c
 `display`, 56, é do relógio de descanso, que é o único número desta parte do app lido
 do chão.
 
+## Calendário
+
+O mês é uma grade de seis linhas que nunca muda de altura: uma que encolhe conforme o
+mês empurra tudo que está embaixo dela.
+
+**A grade é o calendário, não uma vista da fase.** Um mês sem fase nenhuma continua
+imprimindo os seus dias. Esconder a grade atrás de um estado vazio deixa as datas sem
+lugar nenhum.
+
+**A letra do treino se pinta conforme o mês acontece.** O bloco da letra nasce com o
+fundo quieto da página, fica em brasa quando o dia é concluído, e vira só contorno
+quando o dia pedia treino e passou sem nada. Forma carrega a diferença junto com a cor,
+então nada depende de enxergar o tom: cheio, contorno, fundo quieto, ponto, nada.
+
+**Hoje é o círculo cheio em brasa,** o mesmo da fileira da semana na tela Hoje, por cima
+do estado e não no lugar dele: um dia pode ser hoje e estar feito ao mesmo tempo.
+
+**A avaliação é tela, não folha.** Dez testes máximos com descanso entre eles é uma
+sessão inteira, e dez campos não cabem numa folha. A folha do dia só a anuncia, com uma
+linha e um chevron. Ali dentro digitar é permitido, de um jeito que entre séries nunca
+é: medir é um momento sentado, não um segundo entre uma barra e outra.
+
+**O valor é gravado conforme é digitado.** Gravar no blur perde o último número sempre
+que a tela é deixada pelo gesto de voltar, que no Android fecha o teclado sem tirar o
+foco do campo. A fila junta as escritas pela mesma chave, então digitar "70" não deixa
+dois registros.
+
+**Os hábitos da fase vivem no dia, não numa tela própria.** Um hábito é uma contagem
+por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
+vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta
+dois controles e um número para dizer isso. Tocar na última pastilha cheia devolve ela,
+que é a única forma de desfazer um toque sem querer.
+
+**Tocar numa data abre o dia.** A folha diz o que a fase pediu e o que saiu dali. Um dia
+passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como feito": um
+treino que aconteceu e não foi registrado na hora continua tendo acontecido. Ele entra
+sem séries, porque não há nada honesto para pôr nelas.
+
+## Progresso
+
+**Um número que é a resposta inteira não vira gráfico.** Sequência e treinos da fase
+são dois ladrilhos com o número grande; plotar dois pontos para dizer "1" seria um
+gráfico desenhado para parecer análise.
+
+**A aderência é uma série só, então não leva legenda.** O título já a nomeia. As barras
+são finas, com a ponta arredondada presa na base, a grade é recessiva e nenhum número é
+escrito em cima de barra nenhuma: o valor da semana aparece no lugar da legenda quando a
+barra é tocada.
+
+**O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
+barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
+
+**Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
+estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
+própria ao lado do catálogo, com a mesma forma da anotação. A original continua lá, e a
+minha tem precedência enquanto existir. O arquivo sobe para `user/<id>/`, o único
+prefixo que a política do bucket deixa o app escrever. O mesmo botão desfaz: enquanto
+a minha foto existe ele diz "Voltar à original", porque trocar sem poder voltar não é
+trocar, é perder.
+
+**O peso é uma leitura com data, então mora no dia.** O registro fica na folha do dia,
+uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
+clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista.
+
+**A linha é a melhor série de cada treino, não o volume do treino.** O volume sobe e
+desce com quantas séries a fase pediu naquela semana, e uma linha que sobe porque o
+plano mudou não diz nada sobre mim. Uma linha por movimento, escolhido num chip, porque
+seis linhas num gráfico só viram um novelo.
+
+**Duas medidas não dividem um gráfico.** Reps e segundos não têm a mesma escala, então
+cada movimento tem a sua linha e a sua unidade, nunca dois eixos no mesmo plano.
+
+**Com um ponto só não existe linha.** A seção diz isso e não desenha nada: dois pontos
+são o mínimo para haver direção.
+
+**O radar é para a pergunta que ele responde bem: que formato mudou.** A avaliação tem
+dez itens e duas leituras, começo e fim da fase. Vinte barras agrupadas duas a duas não
+cabem num telefone, e a pergunta nem é quanto cada item rendeu, é o desenho que o corpo
+ficou. Cada eixo é normalizado pelo próprio teto, porque reps, segundos e quilos não
+dividem escala, e o valor real com unidade fica na tela da avaliação.
+
+**O peso corporal fica fora do radar.** Mais peso não é melhor, e um eixo que cresce
+pelo motivo errado faz o formato inteiro mentir.
+
+**Duas séries, duas formas, uma cor só.** O começo é o contorno cinza, o fim é a brasa.
+A legenda nomeia as duas, então a identidade nunca depende de enxergar o tom. Um eixo do
+radar cabe uma palavra, então os nomes vêm de um dicionário por chave em `src/strings`,
+com o rótulo cortado na vírgula como reserva.
+
+**Gráfico alto não rouba o scroll da página.** O radar tem 300 de altura e o gesto dele
+desligado: uma forma que se lê não precisa ser interrogada, e um pan que captura o dedo
+no meio da tela prende a rolagem.
+
+**Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
+tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
+
 ## Movimento
 
 Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`
