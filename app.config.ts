@@ -4,7 +4,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 const isDevelopment = process.env.APP_VARIANT === 'development';
 
 const IRON = '#101113';
-const EMBER = '#FF4F1F';
+const EMBER = '#D9562E';
 const PAPER = '#F4F2EC';
 
 const EAS_PROJECT_ID = 'd06b8ad8-e4e3-4ff3-bcda-4989dfc72c17';

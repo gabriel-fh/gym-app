@@ -10,12 +10,12 @@ const SOURCE = path.join(BRAND_DIR, 'mark.svg');
 
 const IRON = '#101113';
 const CHALK = '#F3F1EA';
-const EMBER = '#FF4F1F';
+const EMBER = '#D9562E';
 const WHITE = '#FFFFFF';
 
 // The fills mark.svg ships with, replaced per target.
 const SOURCE_BARS = '#F3F1EA';
-const SOURCE_SLASH = '#FF4F1F';
+const SOURCE_SLASH = '#D9562E';
 
 const FULL = '95.7 95.7 832.5 832.5';
 const SAFE = '-112.4 -112.4 1248.8 1248.8';

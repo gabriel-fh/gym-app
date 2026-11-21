@@ -21,8 +21,8 @@ divergirem. Nunca escreva um hex solto num componente.
 | border | `#DCDCE2` | `#303138` |
 | text | `#111114` | `#F3F1EA` |
 | textMuted | `#6D6D73` | `#9A9BA1` |
-| accent | `#FF4F1F` | `#FF4F1F` |
-| accentFill | `#D93B12` | `#D93B12` |
+| accent | `#D9562E` | `#D9562E` |
+| accentFill | `#BF4428` | `#BF4428` |
 | onAccent | `#FFF6F2` | `#FFF6F2` |
 | danger | `#D92D20` | `#FF8A7A` |
 | success | `#127A46` | `#5FBF8B` |
@@ -34,6 +34,12 @@ Regras:
   sem sombra, sem borda colorida.
 - **Nada de bloco preto no tema claro.** Um retângulo `#111114` numa página quase
   branca não pertence ali. Peso vem de tamanho, de foto e da única ação em brasa.
+- **A brasa foi suavizada, e não por gosto.** Era `#FF4F1F`, saturação 100, que media
+  2,95:1 no fundo claro, abaixo do mínimo de 3:1 para um elemento não textual, e
+  5,75:1 no escuro, onde brilhava. Um valor não pode ser fraco num tema e quente no
+  outro. A cromaticidade caiu para 69 e agora lê 3,5:1 no claro e 4,8:1 no escuro. O
+  `accentFill` era `#D93B12`, com 4,30:1 sob o texto; agora é `#BF4428`, com 4,84:1.
+  A marca, o ícone e o splash foram regerados no tom novo.
 - **Brasa tem dois trabalhos que nunca trocam.** `accent` é sinal: o dia de hoje, o
   preenchimento de progresso, o traço vivo. É sempre forma e nunca carrega letra.
   `accentFill` é a tinta de uma ação ou de um bloco com letra em cima, porque

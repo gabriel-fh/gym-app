@@ -9,7 +9,7 @@ import { forwardRef, useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import ElasticSlider from '@/components/ui/reacticx/micro-interactions/elastic-slider';
+import { CheckInScale } from '@/features/session/check-in-scale';
 import { Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -22,71 +22,6 @@ type Props = {
   summary: string;
   onFinish: (checkIn: CheckIn) => void;
 };
-
-/**
- * A scale answered by dragging, with both ends named. The row of ten numbers it
- * replaced was ten targets for one answer; this is one target, and the names say what
- * the ends mean so the number is not a number out of nowhere.
- *
- * It starts in the middle and only counts as answered once touched, because the
- * check-in is optional and a slider that is born with a value would invent one.
- */
-function Scale({
-  label,
-  low,
-  high,
-  max,
-  value,
-  onChange,
-}: {
-  label: string;
-  low: string;
-  high: string;
-  max: number;
-  value: number | null;
-  onChange: (value: number) => void;
-}) {
-  const colors = useThemeColors();
-  const middle = Math.round((1 + max) / 2);
-
-  return (
-    <View className="gap-2">
-      <View className="flex-row items-baseline justify-between gap-3">
-        <Label>{label}</Label>
-        <Text
-          style={{ fontSize: typeScale.headline.size, fontVariant: ['tabular-nums'] }}
-          className={`font-bold ${value === null ? 'text-text-muted' : 'text-text'}`}
-        >
-          {value === null ? '—' : `${value} / ${max}`}
-        </Text>
-      </View>
-
-      {/*
-        The ends are named outside the slider: inside, the registry lays the two labels
-        and the track in one row of intrinsic widths, and a long word pushes the whole
-        row past the screen.
-      */}
-      <ElasticSlider.Root
-        defaultValue={middle}
-        min={1}
-        max={max}
-        step={1}
-        isStepped
-        onValueChange={(next) => onChange(Math.round(next))}
-        style={{ width: '100%' }}
-      >
-        <ElasticSlider.Track>
-          <ElasticSlider.Fill color={colors.accentFill} />
-        </ElasticSlider.Track>
-      </ElasticSlider.Root>
-
-      <View className="flex-row items-center justify-between gap-3">
-        <Caption>{low}</Caption>
-        <Caption>{high}</Caption>
-      </View>
-    </View>
-  );
-}
 
 /**
  * The three taps that close the day. Everything here is optional, because a check-in
@@ -124,30 +59,26 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
             <Caption style={{ fontVariant: ['tabular-nums'] }}>{summary}</Caption>
           </View>
 
-          <Scale
-            label={strings.session.effort}
-            low={strings.session.effortLow}
-            high={strings.session.effortHigh}
-            max={10}
-            value={effort}
-            onChange={setEffort}
-          />
-          <Scale
-            label={strings.session.energy}
-            low={strings.session.scaleLow}
-            high={strings.session.scaleHigh}
-            max={5}
-            value={energy}
-            onChange={setEnergy}
-          />
-          <Scale
-            label={strings.session.sleep}
-            low={strings.session.scaleLow}
-            high={strings.session.scaleHigh}
-            max={5}
-            value={sleep}
-            onChange={setSleep}
-          />
+          <View className="gap-5 rounded-md bg-surface p-4">
+            <CheckInScale
+              label={strings.session.effort}
+              words={strings.session.effortWords}
+              value={effort}
+              onChange={setEffort}
+            />
+            <CheckInScale
+              label={strings.session.energy}
+              words={strings.session.fiveWords}
+              value={energy}
+              onChange={setEnergy}
+            />
+            <CheckInScale
+              label={strings.session.sleep}
+              words={strings.session.fiveWords}
+              value={sleep}
+              onChange={setSleep}
+            />
+          </View>
 
           <View className="gap-2">
             <Label>{strings.session.notes}</Label>
