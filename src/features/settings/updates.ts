@@ -30,7 +30,10 @@ export async function applyUpdate(): Promise<void> {
   await Updates.reloadAsync();
 }
 
-/** What is running right now, for the line under the button. */
-export function runningVersion(): string {
-  return Updates.updateId ?? Updates.runtimeVersion ?? '';
+/**
+ * The update the app is running, in six characters. An app installed by APK has no store
+ * page to check, so the only way to know whether an update arrived is to read it here.
+ */
+export function runningUpdate(): string | null {
+  return Updates.updateId ? Updates.updateId.slice(0, 6) : null;
 }

@@ -22,6 +22,7 @@ import {
   type ThemePreference,
 } from '@/features/settings/theme-preference';
 import { ProfileDetailsSheet } from '@/features/profile/details-sheet';
+import { runningUpdate } from '@/features/settings/updates';
 import { useToday } from '@/features/today/use-today';
 import { fromLocalDate } from '@/lib/local-date';
 import { scheduleTestAlarm } from '@/lib/notifications';
@@ -238,7 +239,9 @@ export default function ProfileScreen() {
       <ProfileDetailsSheet ref={details} />
 
       <Caption className="pt-1 text-center">
-        {`${strings.app.name} ${Constants.expoConfig?.version ?? ''}`.trim()}
+        {[strings.app.name, Constants.expoConfig?.version, runningUpdate()]
+          .filter(Boolean)
+          .join(' ')}
       </Caption>
     </Screen>
   );
