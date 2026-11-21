@@ -21,8 +21,8 @@ divergirem. Nunca escreva um hex solto num componente.
 | border | `#DCDCE2` | `#303138` |
 | text | `#111114` | `#F3F1EA` |
 | textMuted | `#6D6D73` | `#9A9BA1` |
-| accent | `#FF4F1F` | `#FF4F1F` |
-| accentFill | `#D93B12` | `#D93B12` |
+| accent | `#D9562E` | `#D9562E` |
+| accentFill | `#BF4428` | `#BF4428` |
 | onAccent | `#FFF6F2` | `#FFF6F2` |
 | danger | `#D92D20` | `#FF8A7A` |
 | success | `#127A46` | `#5FBF8B` |
@@ -34,6 +34,12 @@ Regras:
   sem sombra, sem borda colorida.
 - **Nada de bloco preto no tema claro.** Um retângulo `#111114` numa página quase
   branca não pertence ali. Peso vem de tamanho, de foto e da única ação em brasa.
+- **A brasa foi suavizada, e não por gosto.** Era `#FF4F1F`, saturação 100, que media
+  2,95:1 no fundo claro, abaixo do mínimo de 3:1 para um elemento não textual, e
+  5,75:1 no escuro, onde brilhava. Um valor não pode ser fraco num tema e quente no
+  outro. A cromaticidade caiu para 69 e agora lê 3,5:1 no claro e 4,8:1 no escuro. O
+  `accentFill` era `#D93B12`, com 4,30:1 sob o texto; agora é `#BF4428`, com 4,84:1.
+  A marca, o ícone e o splash foram regerados no tom novo.
 - **Brasa tem dois trabalhos que nunca trocam.** `accent` é sinal: o dia de hoje, o
   preenchimento de progresso, o traço vivo. É sempre forma e nunca carrega letra.
   `accentFill` é a tinta de uma ação ou de um bloco com letra em cima, porque
@@ -132,6 +138,100 @@ Altura, peso e equipamento não ficam na tabela de ajustes: são dados do corpo,
 de vez em quando, não interruptores. Abrem num bottom sheet a partir do nome, pelo
 `@gorhom/bottom-sheet`, que é o que o brief fixa para todo bottom sheet. A altura vem
 de `profiles`, o peso vem da última linha de `body_metrics`.
+
+## Sessão de treino
+
+O treino do dia aparece inteiro numa tela, não um exercício por vez. Cada exercício é
+um bloco: caixa de marcar, foto, nome, a prescrição numa linha (`5x 2 reps`), a marca
+de contagem e, embaixo, a linha de descanso com o tempo e o play. O botão de finalizar
+fica preso no rodapé.
+
+É um plano que se percorre, não um assistente que decide onde você está. Tocar no bloco
+abre o exercício, e é lá que a série é registrada: foto grande, os dois blocos de fato
+(séries e repetições, carga), o descanso, as séries de hoje, o stepper e um botão.
+
+A tela do exercício usa o `parallax-header` do Reacticx: a foto ocupa o topo inteiro,
+encolhe ao rolar e entrega uma navbar com o voltar e o nome. É a única tela do app com
+imagem de topo, que é o que esse componente pede.
+
+**O chão da navbar é a própria foto, borrada e escurecida**, com o nome em claro por
+cima. O `HeaderNavBar` do registro é um `BlurView`, e no Android ele quase não borra o
+que está atrás: a barra virava um buraco transparente com um botão boiando, e com
+`intensity={0}` ainda desenhava uma caixa escura. O blur aqui é o `blurRadius` do
+`expo-image`, aplicado na imagem, que é desenho e não efeito de superfície, e o
+contraste vem de um véu escuro, não de uma película clara.
+
+As fotos são retrato, então o cabeçalho tem 340: mais baixo que isso corta a cabeça e
+os pés do movimento, que é a única coisa que a foto está ali para mostrar.
+
+**A marca de contagem é a marca do app fazendo o seu trabalho.** Uma barra por série,
+preenchida conforme a série entra, e o traço em brasa cruzando a fileira quando todas
+estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
+
+**O descanso é a linha que já o nomeia, não um painel.** Parado, a linha mostra o que
+a fase pede e um play; rodando, ela conta ali mesmo e o play vira um stop. Não existe um
+segundo lugar na tela dizendo o mesmo número. Na tela do exercício ela cresce enquanto
+corre, porque ali o descanso é o que está acontecendo; na lista ela continua uma linha,
+porque ali é uma linha de um plano.
+
+**O descanso pertence ao exercício que o começou.** O estado carrega o id, então só o
+bloco dono conta. Todos os blocos contando juntos é todos os blocos mentindo.
+
+**Voltar é voltar, não é desistir.** Sair da tela de treino não encerra nada: a sessão
+continua, e uma faixa em brasa embaixo da status bar diz isso de onde quer que eu
+esteja no app, com o relógio da sessão ou, se o descanso estiver correndo, com o
+descanso. Um toque volta para o treino.
+
+O alarme do descanso carrega o id do exercício, então tocar nele cai no exercício
+certo, não na tela onde o app foi deixado.
+
+**O alarme tem um botão só: `+30 s`.** Ele abre o app de propósito. Uma ação que fica
+na gaveta é descartada em silêncio sempre que o processo foi morto, e um botão que não
+faz nada metade das vezes é pior que um botão que custa uma tela. Os trinta segundos
+contam de agora, não do fim que a fase planejou: quando o alarme toca esse fim já
+passou, e somar trinta a ele devolveria vinte e poucos.
+
+**Uma série registrada se corrige onde ela está.** Tocar na linha da série abre a folha
+de edição com reps ou tempo, carga e RIR. A contagem é anotada no segundo seguinte à
+série, que é o pior segundo do dia para ser preciso, então errar custa um toque e não
+um desfazer seguido de um refazer. É também o único lugar onde o RIR é marcado: uma
+fileira de chips no rodapé seriam três coisas a mais para ler antes de cada série, e o
+número vale mais escrito depois da série do que chutado antes dela.
+
+**Sigla só onde já há espaço para explicá-la.** No editor o campo se chama "Repetições
+em reserva" e traz uma linha dizendo o que isso é; nas linhas apertadas, a da série e a
+prescrição, continua `RIR`. Uma fileira de dígitos nus sob uma sigla não ensina nada.
+
+**Toda nota é a mesma barra.** Esforço, energia, sono, intensidade da dor e repetições
+em reserva são a mesma pergunta: um número numa escala curta. Todas usam o `range-slider`
+do registro, com um tique por passo e a palavra do valor ao lado do número. Uma fileira
+de botões numerados para uma pergunta e uma barra para a seguinte são dois controles
+para um tipo só de resposta. A barra parada é a pergunta sem resposta, então "não
+marquei" não precisa de botão.
+
+**Toda folha tem uma saída visível, e três saídas que funcionam.** Tocar fora, arrastar
+para baixo e o `Cancelar` descartam a edição. A folha fica montada o tempo todo e é
+aberta por chamada: montá-la já apresentando fazia o toque no fundo fechar e a remontagem
+reabrir na hora, que é um cancelar que não cancela. `Cancelar` fica ao lado da ação, em
+ghost, sem disputar o polegar com ela: uma folha cujo único botão salva se lê como uma
+folha que sempre salva.
+
+**"Tive um problema" só pergunta o que o problema tem.** Dor tem região e intensidade;
+uma barra ocupada não tem região, e perguntar mesmo assim é formulário por formulário.
+De intensidade 5 para cima a folha diz uma frase: o que fazer agora, sem diagnóstico.
+O app não é consultório, e um app alarmado é um app fechado. Nada disso sai das linhas
+do próprio usuário: dor é dado de saúde, então nunca entra em relatório de erro, log
+ou rastro de falha.
+
+**Os chips são o `Choice` em outra densidade, não outro componente.** Ladrilho é
+escolha de configuração, lida uma vez e deixada em paz; chip é valor marcado dentro de
+uma folha, onde onze regiões do corpo precisam caber acima do teclado. Mesma regra nos
+dois: o selecionado é marcado por borda mais grossa e por peso, nunca só por cor.
+
+**O valor de uma série não compete com o cronômetro.** O stepper da série usa o passo
+`inline`, 32, porque é um número ajustado na mão logo depois da série. O passo
+`display`, 56, é do relógio de descanso, que é o único número desta parte do app lido
+do chão.
 
 ## Movimento
 

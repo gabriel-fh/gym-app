@@ -18,6 +18,11 @@ export type RestState =
       plannedSeconds: number;
       /** The scheduled notification, so it can be cancelled or replaced. */
       notificationId: string | null;
+      /**
+       * The exercise whose rest this is. One rest runs at a time, and it belongs to the
+       * block that started it: every block counting down at once is every block lying.
+       */
+      exerciseId: string | null;
     };
 
 export type RestReading = {
@@ -37,6 +42,7 @@ export function startRest(
   plannedSeconds: number,
   now: number,
   notificationId: string | null = null,
+  exerciseId: string | null = null,
 ): RestState {
   const seconds = clampRest(plannedSeconds);
 
@@ -45,6 +51,7 @@ export function startRest(
     endsAt: now + seconds * 1000,
     plannedSeconds: seconds,
     notificationId,
+    exerciseId,
   };
 }
 
@@ -68,6 +75,19 @@ export function adjustRest(state: RestState, deltaSeconds: number, now: number):
   const endsAt = Math.max(now, state.endsAt + deltaSeconds * 1000);
 
   return { ...state, endsAt };
+}
+
+/**
+ * Buys more rest from this instant. It differs from `adjustRest`, which moves the end
+ * the phase planned: once the alarm has gone off the planned end is in the past, and
+ * thirty seconds more has to mean thirty seconds from now, not thirty from then.
+ */
+export function extendRest(state: RestState, seconds: number, now: number): RestState {
+  if (state.status !== 'running') {
+    return state;
+  }
+
+  return { ...state, endsAt: Math.max(now, state.endsAt) + seconds * 1000 };
 }
 
 export function skipRest(): RestState {

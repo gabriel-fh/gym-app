@@ -6,10 +6,17 @@
 export const brand = {
   iron: '#101113',
   chalk: '#F3F1EA',
-  /** The signal. It marks state and never carries a letter. */
-  ember: '#FF4F1F',
-  /** The same hue closed down until near-white text on it reaches 4.4:1. */
-  emberDeep: '#D93B12',
+  /**
+   * The signal. It marks state and never carries a letter.
+   *
+   * It was `#FF4F1F`, at saturation 100, which measured 2.95:1 on the light ground,
+   * under the 3:1 a non-text element needs, and 5.75:1 on the dark one, where it
+   * glowed. One value cannot be weak in one theme and hot in the other, so the
+   * chroma came down to 69 and it now reads 3.5:1 light and 4.8:1 dark.
+   */
+  ember: '#D9562E',
+  /** The same hue closed down until near-white text on it reaches 4.8:1. */
+  emberDeep: '#BF4428',
   paper: '#F4F2EC',
 } as const;
 

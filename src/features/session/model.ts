@@ -52,6 +52,8 @@ export const sessionExerciseSchema = z.object({
   status: z.enum(['pending', 'done', 'skipped']).default('pending'),
   skipReason: z.string().nullable().default(null),
   target: targetSchema,
+  /** What I wrote about this movement, kept against the movement across phases. */
+  note: z.string().default(''),
   sets: z.array(setLogSchema).default([]),
 });
 
@@ -68,6 +70,8 @@ export const sessionDraftSchema = z.object({
   startedAt: z.string(),
   workoutCode: z.string().nullable(),
   workoutName: z.string().nullable(),
+  /** The warmup of the workout, already flattened to the lines it shows. */
+  warmup: z.array(z.string()).default([]),
   warmupDone: z.boolean().default(false),
   exercises: z.array(sessionExerciseSchema),
   rest: restStateSchema,
@@ -106,6 +110,18 @@ export function describeTarget(exercise: SessionExercise): string {
   );
 }
 
+/**
+ * The whole prescription on one line, the way the list shows it: "5x 2", "3x 8 a 12",
+ * "3x 30 a 60 s". It is the line the gym apps print under the exercise's name, and it
+ * answers the only question the list has to answer.
+ */
+export function prescriptionOf(exercise: SessionExercise): string {
+  const sets = exercise.target.sets;
+  const prefix = sets ? `${sets}x ` : '';
+
+  return `${prefix}${describeTarget(exercise)}`;
+}
+
 /** The value the stepper opens on, so the common case needs no adjustment. */
 export function defaultValue(exercise: SessionExercise): number {
   const { target } = exercise;
@@ -117,13 +133,25 @@ export function defaultValue(exercise: SessionExercise): number {
   return target.repsMin ?? target.repsMax ?? 8;
 }
 
-/** How many sets the exercise still owes, counting a per-side set as one. */
+/**
+ * How many sets are in, counting a per-side set as one. A set number with only the
+ * left side logged is a set half done, so it does not count: otherwise the exercise
+ * would close with one arm still owing its last set.
+ */
 export function setsDone(exercise: SessionExercise): number {
   if (!exercise.perSide) {
     return exercise.sets.length;
   }
 
-  return new Set(exercise.sets.map((set) => set.setNumber)).size;
+  const sides = new Map<number, Set<string>>();
+
+  for (const set of exercise.sets) {
+    const current = sides.get(set.setNumber) ?? new Set<string>();
+    current.add(set.side ?? 'both');
+    sides.set(set.setNumber, current);
+  }
+
+  return Array.from(sides.values()).filter((entry) => entry.size >= 2).length;
 }
 
 export function isComplete(exercise: SessionExercise): boolean {

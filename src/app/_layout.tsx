@@ -12,11 +12,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplashTransition } from '@/components/brand/splash-transition';
 import { ErrorScreen } from '@/components/ui/error-screen';
-import { SessionProvider } from '@/features/auth/session-provider';
+import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
+import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
 import { migrateStorage } from '@/lib/storage';
+import { useFlushOnReconnect } from '@/lib/sync';
 import { navigationThemes, useScheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -51,7 +53,13 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 }
 
 function Routes() {
+  const { session } = useSession();
+
   useAuthGuard();
+  useAlarmDeepLink();
+  // Everything the session writes waits in the queue until someone sends it, and
+  // only a signed-in app has rows the server will accept.
+  useFlushOnReconnect(session !== null);
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }

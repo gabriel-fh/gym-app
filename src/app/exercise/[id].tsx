@@ -1,0 +1,439 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Image } from 'expo-image';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/ui/button';
+import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
+import { Tally } from '@/components/ui/tally';
+import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
+import { ValueStepper } from '@/components/ui/value-stepper';
+import { IssueSheet } from '@/features/issues/issue-sheet';
+import { queueIssue } from '@/features/issues/persist';
+import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
+import type { SetLog } from '@/features/session/model';
+import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
+import { RestRow } from '@/features/session/rest-row';
+import { SetSheet } from '@/features/session/set-sheet';
+import { useSessionStore } from '@/features/session/store';
+import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
+import { typeScale } from '@/theme/tokens';
+
+/**
+ * The stills are portrait, so a short header cuts the head and the feet off the
+ * movement, which is the one thing the picture is there to show.
+ */
+const HEADER_IMAGE_HEIGHT = 340;
+
+/** A fact about the exercise, in a block of its own, the way a gym app prints it. */
+function Fact({
+  label,
+  value,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  onPress?: () => void;
+}) {
+  const colors = useThemeColors();
+  const body = (
+    <View className="flex-1 gap-1 rounded-md bg-surface-muted p-3.5">
+      <View className="flex-row items-center justify-between gap-2">
+        <Caption numberOfLines={1} className="flex-1">
+          {label}
+        </Caption>
+        {onPress ? (
+          <MaterialCommunityIcons name="pencil-outline" size={16} color={colors.textMuted} />
+        ) : null}
+      </View>
+      <Body numberOfLines={1} className="font-medium" style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </Body>
+    </View>
+  );
+
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className="flex-1 active:opacity-70"
+    >
+      {body}
+    </Pressable>
+  ) : (
+    body
+  );
+}
+
+/**
+ * One exercise, open. The list screen is the plan; this is where the work is recorded,
+ * so everything the hand needs is here and nothing else: what the phase asked for, the
+ * rest, the sets that are in, and the one button that adds the next.
+ */
+export default function ExerciseScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
+
+  const draft = useSessionStore((state) => state.draft);
+  const store = useSessionStore();
+
+  const exercise = draft?.exercises.find((entry) => entry.id === id) ?? null;
+
+  const [load, setLoad] = useState(0);
+  const [editingLoad, setEditingLoad] = useState(false);
+  const [lastPress, setLastPress] = useState(0);
+  const [note, setNote] = useState(() => exercise?.note ?? '');
+  const [editing, setEditing] = useState<SetLog | null>(null);
+
+  const setSheet = useRef<BottomSheetModal | null>(null);
+  const issueSheet = useRef<BottomSheetModal | null>(null);
+
+  const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
+  const [key, setKey] = useState(signature);
+  const [value, setValue] = useState(() => (exercise ? defaultValue(exercise) : 0));
+
+  // The stepper reopens on what the phase asked for after every set.
+  if (key !== signature) {
+    setKey(signature);
+    setValue(exercise ? defaultValue(exercise) : 0);
+  }
+
+  if (!draft || !exercise) {
+    return null;
+  }
+
+  const byTime = exercise.tracking === 'time' || exercise.tracking === 'max_time';
+  const unit = byTime ? strings.session.seconds : strings.session.reps;
+  const upcoming = nextSet(exercise);
+  const rest = exercise.target.restSeconds ?? 0;
+
+  const log = () => {
+    const now = Date.now();
+    if (now - lastPress < DOUBLE_TAP_GUARD_MS) {
+      return;
+    }
+    setLastPress(now);
+
+    void store.completeSet({
+      exerciseId: exercise.id,
+      value,
+      addedLoadKg: load > 0 ? load : null,
+    });
+  };
+
+  const askSkip = () => {
+    Alert.alert(exercise.name, strings.session.skipReason, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: 'Dor', onPress: () => void store.skip(exercise.id, 'Dor') },
+      { text: 'Sem tempo', onPress: () => void store.skip(exercise.id, 'Sem tempo') },
+      { text: strings.session.skip, onPress: () => void store.skip(exercise.id, null) },
+    ]);
+  };
+
+  const navHeight = insets.top + 52;
+
+  const back = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.common.back}
+      onPress={() => router.back()}
+      className="h-11 w-11 items-center justify-center rounded-full bg-surface active:opacity-70"
+    >
+      <MaterialCommunityIcons name="chevron-left" size={26} color={colors.text} />
+    </Pressable>
+  );
+
+  /**
+   * The bar the header hands over to. Its ground is the exercise's own still, blurred
+   * and darkened, with the name in light on top: `expo-blur` on Android barely blurs
+   * what is behind it, so the blur is applied to the image itself and the contrast
+   * comes from a scrim rather than from a pale wash.
+   */
+  const navBar = (
+    <View style={{ height: navHeight }} className="overflow-hidden">
+      {exercise.imageUrl ? (
+        <Image
+          source={{ uri: exercise.imageUrl }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={30}
+        />
+      ) : null}
+
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
+
+      <View
+        style={{ paddingTop: insets.top }}
+        className="flex-1 flex-row items-center gap-3 px-5"
+      >
+        {back}
+        <Body numberOfLines={1} className="flex-1 font-medium text-on-ink">
+          {exercise.name}
+        </Body>
+      </View>
+    </View>
+  );
+
+  return (
+    <View className="flex-1 bg-background">
+      <AnimatedScrollView
+        headerImage={exercise.imageUrl ? { uri: exercise.imageUrl } : undefined}
+        headerMaxHeight={HEADER_IMAGE_HEIGHT}
+        topBarHeight={navHeight}
+        HeaderComponent={
+          exercise.imageUrl ? undefined : (
+            <View
+              style={{ height: HEADER_IMAGE_HEIGHT }}
+              className="w-full items-center justify-center bg-surface-muted"
+            >
+              <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
+            </View>
+          )
+        }
+        HeaderNavbarComponent={
+          <View style={{ paddingTop: insets.top + 6 }} className="px-5">
+            {back}
+          </View>
+        }
+        TopNavBarComponent={navBar}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 20 }}
+      >
+        <View className="gap-6 px-5 pt-5">
+          <View className="gap-1">
+            <ScreenTitle numberOfLines={3}>{exercise.name}</ScreenTitle>
+            <Caption>{prescriptionOf(exercise)}</Caption>
+          </View>
+
+          <View className="flex-row gap-3">
+            <Fact
+              label={`${strings.session.load} (kg)`}
+              value={String(load)}
+              onPress={() => setEditingLoad((open) => !open)}
+            />
+            {rest > 0 ? (
+              <RestRow
+                plannedSeconds={rest}
+                rest={draft.rest}
+                exerciseId={exercise.id}
+                onStart={() => void store.restFor(exercise.id)}
+                onStop={() => void store.stopRest()}
+                compact
+              />
+            ) : null}
+          </View>
+
+          {editingLoad ? (
+            <ValueStepper
+              value={load}
+              onChange={setLoad}
+              max={80}
+              unit="kg"
+              label={strings.session.load}
+            />
+          ) : null}
+
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between gap-4">
+              <Label>{strings.session.todaySets}</Label>
+              <Tally total={exercise.target.sets ?? 0} done={setsDone(exercise)} />
+            </View>
+
+            {exercise.sets.length === 0 ? (
+              <Caption>{strings.session.noSets}</Caption>
+            ) : (
+              <View className="gap-2.5 rounded-lg bg-surface p-4">
+                {exercise.sets.map((set) => (
+                  <Pressable
+                    key={set.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${strings.session.editSet} ${set.setNumber}`}
+                    onPress={() => {
+                      if (editing) {
+                        return;
+                      }
+                      setEditing(set);
+                      setSheet.current?.present();
+                    }}
+                    className="flex-row items-center gap-3 py-1 active:opacity-60"
+                  >
+                    <Caption style={{ fontVariant: ['tabular-nums'] }} className="w-6">
+                      {set.setNumber}
+                    </Caption>
+
+                    <Body className="flex-1" style={{ fontVariant: ['tabular-nums'] }}>
+                      {`${set.reps ?? set.seconds ?? 0} ${set.reps !== null ? strings.session.reps : strings.session.seconds}`}
+                      {set.side
+                        ? ` · ${set.side === 'left' ? strings.session.left : strings.session.right}`
+                        : ''}
+                      {set.addedLoadKg ? ` · ${set.addedLoadKg} kg` : ''}
+                      {set.rir !== null ? ` · ${strings.session.rirShort} ${set.rir}` : ''}
+                    </Body>
+
+                    <Caption style={{ fontVariant: ['tabular-nums'] }}>
+                      {new Date(set.completedAt).toLocaleTimeString('pt-BR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Caption>
+
+                    <MaterialCommunityIcons
+                      name="pencil-outline"
+                      size={15}
+                      color={colors.textMuted}
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
+            {exercise.status === 'skipped' ? null : (
+              <View className="flex-row items-center justify-between">
+                <Button
+                  label={strings.session.undo}
+                  variant="ghost"
+                  size="md"
+                  fullWidth={false}
+                  icon="undo"
+                  onPress={() => void store.undo()}
+                />
+                <Button
+                  label={strings.session.skip}
+                  variant="ghost"
+                  size="md"
+                  fullWidth={false}
+                  icon="debug-step-over"
+                  onPress={askSkip}
+                />
+              </View>
+            )}
+          </View>
+
+          {exercise.cues.length > 0 ? (
+            <View className="gap-2.5">
+              <Label>{strings.session.cues}</Label>
+              <View className="gap-2.5 rounded-lg bg-surface p-4">
+                {exercise.cues.map((cue) => (
+                  <Body key={cue}>{cue}</Body>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {exercise.target.notes ? <Caption>{exercise.target.notes}</Caption> : null}
+
+          <View className="gap-2.5">
+            <Label>{strings.session.note}</Label>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              onBlur={() => store.saveNote(exercise.id, note.trim())}
+              placeholder={strings.session.notePlaceholder}
+              placeholderTextColor={colors.textMuted}
+              multiline
+              style={{ minHeight: 88, fontSize: typeScale.body.size, color: colors.text }}
+              className="rounded-md bg-surface p-4 font-sans"
+            />
+          </View>
+
+          <Button
+            label={strings.issues.title}
+            variant="ghost"
+            size="md"
+            fullWidth={false}
+            icon="flag-outline"
+            onPress={() => issueSheet.current?.present()}
+          />
+        </View>
+      </AnimatedScrollView>
+
+      <View
+        className="gap-3 rounded-t-lg bg-surface px-5 pt-4"
+        style={{
+          paddingBottom: insets.bottom + 14,
+          // The one lifted thing on the screen, so it is allowed a shadow.
+          elevation: 12,
+          shadowColor: '#000',
+          shadowOpacity: 0.1,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: -4 },
+        }}
+      >
+        {exercise.status === 'skipped' ? (
+          <Button
+            label={strings.session.resume}
+            variant="secondary"
+            icon="undo"
+            onPress={() => store.resume(exercise.id)}
+          />
+        ) : (
+          <>
+            <Caption className="text-center">
+              {exercise.target.sets
+                ? strings.session.setOf
+                    .replace('%s', String(upcoming.setNumber))
+                    .replace('%s', String(exercise.target.sets))
+                : strings.session.setOpen.replace('%s', String(upcoming.setNumber))}
+              {exercise.perSide
+                ? ` · ${upcoming.side === 'left' ? strings.session.left : strings.session.right}`
+                : ''}
+              {` · ${strings.session.target.toLowerCase()} ${describeTarget(exercise)}`}
+            </Caption>
+
+            <ValueStepper
+              value={value}
+              onChange={setValue}
+              unit={unit}
+              label={unit}
+              size="inline"
+            />
+
+            <Button
+              label={strings.session.logSet}
+              icon="check-bold"
+              onPress={log}
+              testID="log-set"
+            />
+          </>
+        )}
+      </View>
+
+      <SetSheet
+        ref={setSheet}
+        exercise={exercise}
+        set={editing}
+        onSave={(change) => {
+          if (editing) {
+            store.edit(exercise.id, editing.id, change);
+          }
+        }}
+        onClose={() => setSheet.current?.dismiss()}
+        onDismiss={() => setEditing(null)}
+      />
+
+      <IssueSheet
+        ref={issueSheet}
+        exerciseName={exercise.name}
+        onClose={() => issueSheet.current?.dismiss()}
+        onReport={(input) =>
+          queueIssue(
+            {
+              userId: draft.userId,
+              programId: draft.programId,
+              sessionId: draft.id,
+              exerciseId: exercise.exerciseId,
+              localDate: draft.localDate,
+            },
+            input,
+          )
+        }
+      />
+    </View>
+  );
+}

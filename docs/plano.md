@@ -46,15 +46,15 @@ Branch `etapa-1/dados-e-conta`.
 
 Branch `etapa-2/treino`. É a etapa que me deixa treinar com o app.
 
-- Tela Hoje com fase, item do dia e ação principal
-- Sessão de treino completa: aquecimento, séries, stepper sem teclado, por lado, por tempo,
+- [x] Tela Hoje com fase, item do dia e ação principal
+- [x] Sessão de treino completa: aquecimento, séries, stepper sem teclado, por lado, por tempo,
   série máxima, pular com motivo, desfazer, editar, série extra, carga extra
-- "Tive um problema" com tipo, região, intensidade e texto
-- Timer de descanso baseado em `restEndsAt` no MMKV, nunca em `setInterval` acumulado
-- Notificação local com alarme exato, canal `rest-timer`, som e vibração, ação "+30 s"
-- Finalizar dia com resumo, check-in de esforço, energia e sono
-- Fila de sincronização offline, upsert idempotente, resolução por `updated_at`
-- Testes unitários da máquina de estados do timer
+- [x] "Tive um problema" com tipo, região, intensidade e texto
+- [x] Timer de descanso baseado em `restEndsAt` no MMKV, nunca em `setInterval` acumulado
+- [x] Notificação local com alarme exato, canal `rest-timer`, som e vibração, ação "+30 s"
+- [x] Finalizar dia com resumo, check-in de esforço, energia e sono
+- [x] Fila de sincronização offline, upsert idempotente, resolução por `updated_at`
+- [x] Testes unitários da máquina de estados do timer
 - APK de produção instalado no aparelho por USB
 
 ## Etapa 3: calendário e progresso

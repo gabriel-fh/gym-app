@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ScrollView, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
@@ -13,6 +15,9 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
+import { loadSessionDraft } from '@/features/session/load-workout';
+import { useSessionStore } from '@/features/session/store';
+import { parseSettings } from '@/features/settings/settings';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { daysBetween, fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
@@ -61,9 +66,13 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
 }
 
 export default function TodayScreen() {
-  const { session } = useSession();
+  const { session, profile } = useSession();
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
+  const draft = useSessionStore((state) => state.draft);
+  const startSession = useSessionStore((state) => state.start);
+  const finishSession = useSessionStore((state) => state.finish);
+  const [starting, setStarting] = useState(false);
 
   const data = today.data;
   const workout = data?.item?.workout ?? null;
@@ -91,6 +100,64 @@ export default function TodayScreen() {
 
   const untilStart =
     data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
+
+  // A draft from an earlier day is not today's workout: it has to be settled first.
+  const open = draft && data ? draft.localDate === data.localDate : false;
+  const stale = draft && data ? draft.localDate !== data.localDate : false;
+
+  const begin = async (programWorkoutId: string) => {
+    if (!session || !data?.program) {
+      return;
+    }
+
+    if (stale && draft) {
+      Alert.alert(strings.today.staleTitle, strings.today.staleBody, [
+        { text: strings.common.cancel, style: 'cancel' },
+        {
+          text: strings.today.stalePartial,
+          onPress: () =>
+            void finishSession('partial', {
+              effort: null,
+              energy: null,
+              sleep: null,
+              notes: null,
+            }),
+        },
+        {
+          text: strings.today.staleDiscard,
+          style: 'destructive',
+          onPress: () => void useSessionStore.getState().discard(),
+        },
+      ]);
+      return;
+    }
+
+    if (open) {
+      router.push('/session');
+      return;
+    }
+
+    setStarting(true);
+
+    try {
+      const next = await loadSessionDraft({
+        userId: session.user.id,
+        programId: data.program.id,
+        programWorkoutId,
+        workoutCode: workout?.code ?? null,
+        workoutName: workout?.name ?? null,
+        localDate: data.localDate,
+        weekNumber: data.weekNumber,
+      });
+
+      startSession(next, parseSettings(profile?.settings).restSound);
+      router.push('/session');
+    } catch {
+      Alert.alert(strings.errors.title, strings.errors.unexpected);
+    } finally {
+      setStarting(false);
+    }
+  };
 
   const date = data ? fromLocalDate(data.localDate) : null;
   const weekday = date ? format(date, 'EEEE', { locale: ptBR }) : '';
@@ -183,16 +250,13 @@ export default function TodayScreen() {
                     ) : null}
                   </View>
 
-                  <View className="gap-2 pt-1">
+                  <View className="pt-1">
                     <Button
-                      label={strings.today.start}
+                      label={open ? strings.today.resume : strings.today.start}
                       icon="play"
-                      disabled
-                      onPress={() => undefined}
+                      loading={starting}
+                      onPress={() => void begin(workout.id)}
                     />
-                    <Caption className="text-center">
-                      {strings.today.soon}
-                    </Caption>
                   </View>
                 </>
               ) : (

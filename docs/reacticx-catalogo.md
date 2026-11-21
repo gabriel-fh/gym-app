@@ -24,6 +24,8 @@ Ordem de trabalho:
 | Componente | Caminho | Onde é usado |
 | --- | --- | --- |
 | `pressable` | `atoms/pressable` | toque padrão do app: recuo e háptico leve |
+| `parallax-header` | `templates/parallax-header` | a tela do exercício: a foto encolhe e vira navbar |
+| `range-slider` | `molecules/range-slider` | toda nota: esforço, energia, sono, intensidade da dor, repetições em reserva |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
 | `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
@@ -139,9 +141,9 @@ mapear para os tokens.
 
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
-| `animated-theme-toggle` | Botão de tema com transição | — | **Instalado.** |
+| `animated-theme-toggle` | Botão de tema com transição |  | **Instalado.** |
 | `circular-status-bar-iphone-duo` | Barra de status do iPhone desenhada em arco, animada | `size`, `color`, `speed`, `loop`, `progress` | Nenhum |
-| `elastic-slider` | Slider que estica ao passar dos limites, com acessórios nas pontas | `Root`, `Track`, `Fill`, `Accessory`, `Value`. `min`, `max`, `step`, `isStepped` | Esforço, energia e sono no check-in de fim de treino |
+| `elastic-slider` | Slider que estica ao passar dos limites, com acessórios nas pontas | `Root`, `Track`, `Fill`, `Leading`, `Trailing`, `Value`. `min`, `max`, `step`, `isStepped` | Testado e descartado para o check-in. Esticar além do limite não significa nada numa escala de 1 a 10, ele não tem tique por passo, e o `Root` põe os dois rótulos das pontas e a trilha numa linha de larguras intrínsecas, que uma palavra longa joga para fora da tela |
 | `expandable-view` | Bloco que cresce de um tamanho a outro ao toque, com raio animado | `Root`, slots, `Close`. `collapsedWidth/Height`, `expandedWidth/Height` | **Candidato.** Cartão do exercício abrindo para o histórico da última vez |
 | `flexi-button` | Botão que expande de ícone para ícone + texto | `collapsedWidth`, `expandedWidth`, `text`, `icon` (Ionicons) | Botão de "Tive um problema" na sessão. Trocar a família de ícone |
 | `gooey-switch` | Interruptor com blobs que se fundem, arrastável | `active`, `size`, `deformation`, `connector`, `gooey`, `blur` | Não. Já temos `switch` |
@@ -164,7 +166,7 @@ mapear para os tokens.
 | `disclosure-group` | Gatilho que revela uma lista, com altura máxima, rolagem e blur | `Trigger`, `Items`, `Item`. `maxHeight`, `scrollable`, `useBlur` | Lista de treinos para escolher num dia de descanso |
 | `context-menu` | Menu de contexto por toque longo, com preview do alvo, posicionamento automático e itens destrutivos | `Root`, `Trigger`, `Content`, `Item`, `Item.Icon/Label/Subtitle`, `Label`, `Separator` | **Forte candidato.** Toque longo num exercício: pular, trocar imagem, registrar problema |
 | `split-view` | Dois painéis com alça arrastável, pontos de encaixe e projeção de arremesso | `Root`, `Top`, `Handle`, `Bottom`. `snapPoints`, `minTopHeight`, `velocityThreshold` | Sessão: lista de exercícios em cima, timer fixo embaixo |
-| `animated-chip` | Grupo de chips em que o selecionado expande e mostra o rótulo | `Group`, `Item`, `Icon`, `Label`. `reserveWidth`, `haptics`, `activeColor` | **Forte candidato.** Chips de RIR (0,1,2,3+), tipo de problema, foco do treino |
+| `animated-chip` | Grupo de chips em que o selecionado expande e mostra o rótulo | `Group`, `Item`, `Icon`, `Label`. `reserveWidth`, `haptics`, `activeColor` | Lido e descartado para RIR e tipo de problema. O chip não selecionado encolhe até só o ícone, então os rótulos das outras opções ficam invisíveis até você escolher uma, e escolher entre Dificuldade e Equipamento exige ler as duas. Exige um ícone por item e não quebra linha, o que também o tira das onze regiões do corpo |
 | `morph-fab` | Botão flutuante que se abre em itens com fusão goo, 4 direções e 3 alinhamentos | `Root`, `Trigger`, `Item`, `Item.Icon/Label`, `Blob`. `gooStrength`, `stagger` | Ações rápidas na sessão. O efeito goo é decorativo, avaliar |
 | `morphing-tabbar` | Barra de abas com fundo que transforma, vidro e sombra opcionais | `Root`, `List`, `Trigger`, `Label`. `enableGlass`, `enableShadow` | Não. Vidro e sombra contra o brief. Desligar os dois esvazia o componente |
 | `gooey-search-tabs` | Busca que colapsa em abas, com indicador e fusão goo | `Root`, `Tabs`, `Tab`, `TabIcon`, `TabLabel`, `Trigger` | Catálogo de exercícios, se virar tela própria |
@@ -176,7 +178,7 @@ mapear para os tokens.
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
 | `number-flow` | Número que rola dígito a dígito, com separadores e decimais | `value`, `decimals`, `groupSeparator`, `fontSize` | **Forte candidato.** Contagem de reps, volume total, cronômetro de descanso |
-| `range-slider` | Slider simples com marcas, passo e cores de trilha/preenchimento | `min`, `max`, `step`, `showTicks`, `fillColor` | Intensidade da dor (0 a 10) |
+| `range-slider` | Slider com marcas, passo e cores de trilha, preenchimento, cursor e marca | `min`, `max`, `step`, `showTicks`, `fillColor`, `thumbColor`, `tickColor` | **Instalado.** Toda nota do app passa por ele, pelo `Scale` em `components/ui`. Tem um tique por passo, que uma escala de 1 a 10 precisa, e o `Gesture.Pan().minDistance(0).onBegin` faz o toque já marcar, então serve para tocar e para arrastar |
 | `seek-bar` | Barra de busca de mídia que engorda ao arrastar, com `tapToSeek` | `value`, `onValueChange`, `activeHeight`, `trackScale` | Ajustar o descanso arrastando |
 | `squiggly-slider` | Slider cuja trilha preenchida é uma onda animada | `wavelength`, `amplitude`, `speed` | Nenhum. Decorativo |
 | `search-bar` | Busca que expande ao focar, com botão cancelar e ícones de ponta | `onSearch`, `focusedWidth`, `renderLeadingIcons`, `centerWhenUnfocused` | Buscar exercício |
@@ -198,13 +200,13 @@ mapear para os tokens.
 | `circular-list` | Lista circular de imagens, reversível | `data: string[]`, `reverse`, `scaleEnabled` | Não |
 | `vertical-flow-carousel` | Carrossel vertical com rotação, escala e blur nos inativos | `itemHeight`, `rotationAngle`, `scaleInactive`, `snapEnabled` | Não |
 | `vertical-page-carousel` | Páginas verticais com escala, rotação e opacidade por faixa | `itemHeight`, `cardMargin`, `scaleRange` | Não |
-| `Pagination` | Indicadores de página. Não publica arquivo de tipos; ver `get_component_source` | — | Pontos do carrossel de treinos da semana |
+| `Pagination` | Indicadores de página. Não publica arquivo de tipos; ver `get_component_source` |  | Pontos do carrossel de treinos da semana |
 
 ### Carregamento
 
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
-| `Shimmer` | Brilho de esqueleto | — | **Instalado.** |
+| `Shimmer` | Brilho de esqueleto |  | **Instalado.** |
 | `circle-loader` | Pontos em círculo pulsando | `dotColor`, `dotRadius`, `dotSpacing`, `duration` | Carregamento curto |
 | `circular-loader` | Anel com gradiente girando, blur opcional | `size`, `strokeWidth`, `gradientLength`, `enableBlur` | Gradiente; evitar |
 | `spinner-arc` | Arco com gradiente girando | `arcLength`, `colorStart`, `colorEnd`, `speed` | Com uma cor só, serve |
@@ -250,7 +252,7 @@ mapear para os tokens.
 | `circular-progress` | Anel de progresso dirigido por `SharedValue`, com ícone central | `progress`, `size`, `strokeWidth`, `renderIcon`, `gap` | **Instalado.** Timer de descanso |
 | `progress` | Barra de progresso com percentual, indeterminado, pulso e gradiente | `progress`, `showPercentage`, `indeterminate`, `pulsate` | **Instalado.** Progresso da fase |
 | `rolling-counter` | Contador que rola dígito a dígito, com stagger, motion blur e bordas desvanecidas | `IReusableDigit`, `ICounter`. `stagger`, `fadeEdges`, `motionBlur` | **Instalado.** Contagem de séries e reps |
-| `segmented-control` | Seletor segmentado com presets | — | **Instalado.** |
+| `segmented-control` | Seletor segmentado com presets |  | **Instalado, ainda sem uso.** Vem com um `BlurView` de intensidade 0 por cima, um pulo de escala de 1,3x e `marginVertical: 20` fixo. Nada disso impede usá-lo: o arquivo é nosso depois de copiado e essas três linhas saem. Quando aparecer uma escolha de 3 ou 4 opções curtas e exclusivas, é este |
 | `check-box` | Caixa de marcação com traço desenhado | `checked`, `stroke`, `showBorder`, `size` | **Instalado.** Checklist de aquecimento |
 | `theme-switch` | Troca de tema com 13 tipos de revelação (círculo, persiana, cortina, íris, relógio), Provider com paleta própria | `ThemeProvider`, `ThemeSwitcher`. `animationType`, `easing`, `touchX/Y` | **Candidato ao Perfil.** Usar só a revelação; a paleta é a nossa, de `tokens.ts` |
 | `morph-loader` | Loader que transforma entre formas arredondadas (Material shapes) | `shapes`, `rotationDuration`, `morphDuration`, `easing` | Carregamento com personalidade, uma cor só |
@@ -329,7 +331,7 @@ copiar inteiros, porque trazem paleta e ícones próprios.
 | --- | --- | --- | --- |
 | `settings-v1` | Tela de ajustes completa (4 arquivos, 18 KB), com componentes próprios | `components.tsx`, `index.tsx`, `types.ts` | **Referência para as Configurações** |
 | `media-list` | Lista de mídia em blocos, com título, subtítulo, agrupamento por `chunk` e encaixe | `MediaList`, `MediaListWrapper`, `MediaListTitle`, `MediaListSubtitle` | **Forte candidato.** Lista de exercícios com foto, no formato da tela Hoje |
-| `parallax-header` | Cabeçalho com imagem que escala e vira navbar ao rolar, com blur e gradiente | `headerImage`, `HeaderComponent`, `TopNavBarComponent`, `headerMaxHeight`, `disableScale` | Tela do exercício, com a foto no topo (como o Smart Fit) |
+| `parallax-header` | Cabeçalho com imagem que escala e vira navbar ao rolar, com blur | `headerImage`, `HeaderComponent`, `TopNavBarComponent`, `headerMaxHeight`, `disableScale` | **Instalado e adaptado.** É a tela do exercício. Tirei o `forwardRef`, que o RN 0.88 tipa diferente, e movi o `createAnimatedComponent` para fora do render, onde o registro o criava a cada frame |
 | `floating-sheet` | Sheet flutuante com tamanhos, arrasto, minimizar e trocar de tamanho (26 KB) | `FloatingSheet` + utilitários de animação. Sem tipos publicados | Não. O brief fixa `@gorhom/bottom-sheet` |
 | `chat-v1` | Chat com cabeçalho, barra de entrada, texto em streaming e opções de estado vazio | `index.tsx`, `input-bar.tsx`, `streaming-text.tsx`, `empty-chat-options.tsx` | **Forte candidato para a aba Coach.** `streaming-text` resolve a resposta em streaming e `empty-chat-options` resolve os atalhos |
 | `property-detail-v1` | Tela de detalhe de imóvel num arquivo de 29 KB | Sem tipos publicados | Referência de composição de tela de detalhe |
