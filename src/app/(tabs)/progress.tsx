@@ -3,10 +3,12 @@ import { Text, View } from 'react-native';
 
 import BarChart from '@/components/ui/reacticx/charts/bar-chart';
 import type { IBarChartPoint } from '@/components/ui/reacticx/charts/bar-chart/types';
+import RadarChart from '@/components/ui/reacticx/charts/radar-chart';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
 import type { Record_ } from '@/features/progress/model';
 import { strings } from '@/strings';
@@ -42,10 +44,20 @@ function Tile({ value, label, hint }: { value: string; label: string; hint: stri
   );
 }
 
+function Key({ color, label }: { color: string; label: string }) {
+  return (
+    <View className="flex-row items-center gap-2">
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
+      <Caption>{label}</Caption>
+    </View>
+  );
+}
+
 export default function ProgressScreen() {
   const { session } = useSession();
   const colors = useThemeColors();
   const progress = useProgress(session?.user.id);
+  const profile = useProfile(session?.user.id, progress.data?.phase?.id ?? null);
 
   const [picked, setPicked] = useState<number | null>(null);
 
@@ -125,6 +137,58 @@ export default function ProgressScreen() {
               activeStyle={{ color: colors.text }}
             />
           </BarChart.Root>
+        ) : null}
+      </View>
+
+      <View className="gap-3 rounded-lg bg-surface p-4">
+        <View className="gap-0.5">
+          <Label>{strings.progress.profile}</Label>
+          <Caption>
+            {profile.data?.hasFinal
+              ? strings.progress.profileHint
+              : strings.progress.profileWaiting}
+          </Caption>
+        </View>
+
+        {profile.data?.hasFinal ? (
+          <>
+            <RadarChart.Root
+              data={[
+                { name: strings.progress.start, values: profile.data.initial },
+                { name: strings.progress.end, values: profile.data.final },
+              ]}
+              axes={profile.data.axes.map((axis) => axis.short)}
+              maxValue={1}
+              levels={4}
+              // Room for the names: the default radius pushes them off both edges.
+              radius={96}
+              labelInset={30}
+              // A 300 tall chart that captures the pan traps the page's own scroll.
+              // The shape is read, not interrogated: the numbers live in the assessment.
+              enableGesture={false}
+              style={{ height: 300 }}
+            >
+              <RadarChart.Grid color={colors.border} thickness={1} />
+              <RadarChart.Axes color={colors.border} thickness={1} />
+              <RadarChart.Shapes
+                colors={[colors.textMuted, colors.accent]}
+                thickness={2}
+                fillOpacity={0.14}
+                showDots
+                dotRadius={4}
+              />
+              <RadarChart.Labels
+                style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
+                activeStyle={{ color: colors.text }}
+              />
+            </RadarChart.Root>
+
+            {/* Two series, so the names are present and the shape is never colour alone. */}
+            <View className="flex-row justify-center gap-5">
+              <Key color={colors.textMuted} label={strings.progress.start} />
+              <Key color={colors.accent} label={strings.progress.end} />
+            </View>
+          </>
         ) : null}
       </View>
 

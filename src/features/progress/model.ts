@@ -132,3 +132,38 @@ export function recordsOf(sets: readonly SetReading[]): Record_[] {
 
   return Array.from(best.values()).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
+
+/**
+ * A spoke of the radar has room for a word, not for a sentence. The name is cut at the
+ * first comma, which is where these labels put the qualifier, and two that collide keep
+ * the initial of what set them apart: "Hand grip D" and "Hand grip E".
+ */
+export function shortLabels(labels: readonly string[]): string[] {
+  const bases = labels.map((label) => label.split(',')[0].trim());
+  const seen = new Map<string, number>();
+
+  for (const base of bases) {
+    seen.set(base, (seen.get(base) ?? 0) + 1);
+  }
+
+  return labels.map((label, index) => {
+    const base = bases[index];
+
+    if ((seen.get(base) ?? 0) < 2) {
+      return base;
+    }
+
+    const tail = label.slice(base.length).replace(/^[,\s]+/, '');
+    const last = tail.split(/\s+/).filter(Boolean).at(-1) ?? '';
+
+    return last ? `${base} ${last.charAt(0).toUpperCase()}` : base;
+  });
+}
+
+/** Each spoke against its own ceiling, because the items are not in the same unit. */
+export function normalise(values: readonly (number | null)[], ceilings: readonly number[]): number[] {
+  return values.map((value, index) => {
+    const ceiling = ceilings[index];
+    return value === null || !ceiling ? 0 : value / ceiling;
+  });
+}

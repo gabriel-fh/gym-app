@@ -1,4 +1,4 @@
-import { buildWeeks, recordsOf, streakOf, type SetReading } from './model';
+import { buildWeeks, normalise, recordsOf, shortLabels, streakOf, type SetReading } from './model';
 
 const PHASE = { startsOn: '2026-11-23', endsOn: '2026-12-18', weeks: 4 };
 // Monday, Tuesday, Wednesday, Thursday, Friday.
@@ -88,5 +88,36 @@ describe('recordsOf', () => {
 
   it('ignores a set with nothing measured in it', () => {
     expect(recordsOf([set({})])).toHaveLength(0);
+  });
+});
+
+describe('shortLabels', () => {
+  it('cuts the name at the qualifier', () => {
+    expect(shortLabels(['Barra pronada, barra reta'])).toEqual(['Barra pronada']);
+  });
+
+  it('keeps two that would collide apart by the initial of what differs', () => {
+    expect(shortLabels(['Hand grip, mão direita', 'Hand grip, mão esquerda'])).toEqual([
+      'Hand grip D',
+      'Hand grip E',
+    ]);
+  });
+
+  it('leaves a name with no qualifier alone', () => {
+    expect(shortLabels(['Prancha', 'Flexões'])).toEqual(['Prancha', 'Flexões']);
+  });
+});
+
+describe('normalise', () => {
+  it('puts each spoke against its own ceiling', () => {
+    expect(normalise([5, 45], [10, 60])).toEqual([0.5, 0.75]);
+  });
+
+  it('reads a missing measurement as nothing, not as a full spoke', () => {
+    expect(normalise([null, 30], [10, 60])).toEqual([0, 0.5]);
+  });
+
+  it('never divides by a ceiling of zero', () => {
+    expect(normalise([0], [0])).toEqual([0]);
   });
 });

@@ -288,6 +288,24 @@ barra é tocada.
 **O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
 barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
 
+**O radar é para a pergunta que ele responde bem: que formato mudou.** A avaliação tem
+dez itens e duas leituras, começo e fim da fase. Vinte barras agrupadas duas a duas não
+cabem num telefone, e a pergunta nem é quanto cada item rendeu, é o desenho que o corpo
+ficou. Cada eixo é normalizado pelo próprio teto, porque reps, segundos e quilos não
+dividem escala, e o valor real com unidade fica na tela da avaliação.
+
+**O peso corporal fica fora do radar.** Mais peso não é melhor, e um eixo que cresce
+pelo motivo errado faz o formato inteiro mentir.
+
+**Duas séries, duas formas, uma cor só.** O começo é o contorno cinza, o fim é a brasa.
+A legenda nomeia as duas, então a identidade nunca depende de enxergar o tom. Um eixo do
+radar cabe uma palavra, então os nomes vêm de um dicionário por chave em `src/strings`,
+com o rótulo cortado na vírgula como reserva.
+
+**Gráfico alto não rouba o scroll da página.** O radar tem 300 de altura e o gesto dele
+desligado: uma forma que se lê não precisa ser interrogada, e um pan que captura o dedo
+no meio da tela prende a rolagem.
+
 **Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
 tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
 
