@@ -1,0 +1,214 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, View } from 'react-native';
+
+import { Back } from '@/components/ui/back';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Screen } from '@/components/ui/screen';
+import { Body, Caption, Label } from '@/components/ui/typography';
+import { useSession } from '@/features/auth/session-provider';
+import { shiftFor } from '@/features/phase/model';
+import { usePhase } from '@/features/phase/use-phase';
+import { fromLocalDate } from '@/lib/local-date';
+import { supabase } from '@/lib/supabase';
+import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
+
+function weeksWord(count: number): string {
+  return count === 1 ? strings.phase.weekOne : strings.phase.weekMany.replace('%s', String(count));
+}
+
+/** One week of the phase: what it asks, and whether it is the week being lived. */
+function WeekRow({
+  number,
+  sets,
+  label,
+  current,
+}: {
+  number: number;
+  sets: number;
+  label: string | null;
+  current: boolean;
+}) {
+  const colors = useThemeColors();
+
+  return (
+    <View className="flex-row items-center gap-3 py-2">
+      <View
+        className="size-2 rounded-full"
+        style={{ backgroundColor: current ? colors.accentFill : colors.border }}
+      />
+
+      <Body className={current ? 'font-bold text-text' : 'text-text-muted'}>
+        {strings.phase.week.replace('%s', String(number))}
+      </Body>
+
+      {label ? <Caption>{label}</Caption> : null}
+
+      <View className="flex-1" />
+
+      <Caption
+        className={current ? 'font-bold text-text' : undefined}
+        style={{ fontVariant: ['tabular-nums'] }}
+      >
+        {strings.phase.sets.replace('%s', String(sets))}
+      </Caption>
+    </View>
+  );
+}
+
+export default function PhaseScreen() {
+  const { session } = useSession();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const client = useQueryClient();
+  const phase = usePhase(session?.user.id, params.id ?? null);
+
+  const [shifting, setShifting] = useState(false);
+
+  const data = phase.data;
+
+  const move = (direction: 'repeat' | 'advance') => {
+    if (!data) {
+      return;
+    }
+
+    const next = shiftFor({ weekOffset: data.weekOffset, weeks: data.weeks, direction });
+
+    if (next === null) {
+      Alert.alert(strings.phase.pace, strings.phase.atEdge);
+      return;
+    }
+
+    const week = Math.min(
+      data.weeks,
+      Math.max(1, data.current + (direction === 'repeat' ? -1 : 1)),
+    );
+
+    const body = (
+      direction === 'repeat' ? strings.phase.repeatBody : strings.phase.advanceBody
+    ).replace('%s', String(week));
+
+    Alert.alert(direction === 'repeat' ? strings.phase.repeat : strings.phase.advance, body, [
+      { text: strings.phase.cancel, style: 'cancel' },
+      {
+        text: strings.phase.confirm,
+        onPress: async () => {
+          setShifting(true);
+
+          const { error } = await supabase.rpc('set_program_week_offset', {
+            program_id: data.id,
+            next_offset: next,
+          });
+
+          setShifting(false);
+
+          if (error) {
+            Alert.alert(strings.phase.pace, strings.phase.failed);
+            return;
+          }
+
+          await client.invalidateQueries();
+        },
+      },
+    ]);
+  };
+
+  if (!phase.isLoading && !data) {
+    return (
+      <Screen title={strings.phase.title} above={<Back />}>
+        <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} items={[]} />
+      </Screen>
+    );
+  }
+
+  const range = data
+    ? strings.phase.range
+        .replace('%s', format(fromLocalDate(data.startsOn), 'dd/MM'))
+        .replace('%s', format(fromLocalDate(data.endsOn), 'dd/MM'))
+    : undefined;
+
+  return (
+    <Screen title={data?.name ?? strings.phase.title} subtitle={range} above={<Back />}>
+      {data ? (
+        <>
+          {data.goal ? (
+            <View className="gap-1 rounded-lg bg-surface p-4">
+              <Label>{strings.phase.goal}</Label>
+              <Body>{data.goal}</Body>
+            </View>
+          ) : null}
+
+          <View className="gap-2 rounded-lg bg-surface p-4">
+            <View className="gap-0.5">
+              <Label>{strings.phase.weeks}</Label>
+              <Caption>{strings.phase.weeksHint}</Caption>
+            </View>
+
+            {data.plan.map((week) => (
+              <WeekRow
+                key={week.number}
+                number={week.number}
+                sets={week.sets}
+                label={week.label}
+                current={week.number === data.current}
+              />
+            ))}
+          </View>
+
+          <View className="gap-3 rounded-lg bg-surface p-4">
+            <View className="gap-0.5">
+              <Label>{strings.phase.pace}</Label>
+              <Caption>
+                {data.started
+                  ? strings.phase.paceHint
+                  : strings.progress.phaseStarts.replace(
+                      '%s',
+                      format(fromLocalDate(data.startsOn), 'dd/MM'),
+                    )}
+              </Caption>
+              {data.weekOffset === 0 ? null : (
+                <Caption className="text-text">
+                  {(data.weekOffset > 0 ? strings.phase.ahead : strings.phase.behind).replace(
+                    '%s',
+                    weeksWord(Math.abs(data.weekOffset)),
+                  )}
+                </Caption>
+              )}
+            </View>
+
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <Button
+                  label={strings.phase.repeat}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => move('repeat')}
+                  disabled={shifting}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  label={strings.phase.advance}
+                  variant="secondary"
+                  size="md"
+                  onPress={() => move('advance')}
+                  disabled={shifting}
+                />
+              </View>
+            </View>
+          </View>
+
+          {data.coachNotes ? (
+            <View className="gap-1 rounded-lg bg-surface p-4">
+              <Label>{strings.phase.coachNotes}</Label>
+              <Body>{data.coachNotes}</Body>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+    </Screen>
+  );
+}

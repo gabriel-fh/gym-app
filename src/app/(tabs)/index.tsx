@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
@@ -182,16 +182,23 @@ export default function TodayScreen() {
       ) : (
         <>
           <Animated.View entering={enter(0)} className="gap-4">
-            <View className="flex-row items-baseline justify-between">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.phase.open}
+              onPress={() => router.push('/phase')}
+              className="flex-row items-baseline justify-between active:opacity-70"
+            >
               <Label className="text-text">
                 {strings.today.weekOf
                   .replace('%s', String(data.weekNumber ?? 1))
                   .replace('%s', String(data.program.weeks))}
               </Label>
               <Caption style={{ fontVariant: ['tabular-nums'] }}>
-                {strings.today.weekCount.replace('%s', '0').replace('%s', String(trainingDays))}
+                {strings.today.weekCount
+                  .replace('%s', String(data.weekDone))
+                  .replace('%s', String(trainingDays))}
               </Caption>
-            </View>
+            </Pressable>
 
             <DayStrip days={days} />
           </Animated.View>
@@ -222,12 +229,8 @@ export default function TodayScreen() {
                   <View className="flex-row items-center gap-4">
                     <WorkoutBadge code={workout.code} size={46} today />
                     <View className="flex-1 gap-0.5">
-                      <Headline numberOfLines={2}>
-                        {workout.name}
-                      </Headline>
-                      <Caption>
-                        {meta(workout.estimatedMinutes, workout.exercises.length)}
-                      </Caption>
+                      <Headline numberOfLines={2}>{workout.name}</Headline>
+                      <Caption>{meta(workout.estimatedMinutes, workout.exercises.length)}</Caption>
                     </View>
                   </View>
 
@@ -236,9 +239,7 @@ export default function TodayScreen() {
                       <View key={exercise.id} className="flex-row items-center gap-3.5">
                         <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={48} />
                         <View className="flex-1 gap-0.5">
-                          <Body numberOfLines={1}>
-                            {exercise.name}
-                          </Body>
+                          <Body numberOfLines={1}>{exercise.name}</Body>
                           <Caption>{exercise.prescription}</Caption>
                         </View>
                       </View>
@@ -264,12 +265,8 @@ export default function TodayScreen() {
                 <View className="flex-row items-center gap-4">
                   <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} />
                   <View className="flex-1 gap-0.5">
-                    <Headline>
-                      {data.item?.title ?? strings.today.restDay}
-                    </Headline>
-                    {data.item?.notes ? (
-                      <Caption>{data.item.notes}</Caption>
-                    ) : null}
+                    <Headline>{data.item?.title ?? strings.today.restDay}</Headline>
+                    {data.item?.notes ? <Caption>{data.item.notes}</Caption> : null}
                   </View>
                 </View>
               )}

@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import BarChart from '@/components/ui/reacticx/charts/bar-chart';
 import type { IBarChartPoint } from '@/components/ui/reacticx/charts/bar-chart/types';
@@ -493,7 +494,13 @@ export default function ProgressScreen() {
 
         <View className="gap-1 rounded-lg bg-surface px-4 py-2">
           {(phases.data ?? []).map((phase) => (
-            <View key={phase.id} className="flex-row items-center gap-3 py-2.5">
+            <Pressable
+              key={phase.id}
+              accessibilityRole="button"
+              accessibilityLabel={phase.name}
+              onPress={() => router.push({ pathname: '/phase', params: { id: phase.id } })}
+              className="flex-row items-center gap-3 py-2.5 active:opacity-70"
+            >
               <View
                 style={{ width: 34, height: 34, borderRadius: 8 }}
                 className={`items-center justify-center ${
@@ -532,7 +539,7 @@ export default function ProgressScreen() {
                     ? strings.progress.phaseScheduled
                     : strings.progress.phaseDoneLabel}
               </Caption>
-            </View>
+            </Pressable>
           ))}
         </View>
       </View>
