@@ -29,7 +29,7 @@ export function usePhases(userId: string | undefined) {
       const { data: programs } = await supabase
         .from('programs')
         .select('id, phase_number, name, goal, starts_on, ends_on, status')
-        .neq('status', 'proposed')
+        .not('status', 'in', '(proposed,archived)')
         .order('phase_number', { ascending: false });
 
       const rows = programs ?? [];

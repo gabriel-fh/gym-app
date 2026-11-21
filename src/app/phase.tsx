@@ -11,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { closePhase } from '@/features/phase/closing';
+import { weeksWord } from '@/features/phase/label';
 import { shiftFor } from '@/features/phase/model';
 import { adherenceOf, deltaOf, type PhaseReport } from '@/features/phase/report';
 import { queueNote } from '@/features/phase/persist';
@@ -18,15 +19,12 @@ import { usePhase } from '@/features/phase/use-phase';
 import { useNotes } from '@/features/phase/use-notes';
 import { useSync } from '@/lib/sync';
 import { formatMinutes } from '@/lib/duration';
+import { recordError } from '@/lib/error-reporting';
 import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius, typeScale } from '@/theme/tokens';
-
-function weeksWord(count: number): string {
-  return count === 1 ? strings.phase.weekOne : strings.phase.weekMany.replace('%s', String(count));
-}
 
 /** One week of the phase: what it asks, and whether it is the week being lived. */
 function WeekRow({
@@ -270,7 +268,8 @@ function Closing({
           try {
             await closePhase(phase, comments);
             await client.invalidateQueries();
-          } catch {
+          } catch (error) {
+            recordError('close-phase', error);
             Alert.alert(strings.phase.close, strings.phase.closeFailed);
           } finally {
             setClosing(false);
@@ -320,6 +319,49 @@ function Closing({
       />
 
       <Button label={strings.phase.close} size="md" onPress={close} loading={closing} />
+    </View>
+  );
+}
+
+/** A phase the coach proposed: it only starts to count once it is taken. */
+function Accept({ id }: { id: string }) {
+  const client = useQueryClient();
+  const [accepting, setAccepting] = useState(false);
+
+  const accept = () => {
+    Alert.alert(strings.phase.accept, strings.phase.acceptConfirm, [
+      { text: strings.phase.cancel, style: 'cancel' },
+      {
+        text: strings.phase.confirm,
+        onPress: async () => {
+          setAccepting(true);
+
+          const { error } = await supabase.rpc('set_program_status', {
+            program_id: id,
+            next_status: 'scheduled',
+          });
+
+          setAccepting(false);
+
+          if (error) {
+            Alert.alert(strings.phase.accept, strings.phase.acceptFailed);
+            return;
+          }
+
+          await client.invalidateQueries();
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View className="gap-3 rounded-lg bg-surface p-4">
+      <View className="gap-0.5">
+        <Label>{strings.phase.proposed}</Label>
+        <Caption>{strings.phase.acceptConfirm}</Caption>
+      </View>
+
+      <Button label={strings.phase.accept} size="md" onPress={accept} loading={accepting} />
     </View>
   );
 }
@@ -422,52 +464,56 @@ export default function PhaseScreen() {
             ))}
           </View>
 
-          <View className="gap-3 rounded-lg bg-surface p-4">
-            <View className="gap-0.5">
-              <Label>{strings.phase.pace}</Label>
-              <Caption>
-                {data.started
-                  ? strings.phase.paceHint
-                  : strings.progress.phaseStarts.replace(
-                      '%s',
-                      format(fromLocalDate(data.startsOn), 'dd/MM'),
-                    )}
-              </Caption>
-              {data.weekOffset === 0 ? null : (
-                <Caption className="text-text">
-                  {(data.weekOffset > 0 ? strings.phase.ahead : strings.phase.behind).replace(
-                    '%s',
-                    weeksWord(Math.abs(data.weekOffset)),
-                  )}
-                </Caption>
-              )}
-            </View>
+          {data.status === 'proposed' ? <Accept id={data.id} /> : null}
 
-            <View className="flex-row gap-3">
-              <View className="flex-1">
-                <Button
-                  label={strings.phase.repeat}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => move('repeat')}
-                  disabled={shifting}
-                />
+          {data.status === 'proposed' || data.status === 'completed' ? null : (
+            <View className="gap-3 rounded-lg bg-surface p-4">
+              <View className="gap-0.5">
+                <Label>{strings.phase.pace}</Label>
+                <Caption>
+                  {data.started
+                    ? strings.phase.paceHint
+                    : strings.progress.phaseStarts.replace(
+                        '%s',
+                        format(fromLocalDate(data.startsOn), 'dd/MM'),
+                      )}
+                </Caption>
+                {data.weekOffset === 0 ? null : (
+                  <Caption className="text-text">
+                    {(data.weekOffset > 0 ? strings.phase.ahead : strings.phase.behind).replace(
+                      '%s',
+                      weeksWord(Math.abs(data.weekOffset)),
+                    )}
+                  </Caption>
+                )}
               </View>
-              <View className="flex-1">
-                <Button
-                  label={strings.phase.advance}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => move('advance')}
-                  disabled={shifting}
-                />
+
+              <View className="flex-row gap-3">
+                <View className="flex-1">
+                  <Button
+                    label={strings.phase.repeat}
+                    variant="secondary"
+                    size="md"
+                    onPress={() => move('repeat')}
+                    disabled={shifting}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Button
+                    label={strings.phase.advance}
+                    variant="secondary"
+                    size="md"
+                    onPress={() => move('advance')}
+                    disabled={shifting}
+                  />
+                </View>
               </View>
             </View>
-          </View>
+          )}
 
           {data.report ? (
             <Report report={data.report} />
-          ) : data.over ? (
+          ) : data.over && data.status !== 'proposed' ? (
             <Closing
               phase={{
                 id: data.id,

@@ -146,7 +146,7 @@ export async function closePhase(phase: Phase, comments: string): Promise<PhaseR
   });
 
   if (error) {
-    throw error;
+    throw new Error(error.message);
   }
 
   return report;

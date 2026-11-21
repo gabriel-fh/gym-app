@@ -15,6 +15,8 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
+import { weeksWord } from '@/features/phase/label';
+import { useProposed } from '@/features/phase/use-proposed';
 import { loadSessionDraft } from '@/features/session/load-workout';
 import { useSessionStore } from '@/features/session/store';
 import { parseSettings } from '@/features/settings/settings';
@@ -70,6 +72,7 @@ export default function TodayScreen() {
   const { session, profile } = useSession();
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
+  const proposed = useProposed(session?.user.id);
   const draft = useSessionStore((state) => state.draft);
   const startSession = useSessionStore((state) => state.start);
   const finishSession = useSessionStore((state) => state.finish);
@@ -168,6 +171,27 @@ export default function TodayScreen() {
       title={weekday ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : strings.tabs.today}
       subtitle={date ? format(date, "d 'de' MMMM", { locale: ptBR }) : undefined}
     >
+      {proposed.data ? (
+        <Card
+          onPress={() =>
+            router.push({ pathname: '/phase', params: { id: proposed.data?.id ?? '' } })
+          }
+          accessibilityLabel={strings.phase.proposed}
+        >
+          <View className="gap-1">
+            <Label className="text-accent">{strings.phase.proposed}</Label>
+            <Headline numberOfLines={2}>{proposed.data.name}</Headline>
+            <Muted>
+              {strings.phase.proposedRange
+                .replace('%s', String(proposed.data.number))
+                .replace('%s', weeksWord(proposed.data.weeks))
+                .replace('%s', format(fromLocalDate(proposed.data.startsOn), 'dd/MM'))
+                .replace('%s', format(fromLocalDate(proposed.data.endsOn), 'dd/MM'))}
+            </Muted>
+          </View>
+        </Card>
+      ) : null}
+
       {today.isLoading ? (
         <View className="gap-6">
           <View className="h-20 rounded-lg bg-surface" />

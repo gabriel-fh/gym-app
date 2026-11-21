@@ -15,6 +15,7 @@ import { ErrorScreen } from '@/components/ui/error-screen';
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
+import { usePhaseChannel } from '@/features/phase/use-proposed';
 import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
@@ -58,6 +59,7 @@ function Routes() {
 
   useAuthGuard();
   useAlarmDeepLink();
+  usePhaseChannel(session?.user.id);
   useRestEnds();
   // Everything the session writes waits in the queue until someone sends it, and
   // only a signed-in app has rows the server will accept.
