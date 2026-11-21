@@ -64,8 +64,14 @@ export function ExerciseBlock({
   const skipped = exercise.status === 'skipped';
   const restSeconds = exercise.target.restSeconds ?? 0;
 
+  const settled = exercise.status !== 'pending';
+
   return (
-    <View className="overflow-hidden rounded-lg bg-surface">
+    <View
+      // Done or dropped, it steps back: the list is what is still owed.
+      style={{ opacity: settled ? 0.55 : 1 }}
+      className="overflow-hidden rounded-lg bg-surface"
+    >
       <View className="flex-row items-center gap-3.5 p-4">
         <Check
           done={exercise.status === 'done'}

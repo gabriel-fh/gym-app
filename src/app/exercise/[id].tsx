@@ -1,11 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
+import {
+  AnimatedScrollView,
+  HeaderNavBar,
+} from '@/components/ui/reacticx/templates/parallax-header';
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
@@ -14,8 +17,11 @@ import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/featur
 import { RestRow } from '@/features/session/rest-row';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
-import { useThemeColors } from '@/theme';
+import { useScheme, useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
+
+/** Tall enough for the still to read, short enough to leave the facts on the fold. */
+const HEADER_IMAGE_HEIGHT = 300;
 
 /** A fact about the exercise, in a block of its own, the way a gym app prints it. */
 function Fact({
@@ -66,6 +72,7 @@ function Fact({
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useThemeColors();
+  const scheme = useScheme();
   const insets = useSafeAreaInsets();
 
   const draft = useSessionStore((state) => state.draft);
@@ -120,54 +127,80 @@ export default function ExerciseScreen() {
     ]);
   };
 
+  const navHeight = insets.top + 52;
+
+  const back = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.common.back}
+      onPress={() => router.back()}
+      className="h-11 w-11 items-center justify-center rounded-full bg-surface active:opacity-70"
+    >
+      <MaterialCommunityIcons name="chevron-left" size={26} color={colors.text} />
+    </Pressable>
+  );
+
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
-      <View className="flex-row items-center gap-2 px-5 pb-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={strings.common.back}
-          onPress={() => router.back()}
-          className="-ml-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
-        >
-          <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
-        </Pressable>
-
-        <View className="flex-1" />
-      </View>
-
-      <ScrollView
-        className="flex-1"
+    <View className="flex-1 bg-background">
+      <AnimatedScrollView
+        headerImage={exercise.imageUrl ? { uri: exercise.imageUrl } : undefined}
+        headerMaxHeight={HEADER_IMAGE_HEIGHT}
+        topBarHeight={navHeight}
+        HeaderComponent={
+          exercise.imageUrl ? undefined : (
+            <View
+              style={{ height: HEADER_IMAGE_HEIGHT }}
+              className="w-full items-center justify-center bg-surface-muted"
+            >
+              <MaterialCommunityIcons name="arm-flex-outline" size={64} color={colors.textMuted} />
+            </View>
+          )
+        }
+        HeaderNavbarComponent={
+          <HeaderNavBar headerHeight={navHeight} intensity={0}>
+            {back}
+          </HeaderNavBar>
+        }
+        TopNavBarComponent={
+          <HeaderNavBar
+            headerHeight={navHeight}
+            intensity={70}
+            tint={scheme === 'dark' ? 'systemThickMaterialDark' : 'systemThickMaterialLight'}
+          >
+            {back}
+            <Body numberOfLines={1} className="font-medium">
+              {exercise.name}
+            </Body>
+            {/* HeaderNavBar lays three children out left, centre and right. */}
+            <View className="h-11 w-11" />
+          </HeaderNavBar>
+        }
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
-        <View className="gap-6 px-5">
-          <View className="overflow-hidden rounded-lg bg-surface-muted" style={{ aspectRatio: 16 / 10 }}>
-            {exercise.imageUrl ? (
-              <Image
-                source={{ uri: exercise.imageUrl }}
-                accessibilityLabel={exercise.name}
-                style={{ width: '100%', height: '100%' }}
-                contentFit="cover"
-                transition={160}
-              />
-            ) : (
-              <View className="flex-1 items-center justify-center">
-                <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
-              </View>
-            )}
-          </View>
-
+        <View className="gap-6 px-5 pt-5">
           <View className="gap-1">
             <ScreenTitle numberOfLines={3}>{exercise.name}</ScreenTitle>
             <Caption>{prescriptionOf(exercise)}</Caption>
           </View>
 
-          {/* The rest has its own row below; a card repeating it would say it twice. */}
-          <Fact
-            label={`${strings.session.load} (kg)`}
-            value={String(load)}
-            onPress={() => setEditingLoad((open) => !open)}
-          />
+          <View className="flex-row gap-3">
+            <Fact
+              label={`${strings.session.load} (kg)`}
+              value={String(load)}
+              onPress={() => setEditingLoad((open) => !open)}
+            />
+            {rest > 0 ? (
+              <RestRow
+                plannedSeconds={rest}
+                rest={draft.rest}
+                exerciseId={exercise.id}
+                onStart={() => void store.restFor(exercise.id)}
+                onStop={() => void store.stopRest()}
+                compact
+              />
+            ) : null}
+          </View>
 
           {editingLoad ? (
             <ValueStepper
@@ -176,17 +209,6 @@ export default function ExerciseScreen() {
               max={80}
               unit="kg"
               label={strings.session.load}
-            />
-          ) : null}
-
-          {rest > 0 ? (
-            <RestRow
-              plannedSeconds={rest}
-              rest={draft.rest}
-              exerciseId={exercise.id}
-              onStart={() => void store.restFor(exercise.id)}
-              onStop={() => void store.stopRest()}
-              prominent
             />
           ) : null}
 
@@ -276,7 +298,7 @@ export default function ExerciseScreen() {
 
 
         </View>
-      </ScrollView>
+      </AnimatedScrollView>
 
       <View
         className="gap-3 rounded-t-lg bg-surface px-5 pt-4"

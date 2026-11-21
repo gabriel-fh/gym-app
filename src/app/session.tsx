@@ -129,7 +129,10 @@ export default function SessionScreen() {
             <Warmup lines={draft.warmup} onDone={store.finishWarmup} />
           ) : null}
 
-          {draft.exercises.map((exercise) => (
+          {[
+            ...draft.exercises.filter((entry) => entry.status === 'pending'),
+            ...draft.exercises.filter((entry) => entry.status !== 'pending'),
+          ].map((exercise) => (
             <ExerciseBlock
               key={exercise.id}
               exercise={exercise}

@@ -38,8 +38,6 @@ function Scale({
   value: number | null;
   onChange: (value: number | null) => void;
 }) {
-  const colors = useThemeColors();
-
   return (
     <View className="gap-2">
       <Label>{label}</Label>

@@ -144,6 +144,10 @@ fica preso no rodapé.
 abre o exercício, e é lá que a série é registrada: foto grande, os dois blocos de fato
 (séries e repetições, carga), o descanso, as séries de hoje, o stepper e um botão.
 
+A tela do exercício usa o `parallax-header` do Reacticx: a foto ocupa o topo inteiro,
+encolhe ao rolar e entrega uma navbar com blur, o voltar e o nome. É a única tela do
+app com imagem de topo, que é o que esse componente pede.
+
 **A marca de contagem é a marca do app fazendo o seu trabalho.** Uma barra por série,
 preenchida conforme a série entra, e o traço em brasa cruzando a fileira quando todas
 estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".

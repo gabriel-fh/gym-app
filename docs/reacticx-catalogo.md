@@ -24,6 +24,7 @@ Ordem de trabalho:
 | Componente | Caminho | Onde é usado |
 | --- | --- | --- |
 | `pressable` | `atoms/pressable` | toque padrão do app: recuo e háptico leve |
+| `parallax-header` | `templates/parallax-header` | a tela do exercício: a foto encolhe e vira navbar |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
 | `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
@@ -329,7 +330,7 @@ copiar inteiros, porque trazem paleta e ícones próprios.
 | --- | --- | --- | --- |
 | `settings-v1` | Tela de ajustes completa (4 arquivos, 18 KB), com componentes próprios | `components.tsx`, `index.tsx`, `types.ts` | **Referência para as Configurações** |
 | `media-list` | Lista de mídia em blocos, com título, subtítulo, agrupamento por `chunk` e encaixe | `MediaList`, `MediaListWrapper`, `MediaListTitle`, `MediaListSubtitle` | **Forte candidato.** Lista de exercícios com foto, no formato da tela Hoje |
-| `parallax-header` | Cabeçalho com imagem que escala e vira navbar ao rolar, com blur e gradiente | `headerImage`, `HeaderComponent`, `TopNavBarComponent`, `headerMaxHeight`, `disableScale` | Tela do exercício, com a foto no topo (como o Smart Fit) |
+| `parallax-header` | Cabeçalho com imagem que escala e vira navbar ao rolar, com blur | `headerImage`, `HeaderComponent`, `TopNavBarComponent`, `headerMaxHeight`, `disableScale` | **Instalado e adaptado.** É a tela do exercício. Tirei o `forwardRef`, que o RN 0.88 tipa diferente, e movi o `createAnimatedComponent` para fora do render, onde o registro o criava a cada frame |
 | `floating-sheet` | Sheet flutuante com tamanhos, arrasto, minimizar e trocar de tamanho (26 KB) | `FloatingSheet` + utilitários de animação. Sem tipos publicados | Não. O brief fixa `@gorhom/bottom-sheet` |
 | `chat-v1` | Chat com cabeçalho, barra de entrada, texto em streaming e opções de estado vazio | `index.tsx`, `input-bar.tsx`, `streaming-text.tsx`, `empty-chat-options.tsx` | **Forte candidato para a aba Coach.** `streaming-text` resolve a resposta em streaming e `empty-chat-options` resolve os atalhos |
 | `property-detail-v1` | Tela de detalhe de imóvel num arquivo de 29 KB | Sem tipos publicados | Referência de composição de tela de detalhe |

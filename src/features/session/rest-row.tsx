@@ -19,12 +19,8 @@ type Props = {
   onStop: () => void;
   /** Dropped into the block it belongs to, or standing on its own. */
   inset?: boolean;
-  /**
-   * On the exercise screen the rest is the thing happening, so while it runs the row
-   * grows and the count takes the title step. In the list it stays a row, because
-   * there it is one line of a plan.
-   */
-  prominent?: boolean;
+  /** Half a row, beside the load, instead of the full width. */
+  compact?: boolean;
 };
 
 /**
@@ -40,7 +36,7 @@ export function RestRow({
   onStart,
   onStop,
   inset = false,
-  prominent = false,
+  compact = false,
 }: Props) {
   const colors = useThemeColors();
   const running = rest.status === 'running' && rest.exerciseId === exerciseId;
@@ -64,38 +60,59 @@ export function RestRow({
       : reading.remainingSeconds
     : plannedSeconds;
 
-  const big = prominent && running;
-
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={running ? strings.session.restSkip : strings.session.restStart}
       onPress={running ? onStop : onStart}
-      style={{ minHeight: big ? 76 : minTouchTarget }}
-      className={`flex-row items-center gap-3 px-4 active:opacity-70 ${
-        inset ? 'border-t border-background' : 'rounded-md bg-surface'
-      }`}
+      style={{ minHeight: minTouchTarget }}
+      className={`${
+        compact
+          ? 'flex-1 gap-1 rounded-md bg-surface-muted p-3.5'
+          : `flex-row items-center gap-3 px-4 ${
+              inset ? 'border-t border-background' : 'rounded-md bg-surface'
+            }`
+      } active:opacity-70`}
     >
-      <Text
-        style={{
-          fontSize: big ? typeScale.title.size : typeScale.body.size,
-          letterSpacing: big ? typeScale.title.tracking : 0,
-          fontVariant: ['tabular-nums'],
-        }}
-        className={`font-bold ${over ? 'text-accent' : 'text-text'}`}
-      >
-        {formatClock(seconds)}
-      </Text>
+      {compact ? (
+        <>
+          <View className="flex-row items-center justify-between gap-2">
+            <Caption numberOfLines={1} className="flex-1">
+              {over ? strings.session.restOver : strings.session.rest}
+            </Caption>
+            <MaterialCommunityIcons
+              name={running ? 'stop' : 'play'}
+              size={18}
+              color={running ? colors.accent : colors.textMuted}
+            />
+          </View>
+          <Text
+            style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
+            className={`font-medium ${over ? 'text-accent' : 'text-text'}`}
+          >
+            {formatClock(seconds)}
+          </Text>
+        </>
+      ) : (
+        <>
+          <Text
+            style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
+            className={`font-semibold ${over ? 'text-accent' : 'text-text'}`}
+          >
+            {formatClock(seconds)}
+          </Text>
 
-      <Caption className="flex-1">
-        {over ? strings.session.restOver : strings.session.restBetween}
-      </Caption>
+          <Caption className="flex-1">
+            {over ? strings.session.restOver : strings.session.restBetween}
+          </Caption>
 
-      <MaterialCommunityIcons
-        name={running ? 'close' : 'play'}
-        size={big ? 28 : 24}
-        color={running ? colors.accent : colors.text}
-      />
+          <MaterialCommunityIcons
+            name={running ? 'stop' : 'play'}
+            size={24}
+            color={running ? colors.accent : colors.text}
+          />
+        </>
+      )}
     </Pressable>
   );
 }
