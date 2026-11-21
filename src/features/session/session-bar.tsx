@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Caption } from '@/components/ui/typography';
+import { formatClock } from '@/lib/duration';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -42,8 +43,7 @@ export function SessionBar() {
 
   const seconds = resting ? reading.remainingSeconds : elapsed;
 
-  const minutes = Math.floor(seconds / 60);
-  const clock = `${minutes.toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
+  const clock = formatClock(seconds);
 
   return (
     <Pressable

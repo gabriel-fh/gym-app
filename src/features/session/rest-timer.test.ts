@@ -2,7 +2,6 @@ import {
   ADJUST_STEP_SECONDS,
   adjustRest,
   extendRest,
-  formatClock,
   isClockImplausible,
   read,
   skipRest,
@@ -92,14 +91,6 @@ describe('rest timer', () => {
 
     expect(read(idle, NOW).done).toBe(true);
     expect(adjustRest(idle, 15, NOW)).toEqual(idle);
-  });
-
-  it('shows the face in minutes and seconds', () => {
-    expect(formatClock(0)).toBe('00:00');
-    expect(formatClock(9)).toBe('00:09');
-    expect(formatClock(90)).toBe('01:30');
-    expect(formatClock(600)).toBe('10:00');
-    expect(formatClock(-5)).toBe('00:00');
   });
 });
 

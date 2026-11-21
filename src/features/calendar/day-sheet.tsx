@@ -14,6 +14,7 @@ import { Pressable, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
+import { formatMinutes } from '@/lib/duration';
 import { fromLocalDate, localDateToday, type LocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -188,7 +189,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
                 <Caption style={{ fontVariant: ['tabular-nums'] }}>
                   {strings.calendar.dayPlanned
                     .replace('%s', String(day.workout.exercises))
-                    .replace('%s', String(day.workout.estimatedMinutes ?? 0))}
+                    .replace('%s', formatMinutes(day.workout.estimatedMinutes ?? 0))}
                 </Caption>
               </View>
             </View>
@@ -208,7 +209,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
               <Caption style={{ fontVariant: ['tabular-nums'] }}>
                 {strings.calendar.dayResult
                   .replace('%s', String(day.session.setsDone))
-                  .replace('%s', String(day.session.minutes ?? 0))}
+                  .replace('%s', formatMinutes(day.session.minutes ?? 0))}
               </Caption>
               {day.session.notes ? <Body>{day.session.notes}</Body> : null}
             </View>

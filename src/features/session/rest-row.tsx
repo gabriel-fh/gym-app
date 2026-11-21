@@ -7,7 +7,9 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { minTouchTarget, typeScale } from '@/theme/tokens';
 
-import { formatClock, read, type RestState } from './rest-timer';
+import { formatClock } from '@/lib/duration';
+
+import { read, type RestState } from './rest-timer';
 
 type Props = {
   /** What the phase asks for, shown while nothing is running. */

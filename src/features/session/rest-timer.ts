@@ -115,12 +115,3 @@ export function isClockImplausible(state: RestState, now: number): boolean {
 
   return state.endsAt - now > MAX_REST_SECONDS * 1000;
 }
-
-/** mm:ss, always two digits, for a face read from a metre away. */
-export function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, Math.round(totalSeconds));
-  const minutes = Math.floor(safe / 60);
-  const seconds = safe % 60;
-
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-}

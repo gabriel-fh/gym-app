@@ -14,7 +14,7 @@ import { queueIssue } from '@/features/issues/persist';
 import { isSessionComplete, progress } from '@/features/session/actions';
 import { ExerciseBlock } from '@/features/session/exercise-block';
 import { FinishSheet } from '@/features/session/finish-sheet';
-import { formatClock } from '@/features/session/rest-timer';
+import { formatClock, formatMinutes } from '@/lib/duration';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -92,7 +92,7 @@ export default function SessionScreen() {
   const counts = progress(draft);
   const complete = isSessionComplete(draft);
   // Read when the sheet opens, not on every render: the clock is not a pure value.
-  const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} · ${minutes} ${strings.session.minutes}`;
+  const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} · ${formatMinutes(minutes)}`;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
