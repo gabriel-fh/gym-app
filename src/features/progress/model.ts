@@ -141,12 +141,11 @@ export function recordsOf(sets: readonly SetReading[]): Record_[] {
 /** A spoke holds about this much before the chart starts cutting the name itself. */
 const LABEL_CHARS = 13;
 
-/** Cuts on a word, never mid-syllable, and never leaves the cut showing. */
-function cap(name: string): string {
-  if (name.length <= LABEL_CHARS) {
-    return name;
-  }
+/** Words a cut must never end on: they promise something that was cut away. */
+const DANGLING = new Set(['para', 'de', 'do', 'da', 'com', 'no', 'na', 'ou', 'e', 'em']);
 
+/** Cuts on a word, never mid-syllable, and never leaves the cut dangling. */
+function cap(name: string): string {
   const words = name.split(/\s+/);
   let out = words[0];
 
@@ -157,28 +156,40 @@ function cap(name: string): string {
     out = `${out} ${word}`;
   }
 
-  return out;
+  const kept = out.split(/\s+/);
+
+  while (kept.length > 1 && DANGLING.has(kept[kept.length - 1].toLowerCase())) {
+    kept.pop();
+  }
+
+  return kept.join(' ');
 }
 
 export function shortLabels(labels: readonly string[]): string[] {
   const bases = labels.map((label) => label.split(/[,(]/)[0].trim());
+  const capped = bases.map(cap);
   const seen = new Map<string, number>();
 
-  for (const base of bases) {
-    seen.set(base, (seen.get(base) ?? 0) + 1);
+  for (const label of capped) {
+    seen.set(label, (seen.get(label) ?? 0) + 1);
   }
 
-  return labels.map((label, index) => {
-    const base = cap(bases[index]);
-
-    if ((seen.get(bases[index]) ?? 0) < 2) {
-      return base;
+  // Two spokes reading the same word name nothing. What tells them apart is the word
+  // the cut threw away, so that one becomes the name.
+  return capped.map((label, index) => {
+    if ((seen.get(label) ?? 0) < 2) {
+      return label;
     }
 
-    const tail = label.slice(base.length).replace(/^[,\s]+/, '');
-    const last = tail.split(/\s+/).filter(Boolean).at(-1) ?? '';
+    const rest = labels[index]
+      .slice(label.length)
+      .replace(/[(),]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 0 && !DANGLING.has(word.toLowerCase()));
 
-    return last ? `${base} ${last.charAt(0).toUpperCase()}` : base;
+    const distinct = rest.at(-1);
+
+    return distinct ? distinct.charAt(0).toUpperCase() + distinct.slice(1) : label;
   });
 }
 
@@ -247,8 +258,8 @@ export function historiesOf(sets: readonly SetReading[]): History[] {
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
-/** Beyond this the spokes and their names stop being readable on a phone. */
-export const RADAR_AXES = 7;
+/** Six spokes, so the web is a hexagon and the names still fit around it. */
+export const RADAR_AXES = 6;
 
 export type Demand = {
   exerciseId: string;
@@ -305,4 +316,18 @@ export function demandsOf(
     target: row.target,
     done: best.get(row.exerciseId)?.points.at(-1)?.value ?? 0,
   }));
+}
+
+/**
+ * How wide a bar should be against its slot. The ratio is of the slot, and the slot is
+ * the chart divided by the number of bars, so the same ratio draws a matchstick in a
+ * row of eight and half the card when there is one. These keep the bar itself at a
+ * sane width whichever it is.
+ */
+export function barRatioFor(count: number): number {
+  if (count <= 1) {
+    return 0.12;
+  }
+
+  return count === 2 ? 0.22 : 0.35;
 }

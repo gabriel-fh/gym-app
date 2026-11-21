@@ -1,4 +1,5 @@
 import {
+  barRatioFor,
   buildWeeks,
   historiesOf,
   normalise,
@@ -104,10 +105,10 @@ describe('shortLabels', () => {
     expect(shortLabels(['Barra pronada, barra reta'])).toEqual(['Barra pronada']);
   });
 
-  it('keeps two that would collide apart by the initial of what differs', () => {
+  it('keeps two that would collide apart by the word that differs', () => {
     expect(shortLabels(['Hand grip, mão direita', 'Hand grip, mão esquerda'])).toEqual([
-      'Hand grip D',
-      'Hand grip E',
+      'Direita',
+      'Esquerda',
     ]);
   });
 
@@ -173,14 +174,32 @@ describe('historiesOf', () => {
 });
 
 describe('shortLabels, nomes longos', () => {
-  it('corta numa palavra e nunca no meio dela', () => {
+  it('corta numa palavra e nunca termina numa preposição', () => {
     expect(shortLabels(['Elevação lateral com mochila ou garrafas'])).toEqual(['Elevação']);
-    expect(shortLabels(['Elevação de joelhos pendurado'])).toEqual(['Elevação de']);
-    expect(shortLabels(['Agachamento búlgaro'])).toEqual(['Agachamento']);
+    expect(shortLabels(['Elevação de joelhos pendurado'])).toEqual(['Elevação']);
+    expect(shortLabels(['Afundo para trás'])).toEqual(['Afundo']);
+  });
+
+  it('separa dois eixos que cortariam para o mesmo nome', () => {
+    expect(shortLabels(['Agachamento búlgaro', 'Agachamento livre'])).toEqual([
+      'Búlgaro',
+      'Livre',
+    ]);
   });
 
   it('deixa em paz o que já cabe', () => {
     expect(shortLabels(['Chin-up (palma virada para você)'])).toEqual(['Chin-up']);
     expect(shortLabels(['Prancha'])).toEqual(['Prancha']);
+  });
+});
+
+describe('barRatioFor', () => {
+  it('segura a largura da barra sozinha, cujo slot é a tela inteira', () => {
+    expect(barRatioFor(1)).toBeLessThan(barRatioFor(4));
+    expect(barRatioFor(2)).toBeLessThan(barRatioFor(4));
+  });
+
+  it('usa a mesma razão de quatro em diante, quando o slot já é estreito', () => {
+    expect(barRatioFor(4)).toBe(barRatioFor(8));
   });
 });
