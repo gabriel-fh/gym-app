@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
 import { Steps } from '@/components/ui/steps';
-import { Muted } from '@/components/ui/typography';
+import { Caption, Muted } from '@/components/ui/typography';
 import { useOnboardingDraft } from '@/features/onboarding/store';
 import { hasExactAlarmPermission, requestNotificationPermission } from '@/lib/notifications';
 import { strings } from '@/strings';
@@ -60,14 +60,14 @@ export default function NotificationsScreen() {
     >
       <View className="gap-6">
         <IconBadge name="bell-ring-outline" size={64} />
-        <Muted className="text-[17px]">{strings.onboarding.notificationBody}</Muted>
+        <Muted>{strings.onboarding.notificationBody}</Muted>
 
         {denied ? (
           <View
             accessibilityLiveRegion="polite"
             className="rounded-sm bg-surface-muted p-4"
           >
-            <Muted className="text-[15px]">{strings.onboarding.notificationDenied}</Muted>
+            <Caption>{strings.onboarding.notificationDenied}</Caption>
           </View>
         ) : null}
 
@@ -76,7 +76,7 @@ export default function NotificationsScreen() {
             accessibilityLiveRegion="polite"
             className="rounded-sm bg-surface-muted p-4"
           >
-            <Muted className="text-[15px]">{strings.notifications.exactAlarmMissing}</Muted>
+            <Caption>{strings.notifications.exactAlarmMissing}</Caption>
           </View>
         ) : null}
       </View>

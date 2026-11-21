@@ -58,7 +58,7 @@ export default function AuthRecoveryScreen() {
   return (
     <View className="flex-1 items-center justify-center gap-4 bg-background">
       <ActivityIndicator />
-      <Text className="font-sans text-lg text-text-muted">{strings.auth.confirming}</Text>
+      <Text className="font-sans text-text-muted">{strings.auth.confirming}</Text>
     </View>
   );
 }

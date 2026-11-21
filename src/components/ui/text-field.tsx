@@ -65,7 +65,7 @@ export function TextField({
             input.onBlur?.(event);
           }}
           style={{ color: colors.text }}
-          className="h-full flex-1 font-sans text-[17px]"
+          className="h-full flex-1 font-sans"
         />
 
         {revealable ? (
@@ -88,10 +88,10 @@ export function TextField({
       {error ? (
         <View className="flex-row items-center gap-2">
           <MaterialCommunityIcons name="alert-circle-outline" size={15} color={colors.danger} />
-          <Text className="flex-1 font-sans text-sm text-danger">{error}</Text>
+          <Text className="flex-1 font-sans text-danger">{error}</Text>
         </View>
       ) : hint ? (
-        <Text className="font-sans text-sm leading-5 text-text-muted">{hint}</Text>
+        <Text className="font-sans text-text-muted">{hint}</Text>
       ) : null}
     </View>
   );

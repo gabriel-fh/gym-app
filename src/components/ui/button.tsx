@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { useThemeColors } from '@/theme';
+import { typeScale } from '@/theme/tokens';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'lg' | 'md';
@@ -72,7 +73,7 @@ export function Button({
       style={{ height: height[size] }}
       className={`flex-row items-center justify-center gap-2.5 rounded-md ${
         fullWidth ? 'w-full px-6' : variant === 'ghost' ? 'self-start px-0' : 'self-start px-5'
-      } ${inactive ? 'bg-surface-muted' : container[variant]}`}
+      } ${inactive ? 'bg-surface-sunken' : container[variant]}`}
     >
       {loading ? (
         <ActivityIndicator color={tint} />
@@ -81,10 +82,13 @@ export function Button({
           {icon ? <MaterialCommunityIcons name={icon} size={21} color={tint} /> : null}
           <View>
             <Text
-              style={{ letterSpacing: -0.2 }}
-              className={`text-center font-bold ${
-                size === 'lg' ? 'text-[18px]' : 'text-[16px]'
-              } ${inactive ? 'text-text-muted' : label[variant]}`}
+              style={{
+                fontSize: size === 'lg' ? typeScale.headline.size : typeScale.body.size,
+                letterSpacing: -0.2,
+              }}
+              className={`text-center font-semibold ${
+                inactive ? 'text-text-muted' : label[variant]
+              }`}
             >
               {text}
             </Text>

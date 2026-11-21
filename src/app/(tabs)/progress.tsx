@@ -6,13 +6,12 @@ export default function ProgressScreen() {
   return (
     <Screen title={strings.tabs.progress}>
       <EmptyState
-        icon="chart-line"
         title={strings.soon.progressTitle}
         body={strings.soon.progressBody}
         items={[
-          { icon: 'trending-up', text: strings.soon.progressItemA },
-          { icon: 'stairs-up', text: strings.soon.progressItemB },
-          { icon: 'fire', text: strings.soon.progressItemC },
+          strings.soon.progressItemA,
+          strings.soon.progressItemB,
+          strings.soon.progressItemC,
         ]}
       />
     </Screen>

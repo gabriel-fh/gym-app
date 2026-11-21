@@ -41,15 +41,19 @@ export function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((end.getTime() - start.getTime()) / 86_400_000);
 }
 
-/** The Monday of the week that holds this date. */
-export function startOfIsoWeek(value: LocalDate): LocalDate {
-  return addDays(value, -(isoWeekday(value) - 1));
+/**
+ * The Sunday of the week that holds this date. The program contract counts weekdays
+ * the ISO way, with Monday first, but a week is read here the way a calendar prints
+ * it, so the two never share a function.
+ */
+export function startOfWeek(value: LocalDate): LocalDate {
+  return addDays(value, -(isoWeekday(value) % 7));
 }
 
-/** The seven dates of that week, Monday first. */
-export function isoWeek(value: LocalDate): LocalDate[] {
-  const monday = startOfIsoWeek(value);
-  return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+/** The seven dates of that week, Sunday first. */
+export function calendarWeek(value: LocalDate): LocalDate[] {
+  const sunday = startOfWeek(value);
+  return Array.from({ length: 7 }, (_, index) => addDays(sunday, index));
 }
 
 /** The day of the month, for a calendar cell. */

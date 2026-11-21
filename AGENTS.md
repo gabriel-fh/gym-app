@@ -55,6 +55,15 @@ Docs: https://docs.expo.dev/eas/index.md
   a branch.
 - Nunca commite segredo. Só `EXPO_PUBLIC_*` chega ao app; o bundle é baixável por qualquer um.
 
+## Reacticx antes de componente novo
+
+Antes de escrever qualquer componente de interface, consulte `docs/reacticx-catalogo.md`, que mapeia
+os 165 componentes do registro. Se existir um que cumpra a função, copie com `add_components` e
+adapte aos tokens. Só escreva do zero quando nada servir, e diga o porquê no commit.
+
+Componente decorativo (orbe, gradiente, vidro, glow, texto com efeito) não entra, mesmo existindo
+no registro. A seção de design do brief proíbe cada um por nome.
+
 ## Arquitetura
 
 - `src/app` só rotas. Telas e lógica em `src/features/<feature>`, UI reutilizável em

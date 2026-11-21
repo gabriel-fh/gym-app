@@ -1,7 +1,6 @@
 # Gym App
 
-App Android pessoal para registrar treinos de calistenia em casa. Um usuário, instalado por
-APK, atualizado por EAS Update. Não vai para a loja.
+App Android pessoal para registrar treinos.
 
 Requisitos e decisões: [docs/spec.md](docs/spec.md). Plano por etapas:
 [docs/plano.md](docs/plano.md).

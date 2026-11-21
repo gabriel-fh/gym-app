@@ -51,9 +51,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         // Embedded in the binary, so the first frame never shows a fallback face.
         fonts: [
-          './node_modules/@expo-google-fonts/space-grotesk/400Regular/SpaceGrotesk_400Regular.ttf',
-          './node_modules/@expo-google-fonts/space-grotesk/500Medium/SpaceGrotesk_500Medium.ttf',
-          './node_modules/@expo-google-fonts/space-grotesk/700Bold/SpaceGrotesk_700Bold.ttf',
+          './node_modules/@expo-google-fonts/archivo/400Regular/Archivo_400Regular.ttf',
+          './node_modules/@expo-google-fonts/archivo/500Medium/Archivo_500Medium.ttf',
+          './node_modules/@expo-google-fonts/archivo/600SemiBold/Archivo_600SemiBold.ttf',
+          './node_modules/@expo-google-fonts/archivo/700Bold/Archivo_700Bold.ttf',
         ],
       },
     ],

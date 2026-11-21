@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SquircleView } from "@/components/ui/reacticx/base/squircle-view";
-import { fontFamily } from "@/theme/tokens";
+import { fontFamily, typeScale } from "@/theme/tokens";
 import { createCompoundComponent } from "@/shared/utils/create-compound-component";
 import {
   ListContext,
@@ -132,8 +132,7 @@ const ListSectionContent: React.FC<IListSectionContent> = ({
       cornerRadius={LIST_CORNER_RADIUS}
       cornerSmoothing={1}
       backgroundColor={palette.cardBg}
-      borderColor={palette.cardBorder}
-      borderWidth={0.5}
+      borderWidth={0}
       style={[styles.card, style]}
     >
       {rows.map((row, index) => {
@@ -335,20 +334,22 @@ const styles = StyleSheet.create({
     gap: LIST_SECTION_GAP,
   },
   section: {
-    gap: 6,
+    gap: 9,
   },
   sectionTitle: {
-    fontFamily: fontFamily.medium,
-    fontSize: 14,
+    fontFamily: fontFamily.semibold,
+    fontSize: typeScale.caption.size,
+    lineHeight: typeScale.caption.lineHeight,
     paddingLeft: 2,
   },
   sectionFooter: {
     fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: typeScale.caption.size,
+    lineHeight: typeScale.caption.lineHeight,
     paddingLeft: 2,
   },
-  // The border is the only elevation cue; a shadow under it would be the ghost card.
+  // A step in tone lifts the card off the ground. A hairline around it would be the
+  // second elevation cue, which this world refuses.
   card: {},
   row: {
     minHeight: LIST_ROW_HEIGHT,
@@ -375,20 +376,22 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   title: {
-    fontFamily: fontFamily.medium,
-    fontSize: 17,
+    fontFamily: fontFamily.regular,
+    fontSize: typeScale.body.size,
+    lineHeight: typeScale.body.lineHeight,
+    letterSpacing: typeScale.body.tracking,
   },
   titleFill: {
     flex: 1,
   },
   subtitle: {
     fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: typeScale.caption.size,
+    lineHeight: typeScale.caption.lineHeight,
   },
   value: {
     fontFamily: fontFamily.regular,
-    fontSize: 16,
+    fontSize: 15,
     // Values are read down a column: 18:30 under 178 under 74,5.
     fontVariant: ["tabular-nums"],
     textAlign: "right",

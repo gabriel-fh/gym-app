@@ -16,7 +16,7 @@ export function BrandLockup({ size = 28, name }: Props) {
   return (
     <View className="flex-row items-center gap-3">
       <Mark size={size} bars={colors.text} stroke={colors.accent} />
-      <Text style={{ letterSpacing: -0.3 }} className="font-bold text-[17px] text-text">
+      <Text style={{ letterSpacing: -0.3 }} className="font-bold text-text">
         {name}
       </Text>
     </View>

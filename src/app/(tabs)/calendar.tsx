@@ -6,13 +6,12 @@ export default function CalendarScreen() {
   return (
     <Screen title={strings.tabs.calendar}>
       <EmptyState
-        icon="calendar-month-outline"
         title={strings.soon.calendarTitle}
         body={strings.soon.calendarBody}
         items={[
-          { icon: 'alpha-a-box-outline', text: strings.soon.calendarItemA },
-          { icon: 'pencil-outline', text: strings.soon.calendarItemB },
-          { icon: 'flag-checkered', text: strings.soon.calendarItemC },
+          strings.soon.calendarItemA,
+          strings.soon.calendarItemB,
+          strings.soon.calendarItemC,
         ]}
       />
     </Screen>

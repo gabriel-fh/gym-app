@@ -7,7 +7,7 @@ import { FormError } from '@/components/ui/form-error';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
 import { Steps } from '@/components/ui/steps';
-import { Body, Muted } from '@/components/ui/typography';
+import { Headline, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { completeOnboarding } from '@/features/onboarding/complete';
 import { useOnboardingDraft } from '@/features/onboarding/store';
@@ -111,11 +111,11 @@ export default function TestAlarmScreen() {
 
         {stage === 'help' ? (
           <View className="gap-3">
-            <Body className="font-bold text-xl">{strings.onboarding.testAlarmHelpTitle}</Body>
-            <Muted className="text-[17px]">{strings.onboarding.testAlarmHelp}</Muted>
+            <Headline>{strings.onboarding.testAlarmHelpTitle}</Headline>
+            <Muted>{strings.onboarding.testAlarmHelp}</Muted>
           </View>
         ) : (
-          <Muted className="text-[17px]">
+          <Muted>
             {stage === 'scheduled'
               ? strings.onboarding.testAlarmScheduled
               : strings.onboarding.testAlarmBody}

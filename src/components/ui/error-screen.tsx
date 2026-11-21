@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { describeError } from '@/lib/error-reporting';
 import { strings } from '@/strings';
+import { Body, Muted, ScreenTitle } from './typography';
 
 type ErrorScreenProps = {
   error: Error;
@@ -24,10 +25,8 @@ export function ErrorScreen({ error, retry, title, body, origin }: ErrorScreenPr
   return (
     <View className="flex-1 justify-center gap-6 bg-background px-6">
       <View className="gap-3">
-        <Text className="font-bold text-2xl text-text">{title ?? strings.errors.title}</Text>
-        <Text className="font-sans text-base leading-6 text-text-muted">
-          {body ?? strings.errors.body}
-        </Text>
+        <ScreenTitle>{title ?? strings.errors.title}</ScreenTitle>
+        <Muted>{body ?? strings.errors.body}</Muted>
       </View>
 
       <View className="gap-3">
@@ -36,17 +35,17 @@ export function ErrorScreen({ error, retry, title, body, origin }: ErrorScreenPr
           onPress={retry}
           className="min-h-[56px] items-center justify-center rounded-md bg-accent active:opacity-80"
         >
-          <Text className="font-medium text-base text-on-accent">{strings.common.tryAgain}</Text>
+          <Body className="font-semibold text-on-accent">{strings.common.tryAgain}</Body>
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
           onPress={copyDetails}
-          className="min-h-[56px] items-center justify-center rounded-md border border-border active:opacity-80"
+          className="min-h-[56px] items-center justify-center rounded-md bg-surface-muted active:opacity-80"
         >
-          <Text className="font-medium text-base text-text">
+          <Body className="font-semibold">
             {copied ? strings.common.copied : strings.common.copyDetails}
-          </Text>
+          </Body>
         </Pressable>
       </View>
     </View>
