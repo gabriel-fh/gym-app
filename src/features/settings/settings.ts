@@ -7,6 +7,9 @@ export const userSettingsSchema = z.object({
   reminderHour: z.number().int().min(0).max(23).default(18),
   reminderMinute: z.number().int().min(0).max(59).default(30),
   reminderEnabled: z.boolean().default(true),
+  /** The window where no reminder is posted. Equal ends mean there is no window. */
+  quietFromHour: z.number().int().min(0).max(23).default(22),
+  quietToHour: z.number().int().min(0).max(23).default(7),
   theme: themePreferenceSchema.default('system'),
   restSound: z.enum(['twoBeeps', 'soft']).default('twoBeeps'),
   restAutoStart: z.boolean().default(true),

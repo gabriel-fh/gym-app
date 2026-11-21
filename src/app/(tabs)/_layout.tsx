@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 
+import { SyncBar } from '@/components/ui/sync-bar';
 import { TabBar } from '@/components/ui/tab-bar';
 import { SessionBar } from '@/features/session/session-bar';
 import { ErrorScreen } from '@/components/ui/error-screen';
@@ -28,11 +29,9 @@ export default function TabsLayout() {
   return (
     <View className="flex-1 bg-background">
       <SessionBar />
+      <SyncBar />
 
-      <Tabs
-        tabBar={(props) => <TabBar {...props} />}
-        screenOptions={{ headerShown: false }}
-      >
+      <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
         {TABS.map((tab) => (
           <Tabs.Screen
             key={tab.name}
