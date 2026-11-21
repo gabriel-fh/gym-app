@@ -15,7 +15,7 @@ import { usePhases } from '@/features/progress/use-phases';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
 import type { Record_ } from '@/features/progress/model';
-import { fromLocalDate } from '@/lib/local-date';
+import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -45,6 +45,26 @@ function Tile({ value, label, hint }: { value: string; label: string; hint: stri
         {value}
       </Text>
       <Caption numberOfLines={1}>{hint}</Caption>
+    </View>
+  );
+}
+
+/** One measurement, which is the whole series so far. A plot of one point is a dot. */
+function Reading({ value, unit, at }: { value: string; unit: string; at: string }) {
+  return (
+    <View className="flex-row items-baseline gap-2">
+      <Text
+        style={{
+          fontSize: typeScale.title.size,
+          letterSpacing: typeScale.title.tracking,
+          fontVariant: ['tabular-nums'],
+        }}
+        className="font-bold text-text"
+      >
+        {value}
+      </Text>
+      <Body className="text-text-muted">{unit}</Body>
+      <Caption>{at}</Caption>
     </View>
   );
 }
@@ -80,7 +100,9 @@ export default function ProgressScreen() {
   // series fighting the first for the same axis.
   const ceiling = Math.max(1, ...weeks.map((week) => week.planned));
   const selected = picked === null ? null : (weeks[picked] ?? null);
-  const plotted = bars.length > 0 && (data?.done ?? 0) > 0;
+  // A phase that has not opened has nothing to be behind on, so it shows no bars.
+  const notStarted = Boolean(data?.phase && localDateToday() < data.phase.startsOn);
+  const plotted = bars.length > 0 && !notStarted;
 
   const weights = data?.weights ?? [];
   const histories = data?.histories ?? [];
@@ -117,9 +139,12 @@ export default function ProgressScreen() {
               ? strings.progress.weekResult
                   .replace('%s', String(selected.done))
                   .replace('%s', String(selected.planned))
-              : plotted
-                ? strings.progress.adherenceHint
-                : strings.progress.noWorkouts}
+              : notStarted
+                ? strings.progress.phaseStarts.replace(
+                    '%s',
+                    format(fromLocalDate(data?.phase?.startsOn ?? ''), 'dd/MM'),
+                  )
+                : strings.progress.adherenceHint}
           </Caption>
         </View>
 
@@ -184,6 +209,14 @@ export default function ProgressScreen() {
           <Caption>{strings.progress.noRecords}</Caption>
         )}
 
+        {history && history.points.length === 1 ? (
+          <Reading
+            value={String(history.points[0].value)}
+            unit={UNIT[history.unit]}
+            at={format(fromLocalDate(history.points[0].date), 'dd/MM')}
+          />
+        ) : null}
+
         {history && history.points.length >= 2 ? (
           <LineChart.Root
             data={history.points.map((point, index) => ({ x: index, y: point.value }))}
@@ -238,6 +271,14 @@ export default function ProgressScreen() {
                     .replace('%s', format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'))}
           </Caption>
         </View>
+
+        {weights.length === 1 ? (
+          <Reading
+            value={String(weights[0].value)}
+            unit={strings.calendar.weightUnit}
+            at={format(fromLocalDate(weights[0].date), 'dd/MM')}
+          />
+        ) : null}
 
         {weights.length >= 2 ? (
           <LineChart.Root

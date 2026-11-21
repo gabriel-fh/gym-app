@@ -19,6 +19,7 @@ import { loadSessionDraft } from '@/features/session/load-workout';
 import { useSessionStore } from '@/features/session/store';
 import { parseSettings } from '@/features/settings/settings';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
+import { formatMinutes } from '@/lib/duration';
 import { daysBetween, fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -39,7 +40,7 @@ function enter(index: number) {
 }
 
 function meta(minutes: number | null, count: number): string {
-  return [minutes ? `${minutes} min` : null, `${count} ${strings.today.exercises}`]
+  return [minutes ? formatMinutes(minutes) : null, `${count} ${strings.today.exercises}`]
     .filter(Boolean)
     .join(' · ');
 }
