@@ -1,15 +1,26 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Screen } from '@/components/ui/screen';
 import { Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { DaySheet } from '@/features/calendar/day-sheet';
 import { MonthGrid } from '@/features/calendar/month-grid';
+import { logPastWorkout } from '@/features/calendar/persist';
+import { useDay } from '@/features/calendar/use-day';
 import { emptyMonth, useMonth } from '@/features/calendar/use-month';
-import { addMonths, fromLocalDate, localDateToday, startOfMonth } from '@/lib/local-date';
+import {
+  addMonths,
+  fromLocalDate,
+  localDateToday,
+  startOfMonth,
+  type LocalDate,
+} from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -21,6 +32,28 @@ export default function CalendarScreen() {
 
   const month = useMonth(session?.user.id, anchor);
   const shown = month.data ?? emptyMonth(anchor);
+
+  const [picked, setPicked] = useState<LocalDate | null>(null);
+  const day = useDay(session?.user.id, picked);
+  const sheet = useRef<BottomSheetModal | null>(null);
+  const queries = useQueryClient();
+
+  const markDone = () => {
+    if (!session || !picked) {
+      return;
+    }
+
+    logPastWorkout({
+      userId: session.user.id,
+      programId: day.data?.programId ?? null,
+      programWorkoutId: day.data?.workout?.id ?? null,
+      date: picked,
+    });
+
+    void queries.invalidateQueries({ queryKey: ['month'] });
+    void queries.invalidateQueries({ queryKey: ['day'] });
+    sheet.current?.dismiss();
+  };
   const title = format(fromLocalDate(anchor), "MMMM 'de' yyyy", { locale: ptBR });
 
   const step = (months: number) => setAnchor((current) => addMonths(current, months));
@@ -68,8 +101,22 @@ export default function CalendarScreen() {
           A month with no phase still prints its month. The grid is the calendar, not a
           view of the phase: hiding it behind an empty state leaves the dates nowhere.
         */}
-        <MonthGrid days={shown.days} onPick={() => {}} />
+        <MonthGrid
+          days={shown.days}
+          onPick={(day) => {
+            setPicked(day.date);
+            sheet.current?.present();
+          }}
+        />
       </View>
+
+      <DaySheet
+        ref={sheet}
+        date={picked}
+        day={day.data}
+        onMarkDone={markDone}
+        onDismiss={() => setPicked(null)}
+      />
     </Screen>
   );
 }

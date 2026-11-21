@@ -236,6 +236,28 @@ dois: o selecionado é marcado por borda mais grossa e por peso, nunca só por c
 `display`, 56, é do relógio de descanso, que é o único número desta parte do app lido
 do chão.
 
+## Calendário
+
+O mês é uma grade de seis linhas que nunca muda de altura: uma que encolhe conforme o
+mês empurra tudo que está embaixo dela.
+
+**A grade é o calendário, não uma vista da fase.** Um mês sem fase nenhuma continua
+imprimindo os seus dias. Esconder a grade atrás de um estado vazio deixa as datas sem
+lugar nenhum.
+
+**A letra do treino se pinta conforme o mês acontece.** O bloco da letra nasce com o
+fundo quieto da página, fica em brasa quando o dia é concluído, e vira só contorno
+quando o dia pedia treino e passou sem nada. Forma carrega a diferença junto com a cor,
+então nada depende de enxergar o tom: cheio, contorno, fundo quieto, ponto, nada.
+
+**Hoje é o círculo cheio em brasa,** o mesmo da fileira da semana na tela Hoje, por cima
+do estado e não no lugar dele: um dia pode ser hoje e estar feito ao mesmo tempo.
+
+**Tocar numa data abre o dia.** A folha diz o que a fase pediu e o que saiu dali. Um dia
+passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como feito": um
+treino que aconteceu e não foi registrado na hora continua tendo acontecido. Ele entra
+sem séries, porque não há nada honesto para pôr nelas.
+
 ## Movimento
 
 Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`
