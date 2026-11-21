@@ -54,8 +54,15 @@ export function SessionBar() {
       accessibilityRole="button"
       accessibilityLabel={strings.session.running}
       onPress={() => router.push('/session')}
-      style={{ paddingTop: insets.top + 6 }}
-      className="bg-accent-fill px-5 pb-2.5 active:opacity-90"
+      style={{
+        paddingTop: insets.top + 6,
+        elevation: 8,
+        shadowColor: '#000',
+        shadowOpacity: 0.12,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+      }}
+      className="rounded-b-lg bg-accent-fill px-5 pb-2.5 active:opacity-90"
     >
       {/* The bar runs under the system clock, which is dark on a light theme. */}
       <StatusBar style="light" />

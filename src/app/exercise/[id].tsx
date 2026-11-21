@@ -77,7 +77,6 @@ export default function ExerciseScreen() {
   const [load, setLoad] = useState(0);
   const [editingLoad, setEditingLoad] = useState(false);
   const [lastPress, setLastPress] = useState(0);
-  const [footer, setFooter] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
 
   const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
@@ -142,7 +141,7 @@ export default function ExerciseScreen() {
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: footer + 16 }}
+        contentContainerStyle={{ paddingBottom: 20 }}
       >
         <View className="gap-6 px-5">
           <View className="overflow-hidden rounded-lg bg-surface-muted" style={{ aspectRatio: 4 / 3 }}>
@@ -240,9 +239,11 @@ export default function ExerciseScreen() {
           {exercise.cues.length > 0 ? (
             <View className="gap-2.5">
               <Label>{strings.session.cues}</Label>
-              {exercise.cues.map((cue) => (
-                <Body key={cue}>{cue}</Body>
-              ))}
+              <View className="gap-2.5 rounded-lg bg-surface p-4">
+                {exercise.cues.map((cue) => (
+                  <Body key={cue}>{cue}</Body>
+                ))}
+              </View>
             </View>
           ) : null}
 
@@ -286,9 +287,16 @@ export default function ExerciseScreen() {
       </ScrollView>
 
       <View
-        onLayout={(event) => setFooter(event.nativeEvent.layout.height)}
-        className="gap-3 px-5 pt-2"
-        style={{ paddingBottom: insets.bottom + 14 }}
+        className="gap-3 rounded-t-lg bg-surface px-5 pt-4"
+        style={{
+          paddingBottom: insets.bottom + 14,
+          // The one lifted thing on the screen, so it is allowed a shadow.
+          elevation: 12,
+          shadowColor: '#000',
+          shadowOpacity: 0.1,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: -4 },
+        }}
       >
         <RestBar
           rest={draft.rest}

@@ -74,7 +74,6 @@ export default function SessionScreen() {
   const insets = useSafeAreaInsets();
   const draft = useSessionStore((state) => state.draft);
   const store = useSessionStore();
-  const [footer, setFooter] = useState(0);
   const checkIn = useRef<BottomSheetModal>(null);
   const [minutes, setMinutes] = useState(0);
 
@@ -130,7 +129,7 @@ export default function SessionScreen() {
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: footer + 16 }}
+        contentContainerStyle={{ paddingBottom: 20 }}
       >
         <View className="gap-3 px-5">
           {!draft.warmupDone && draft.warmup.length > 0 ? (
@@ -154,9 +153,16 @@ export default function SessionScreen() {
       </ScrollView>
 
       <View
-        onLayout={(event) => setFooter(event.nativeEvent.layout.height)}
-        className="gap-3 px-5 pt-2"
-        style={{ paddingBottom: insets.bottom + 14 }}
+        className="gap-3 rounded-t-lg bg-surface px-5 pt-4"
+        style={{
+          paddingBottom: insets.bottom + 14,
+          // The one lifted thing on the screen, so it is allowed a shadow.
+          elevation: 12,
+          shadowColor: '#000',
+          shadowOpacity: 0.1,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: -4 },
+        }}
       >
         <RestBar
           rest={draft.rest}

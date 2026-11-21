@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSessionStore } from '@/features/session/store';
 import { tabBarHeight } from '@/theme/tokens';
 
 import { Muted, ScreenTitle } from './typography';
@@ -30,9 +31,16 @@ export function Screen({
   above,
 }: Props) {
   const insets = useSafeAreaInsets();
-  // Inside the tabs the bar is frosted and floats, so the page has to end above it.
-  const underTabBar = useSegments()[0] === '(tabs)' ? tabBarHeight : 0;
-  const bottom = insets.bottom + underTabBar;
+  const inTabs = useSegments()[0] === '(tabs)';
+  // The tab bar floats, so the page has to end above it.
+  const bottom = insets.bottom + (inTabs ? tabBarHeight : 0);
+
+  /**
+   * A running session puts a band above the tabs, and that band has already spent the
+   * status bar's inset. Spending it twice left a hole between the band and the title.
+   */
+  const running = useSessionStore((state) => state.draft !== null);
+  const top = inTabs && running ? 18 : insets.top + 28;
 
   const header = title ? (
     <View className="gap-2 px-5 pb-7">
@@ -57,13 +65,13 @@ export function Screen({
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: bottom + 28 }}
+          contentContainerStyle={{ paddingTop: top, paddingBottom: bottom + 28 }}
         >
           {header}
           {body}
         </ScrollView>
       ) : (
-        <View className="flex-1" style={{ paddingTop: insets.top + 28 }}>
+        <View className="flex-1" style={{ paddingTop: top }}>
           {header}
           {body}
         </View>
