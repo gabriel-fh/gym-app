@@ -10,11 +10,24 @@ export type Reading = {
   toggle: (id: string, text: string) => void;
 };
 
-/** Android answers with codes like `pt-BR` or `por-BRA`, depending on the engine. */
-function isPortuguese(language: string | undefined): boolean {
-  const code = language?.toLowerCase() ?? '';
+/**
+ * Android answers with codes like `pt-BR` or `por-BRA`, depending on the engine, and
+ * lists European Portuguese beside ours. Brazil first, then any Portuguese, and within
+ * each the voice that lives on the phone: a network voice fails with no signal.
+ */
+function rank({ language, identifier }: Speech.Voice): number {
+  const code = language.toLowerCase().replace('_', '-');
+  const local = identifier.toLowerCase().includes('local') ? 1 : 0;
 
-  return code.startsWith('pt') || code.startsWith('por');
+  if (code.startsWith('pt-br') || code.startsWith('por-bra')) {
+    return 10 + local;
+  }
+
+  if (code.startsWith('pt') || code.startsWith('por')) {
+    return 5 + local;
+  }
+
+  return 0;
 }
 
 /**
@@ -38,8 +51,13 @@ export function useReading(): Reading {
           return;
         }
 
-        const ours = voices.find((option) => isPortuguese(option.language));
-        setVoice(ours?.identifier ?? null);
+        const best = voices.reduce<Speech.Voice | null>(
+          (chosen, option) =>
+            rank(option) > 0 && (!chosen || rank(option) > rank(chosen)) ? option : chosen,
+          null,
+        );
+
+        setVoice(best?.identifier ?? null);
       })
       .catch(() => setVoice(null));
 
