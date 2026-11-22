@@ -111,16 +111,18 @@ caracteres do update em execução.
 
 ### Assinatura do update
 
-O app só aceita update assinado pela chave deste projeto. O certificado público está em
-`certs/certificate.pem` e vai dentro do APK; a chave privada está em `keys/private-key.pem`,
-fora do git. Publicar assinado:
+Desligada, e não por esquecimento: assinar update no EAS exige plano Production ou
+Enterprise, e a conta é do plano gratuito. O par de chaves já foi gerado uma vez e o
+caminho está provado; ligar de novo é:
 
 ```sh
-npx eas-cli update --branch production --environment production --private-key-path keys/private-key.pem --message "descricao curta"
+npx expo-updates codesigning:generate --key-output-directory keys --certificate-output-directory certs --certificate-validity-duration-years 10 --certificate-common-name "Gym App"
 ```
 
-Perder `keys/private-key.pem` significa não conseguir mais publicar update para os aparelhos
-que já têm este APK: a saída é gerar outro par, outro certificado e outro APK. Faça cópia.
+Depois põe `codeSigningCertificate` e `codeSigningMetadata` no `updates` do `app.config.ts`,
+compila APK novo (o certificado vai no manifesto) e publica com
+`--private-key-path keys/private-key.pem`. Enquanto estiver desligado, o app aceita qualquer
+update que venha do endpoint com o runtime certo.
 
 Um update por EAS Update cobre só mudança de JavaScript e de asset. Qualquer mudança nativa,
 ou seja, dependência com código nativo, permissão, plugin, ícone, splash ou som registrado no
@@ -160,8 +162,7 @@ com uma chave explícita, exporte `SUPABASE_SERVICE_ROLE_KEY` na sessão do shel
 
 ## Pendências conhecidas
 
-- Chave privada do update só existe nesta máquina, em `keys/`. Sem cópia, update novo exige
-  APK novo.
+- Assinatura de update desligada: o EAS cobra plano Production para isso.
 - APK de produção e update de ponta a ponta foram provados no emulador, não no aparelho.
 - `ANTHROPIC_API_KEY` ainda não está nos secrets, então o coach e a avaliação respondem 503.
 - Proteção contra senha vazada desligada no painel do Supabase, em Authentication.

@@ -55,7 +55,6 @@ supabase/.branches/
 *.local.json
 *.local.md
 
-# Chave privada que assina os updates. O certificado publico fica no repositorio, porque o
-# build precisa dele e ele nao e segredo.
+# Par de chaves do code signing do EAS Update, que so vale com plano pago.
 keys/
-!certs/certificate.pem
+certs/

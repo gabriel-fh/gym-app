@@ -98,13 +98,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     requestHeaders: {
       'expo-channel-name': isDevelopment ? 'development' : 'production',
     },
-    // O app só aceita update assinado por esta chave. O certificado é público e fica no
-    // repositório; a chave privada que assina vive em `keys/`, fora do git.
-    codeSigningCertificate: './certs/certificate.pem',
-    codeSigningMetadata: {
-      keyid: 'main',
-      alg: 'rsa-v1_5-sha256',
-    },
   },
   runtimeVersion: {
     policy: 'appVersion',

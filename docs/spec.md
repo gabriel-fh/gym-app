@@ -31,7 +31,7 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 | Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                   |
 | Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado        |
 | Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano |
-| Assinatura do update            | RSA, `certs/certificate.pem` no app, `keys/private-key.pem` fora do git |
+| Assinatura do update            | fora: o EAS só assina update em plano pago                         |
 
 ## Versões
 
