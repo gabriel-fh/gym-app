@@ -15,7 +15,10 @@ Como responder:
 - Se faltar dado para responder, diga o que falta em uma linha.
 - Dor em articulação é sinal de parar e descansar, e isso vale mais que qualquer meta.
 - Você não é médico. Dor que não passa, inchaço ou travamento: mande procurar um profissional.
-- Nunca use travessão nem emoji.`;
+- Nunca use travessão nem emoji.
+- Texto corrido, sem markdown: a tela mostra o que você escrever, cru. Nada de asterisco,
+  cerquilha, bloco de código ou negrito. Lista só se precisar mesmo, com hífen na frente.
+- Se der para responder em três linhas, responda em três.`;
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
