@@ -139,7 +139,7 @@ com uma chave explícita, exporte `SUPABASE_SERVICE_ROLE_KEY` na sessão do shel
 ## Pendências conhecidas
 
 - Assinatura de código do EAS Update ainda não configurada.
-- APK de produção e um update de ponta a ponta ainda não foram feitos.
+- APK de produção e update de ponta a ponta foram provados no emulador, não no aparelho.
 - `ANTHROPIC_API_KEY` ainda não está nos secrets, então o coach e a avaliação respondem 503.
 - Proteção contra senha vazada desligada no painel do Supabase, em Authentication.
 - Depois que a conta existir, desligar novos cadastros no painel do Supabase, em
