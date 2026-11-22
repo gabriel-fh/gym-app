@@ -1,7 +1,13 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
@@ -9,16 +15,44 @@ import { Body, Caption } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { askCoach } from '@/features/coach/ask';
 import { useCoach } from '@/features/coach/use-coach';
+import { useDictation } from '@/features/coach/use-dictation';
+import { useReading } from '@/features/coach/use-reading';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
+type TurnProps = {
+  role: 'user' | 'assistant';
+  content: string;
+  /** Absent while the answer is still arriving: there is nothing finished to read. */
+  onRead?: () => void;
+  reading?: boolean;
+};
+
 /** One turn. Mine is a filled block; the coach's is the page itself, so it reads long. */
-function Turn({ role, content }: { role: 'user' | 'assistant'; content: string }) {
+function Turn({ role, content, onRead, reading = false }: TurnProps) {
+  const colors = useThemeColors();
+
   if (role === 'assistant') {
     return (
       <View className="gap-1 py-1">
         <Body>{content}</Body>
+
+        {onRead ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={reading ? strings.coach.stopSpeaking : strings.coach.speak}
+            onPress={onRead}
+            hitSlop={10}
+            className="h-8 w-8 items-center justify-center rounded-full active:opacity-60"
+          >
+            <MaterialCommunityIcons
+              name={reading ? 'stop-circle-outline' : 'volume-high'}
+              size={18}
+              color={reading ? colors.accentFill : colors.textMuted}
+            />
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -42,7 +76,26 @@ export default function CoachScreen() {
   const [asking, setAsking] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
+  const dictation = useDictation({ write: setText });
+  const reading = useReading();
+
+  // The ring under the button breathes with the voice, so it is clear the microphone
+  // is hearing something and not just lit.
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    pulse.set(
+      withTiming(dictation.level, { duration: 180, reduceMotion: ReduceMotion.System }),
+    );
+  }, [dictation.level, pulse]);
+
+  const ring = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + pulse.get() * 0.5 }],
+    opacity: 0.2 + pulse.get() * 0.25,
+  }));
+
   const messages = history.data ?? [];
+  const empty = text.trim().length === 0;
 
   const send = async () => {
     const question = text.trim();
@@ -68,36 +121,82 @@ export default function CoachScreen() {
   };
 
   const field = (
-    <View className="flex-row items-end gap-2 rounded-xl bg-surface p-1.5">
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        placeholder={strings.coach.placeholder}
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel={strings.coach.placeholder}
-        multiline
-        style={{
-          flex: 1,
-          minHeight: 44,
-          maxHeight: 140,
-          paddingHorizontal: 12,
-          paddingVertical: 11,
-          color: colors.text,
-          fontSize: typeScale.body.size,
-        }}
-      />
+    <View className="gap-1.5">
+      {dictation.listening ? <Caption>{strings.coach.dictating}</Caption> : null}
+      {dictation.error ? (
+        <Caption className="text-danger">{dictation.error}</Caption>
+      ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={strings.coach.send}
-        accessibilityState={{ disabled: asking || text.trim().length === 0 }}
-        onPress={send}
-        disabled={asking || text.trim().length === 0}
-        className="h-11 w-11 items-center justify-center rounded-full bg-accent-fill active:opacity-85"
-        style={{ opacity: asking || text.trim().length === 0 ? 0.4 : 1 }}
-      >
-        <MaterialCommunityIcons name="arrow-up" size={22} color={colors.onAccent} />
-      </Pressable>
+      <View className="flex-row items-end gap-2 rounded-xl bg-surface p-1.5">
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={strings.coach.placeholder}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel={strings.coach.placeholder}
+          editable={!dictation.listening}
+          multiline
+          style={{
+            flex: 1,
+            minHeight: 44,
+            maxHeight: 140,
+            paddingHorizontal: 12,
+            paddingVertical: 11,
+            color: colors.text,
+            fontSize: typeScale.body.size,
+          }}
+        />
+
+        {dictation.listening ? (
+          <View className="h-11 w-11 items-center justify-center">
+            <Animated.View
+              pointerEvents="none"
+              className="absolute h-11 w-11 rounded-full bg-accent-fill"
+              style={ring}
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.coach.stopDictating}
+              onPress={dictation.stop}
+              className="h-11 w-11 items-center justify-center rounded-full bg-accent-fill active:opacity-85"
+            >
+              <MaterialCommunityIcons name="stop" size={22} color={colors.onAccent} />
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            {dictation.available ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={strings.coach.dictate}
+                onPress={() => void dictation.start(text)}
+                disabled={asking}
+                className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
+                style={{ opacity: asking ? 0.4 : 1 }}
+              >
+                <MaterialCommunityIcons
+                  name="microphone"
+                  size={22}
+                  color={colors.textMuted}
+                />
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.coach.send}
+              accessibilityState={{ disabled: asking || empty }}
+              onPress={send}
+              disabled={asking || empty}
+              className="h-11 w-11 items-center justify-center rounded-full bg-accent-fill active:opacity-85"
+              style={{ opacity: asking || empty ? 0.4 : 1 }}
+            >
+              <MaterialCommunityIcons name="arrow-up" size={22} color={colors.onAccent} />
+            </Pressable>
+          </>
+        )}
+      </View>
     </View>
   );
 
@@ -114,7 +213,17 @@ export default function CoachScreen() {
           onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
         >
           {messages.map((message) => (
-            <Turn key={message.id} role={message.role} content={message.content} />
+            <Turn
+              key={message.id}
+              role={message.role}
+              content={message.content}
+              onRead={
+                message.role === 'assistant' && reading.available
+                  ? () => reading.toggle(message.id, message.content)
+                  : undefined
+              }
+              reading={reading.speaking === message.id}
+            />
           ))}
 
           {answer ? <Turn role="assistant" content={answer} /> : null}

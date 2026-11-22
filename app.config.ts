@@ -14,14 +14,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: isDevelopment ? 'Gym App Dev' : 'Gym App',
   slug: 'gym-app',
   scheme: isDevelopment ? 'gymappdev' : 'gymapp',
-  version: '1.0.0',
+  version: '1.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: isDevelopment ? './assets/brand/icon-dev.png' : './assets/brand/icon.png',
   platforms: ['android'],
   android: {
     package: isDevelopment ? 'com.gabrielfh.gymapp.dev' : 'com.gabrielfh.gymapp',
-    versionCode: 1,
+    versionCode: 2,
     adaptiveIcon: {
       foregroundImage: isDevelopment
         ? './assets/brand/adaptive-foreground-dev.png'
@@ -38,15 +38,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.USE_EXACT_ALARM',
       'android.permission.SCHEDULE_EXACT_ALARM',
       'android.permission.VIBRATE',
+      // Dictation in the Coach. The audio never leaves the recognizer on the phone.
+      'android.permission.RECORD_AUDIO',
     ],
-    // expo-audio merges RECORD_AUDIO into the manifest; the app only plays sounds.
-    blockedPermissions: ['android.permission.RECORD_AUDIO'],
   },
   plugins: [
     'expo-router',
     'expo-secure-store',
     'expo-audio',
     'expo-sharing',
+    [
+      'expo-speech-recognition',
+      {
+        // Without this the manifest cannot see Google's recognizer and dictation
+        // reports that no service is installed.
+        androidSpeechServicePackages: ['com.google.android.googlequicksearchbox'],
+      },
+    ],
     [
       'expo-image-picker',
       {
