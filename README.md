@@ -131,6 +131,13 @@ por `npm install`, que aponta `core.hooksPath` para `.githooks`.
 O schema vive em `supabase/migrations`, versionado e aplicado em ordem. O contrato de
 programa, que é a única porta de entrada de fase, está em `docs/program-contract.md`.
 
+Para rodar SQL contra o banco do projeto, a CLI é `supabase db query`, com `--remote` para o
+projeto ligado:
+
+```sh
+npx supabase db query --remote --read-only "select count(*) from public.sessions"
+```
+
 `npm run test:rls` cria duas contas descartáveis, prova que uma não lê nem escreve dado da
 outra e apaga as duas no fim. Ele precisa da service role, que nunca fica em arquivo: o
 script a busca na CLI do Supabase, que tem o próprio login (`npx supabase login`). Para rodar
