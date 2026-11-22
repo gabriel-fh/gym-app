@@ -41,6 +41,19 @@ function enter(index: number) {
     .reduceMotion(ReduceMotion.System);
 }
 
+/** Um dia é dia, não dias: a tela mostra esse número todo dia antes de a fase começar. */
+function countdown(days: number, started: boolean): string {
+  const word = started
+    ? days === 1
+      ? strings.today.dayLeft
+      : strings.today.daysLeft
+    : days === 1
+      ? strings.today.untilStartOne
+      : strings.today.untilStart;
+
+  return `${days} ${word}`;
+}
+
 function meta(minutes: number | null, count: number): string {
   return [minutes ? formatMinutes(minutes) : null, `${count} ${strings.today.exercises}`]
     .filter(Boolean)
@@ -310,9 +323,10 @@ export default function TodayScreen() {
                 style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.caption.size }}
                 className="font-medium text-text-muted"
               >
-                {data.started
-                  ? `${Math.max(0, data.daysLeft ?? 0)} ${strings.today.daysLeft}`
-                  : `${Math.max(0, untilStart)} ${strings.today.untilStart}`}
+                {countdown(
+                  data.started ? Math.max(0, data.daysLeft ?? 0) : Math.max(0, untilStart),
+                  data.started,
+                )}
               </Text>
             </View>
           </Animated.View>
