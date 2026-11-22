@@ -163,6 +163,15 @@ export default function ProgressScreen() {
         />
       </View>
 
+      {notStarted && data?.phase ? (
+        <Caption>
+          {strings.progress.phaseStarts.replace(
+            '%s',
+            format(fromLocalDate(data.phase.startsOn), 'dd/MM'),
+          )}
+        </Caption>
+      ) : null}
+
       {ladder ? (
         <View className="gap-3 rounded-lg bg-surface p-4">
           <View className="gap-0.5">
@@ -485,6 +494,47 @@ export default function ProgressScreen() {
           </>
         ) : null}
       </View>
+
+      {profile.data?.hasFinal && profile.data.axes.length >= 3 ? (
+        <View className="gap-3 rounded-lg bg-surface p-4">
+          <View className="gap-0.5">
+            <Label>{strings.progress.profile}</Label>
+            <Caption numberOfLines={2}>{strings.progress.profileHint}</Caption>
+          </View>
+
+          <RadarChart.Root
+            data={[
+              { name: strings.progress.start, values: profile.data.initial },
+              { name: strings.progress.end, values: profile.data.final },
+            ]}
+            axes={profile.data.axes.map((axis) => axis.short)}
+            maxValue={1}
+            levels={4}
+            radius={96}
+            labelInset={30}
+            enableGesture={false}
+            style={{ height: 300 }}
+          >
+            <RadarChart.Grid color={colors.border} thickness={1} />
+            <RadarChart.Axes color={colors.border} thickness={1} />
+            <RadarChart.Shapes
+              colors={[colors.textMuted, colors.accent]}
+              thickness={2}
+              fillOpacity={0.3}
+              showDots
+              dotRadius={4}
+            />
+            <RadarChart.Labels
+              style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
+            />
+          </RadarChart.Root>
+
+          <View className="flex-row justify-center gap-5">
+            <Key color={colors.textMuted} label={strings.progress.start} />
+            <Key color={colors.accent} label={strings.progress.end} />
+          </View>
+        </View>
+      ) : null}
 
       <View className="gap-3">
         <View className="gap-0.5">
