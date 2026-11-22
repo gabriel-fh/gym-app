@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBandSlot } from '@/components/ui/top-bands';
 import { Caption } from '@/components/ui/typography';
 import { formatClock } from '@/lib/duration';
 import { strings } from '@/strings';
@@ -26,6 +27,8 @@ export function SessionBar() {
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const draft = useSessionStore((state) => state.draft);
+
+  useBandSlot('session', draft !== null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {

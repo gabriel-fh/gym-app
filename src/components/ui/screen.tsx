@@ -4,9 +4,9 @@ import { ScrollView, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useSessionStore } from '@/features/session/store';
 import { tabBarHeight } from '@/theme/tokens';
 
+import { useAnyBand } from './top-bands';
 import { Muted, ScreenTitle } from './typography';
 
 type Props = {
@@ -40,11 +40,11 @@ export function Screen({
   const bottom = insets.bottom + (inTabs ? tabBarHeight : 0);
 
   /**
-   * A running session puts a band above the tabs, and that band has already spent the
-   * status bar's inset. Spending it twice left a hole between the band and the title.
+   * A band above the tabs has already spent the status bar's inset. Spending it twice
+   * leaves a hole between the band and the title.
    */
-  const running = useSessionStore((state) => state.draft !== null);
-  const top = inTabs && running ? 18 : insets.top + 28;
+  const banded = useAnyBand();
+  const top = inTabs && banded ? 18 : insets.top + 28;
 
   const header = title ? (
     <View className="gap-2 px-5 pb-7">

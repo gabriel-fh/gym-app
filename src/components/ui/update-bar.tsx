@@ -1,13 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Updates from 'expo-updates';
 import { useEffect } from 'react';
-import { AppState, Pressable } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
+import { useBandSlot, useIsFirstBand } from './top-bands';
 import { Caption } from './typography';
 
 /**
@@ -23,6 +24,10 @@ export function UpdateBar() {
   const insets = useSafeAreaInsets();
   const training = useSessionStore((state) => state.draft !== null);
   const { isUpdatePending } = Updates.useUpdates();
+  const visible = isUpdatePending && !training;
+  const first = useIsFirstBand('update');
+
+  useBandSlot('update', visible);
 
   // Coming back to the app is the moment to look: otherwise the only check is at a cold
   // start, and an app that is never killed never sees an update.
@@ -52,21 +57,27 @@ export function UpdateBar() {
     return () => subscription.remove();
   }, []);
 
-  if (!isUpdatePending || training) {
+  if (!visible) {
     return null;
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={strings.settings.updateReadyBar}
-      onPress={() => void Updates.reloadAsync()}
-      // Nothing sits above this band, so it is the one that pays for the status bar.
-      style={{ paddingTop: insets.top + 8 }}
-      className="flex-row items-center justify-center gap-2 bg-accent-fill px-5 pb-2 active:opacity-85"
-    >
-      <MaterialCommunityIcons name="arrow-down-circle-outline" size={15} color={colors.onAccent} />
-      <Caption className="text-on-accent">{strings.settings.updateReadyBar}</Caption>
-    </Pressable>
+    // The inset belongs to this wrapper and not to the button: a touch that lands in the
+    // status bar belongs to the system, so a button that reaches up there never fires.
+    <View className="bg-accent-fill" style={{ paddingTop: first ? insets.top : 0 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={strings.settings.updateReadyBar}
+        onPress={() => void Updates.reloadAsync()}
+        className="flex-row items-center justify-center gap-2 px-5 py-2.5 active:opacity-85"
+      >
+        <MaterialCommunityIcons
+          name="arrow-down-circle-outline"
+          size={15}
+          color={colors.onAccent}
+        />
+        <Caption className="text-on-accent">{strings.settings.updateReadyBar}</Caption>
+      </Pressable>
+    </View>
   );
 }
