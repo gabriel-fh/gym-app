@@ -20,6 +20,7 @@ import { useProposed } from '@/features/phase/use-proposed';
 import { loadSessionDraft } from '@/features/session/load-workout';
 import { useSessionStore } from '@/features/session/store';
 import { parseSettings } from '@/features/settings/settings';
+import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
 import { daysBetween, fromLocalDate } from '@/lib/local-date';
@@ -83,6 +84,9 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
 
 export default function TodayScreen() {
   const { session, profile } = useSession();
+
+  useNotificationPrompt();
+
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
   const proposed = useProposed(session?.user.id);
