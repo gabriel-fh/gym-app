@@ -1,7 +1,16 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.69.0';
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-/** One model for both functions, so cost and behaviour have one place to change. */
-export const MODEL = 'claude-opus-5-5';
+const DEFAULT_MODEL = 'claude-opus-5-5';
+
+/**
+ * One model for both functions, with a secret as escape hatch: trocar de modelo não pode
+ * exigir deploy novo quando a conta está pegando fogo.
+ */
+export function modelFor(kind: 'coach' | 'review'): string {
+  const name = kind === 'coach' ? 'COACH_MODEL' : 'REVIEW_MODEL';
+  return Deno.env.get(name)?.trim() || DEFAULT_MODEL;
+}
 
 /** Dollars per million tokens, for the cost written into `ai_usage`. */
 const PRICE = {
@@ -64,6 +73,30 @@ export const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 } as const;
+
+/** Dollars a month, across the two functions. Zero or less turns the ceiling off. */
+export function monthlyBudget(): number {
+  const raw = Number(Deno.env.get('AI_MONTHLY_BUDGET_USD') ?? '10');
+  return Number.isFinite(raw) ? raw : 10;
+}
+
+/**
+ * What the month has cost so far. The ceiling is on the money, not on the number of
+ * calls: um mês de perguntas curtas não é o mesmo que um mês de relatórios.
+ */
+export async function spentThisMonth(admin: SupabaseClient, userId: string): Promise<number> {
+  const since = new Date();
+  since.setDate(1);
+  since.setHours(0, 0, 0, 0);
+
+  const { data } = await admin
+    .from('ai_usage')
+    .select('cost_usd')
+    .eq('user_id', userId)
+    .gte('created_at', since.toISOString());
+
+  return (data ?? []).reduce((total, row) => total + Number(row.cost_usd), 0);
+}
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

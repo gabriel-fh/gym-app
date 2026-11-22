@@ -54,3 +54,8 @@ supabase/.branches/
 # Arquivos locais com credencial de teste
 *.local.json
 *.local.md
+
+# Chave privada que assina os updates. O certificado publico fica no repositorio, porque o
+# build precisa dele e ele nao e segredo.
+keys/
+!certs/certificate.pem

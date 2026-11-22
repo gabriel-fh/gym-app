@@ -1,6 +1,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import { CORS, MODEL, client, json, priceOf } from '../_shared/claude.ts';
+import {
+  CORS,
+  client,
+  json,
+  modelFor,
+  monthlyBudget,
+  priceOf,
+  spentThisMonth,
+} from '../_shared/claude.ts';
 import { trainingContext } from '../_shared/context.ts';
 
 /**
@@ -88,6 +96,12 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
+  const budget = monthlyBudget();
+
+  if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
+    return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
+  }
+
   await admin.from('phase_reviews').upsert(
     { user_id: user.id, program_id: programId, status: 'running', error: null },
     { onConflict: 'user_id,program_id' },
@@ -111,7 +125,7 @@ Deno.serve(async (request) => {
     const context = await trainingContext(db, user.id);
 
     const response = await anthropic.messages.create({
-      model: MODEL,
+      model: modelFor('review'),
       max_tokens: 4000,
       system: SYSTEM,
       output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
@@ -165,7 +179,7 @@ Deno.serve(async (request) => {
     await admin.from('ai_usage').insert({
       user_id: user.id,
       function: 'phase-review',
-      model: MODEL,
+      model: modelFor('review'),
       input_tokens: usage.inputTokens,
       output_tokens: usage.outputTokens,
       cache_read_tokens: usage.cacheReadTokens,

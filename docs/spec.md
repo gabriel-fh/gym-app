@@ -31,6 +31,7 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 | Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                   |
 | Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado        |
 | Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano |
+| Assinatura do update            | RSA, `certs/certificate.pem` no app, `keys/private-key.pem` fora do git |
 
 ## Versões
 
@@ -56,7 +57,10 @@ usuário e escrevendo o que ele não pode escrever com a chave de serviço.
   `ai_usage`.
 - `phase-review`: lê o relatório que o app calculou ao fechar a fase e devolve o veredito em
   saída estruturada (`output_config.format`), que vira o `coach_summary` da `phase_reviews`.
-- Modelo `claude-opus-5-5` nas duas, com o custo de cada chamada gravado em `ai_usage`.
+- Modelo `claude-opus-5-5` nas duas, trocável por secret (`COACH_MODEL`, `REVIEW_MODEL`), com
+  o custo de cada chamada gravado em `ai_usage`.
+- Teto de gasto por mês em `AI_MONTHLY_BUDGET_USD`, padrão 10 dólares, somado em `ai_usage` e
+  valendo para as duas funções. Zero ou menos desliga o teto.
 - A chave `ANTHROPIC_API_KEY` é secret do projeto no Supabase e nunca entra no repositório
   nem no bundle. Sem ela as funções respondem 503 e o app diz isso na tela.
 

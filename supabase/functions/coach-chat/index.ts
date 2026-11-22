@@ -1,6 +1,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import { CORS, MODEL, client, json, priceOf } from '../_shared/claude.ts';
+import {
+  CORS,
+  client,
+  json,
+  modelFor,
+  monthlyBudget,
+  priceOf,
+  spentThisMonth,
+} from '../_shared/claude.ts';
 import { trainingContext } from '../_shared/context.ts';
 
 /** Messages a day. A personal app with one user needs a ceiling, not a quota system. */
@@ -72,6 +80,12 @@ Deno.serve(async (request) => {
     return json({ error: 'limite diário do coach atingido' }, 429);
   }
 
+  const budget = monthlyBudget();
+
+  if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
+    return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
+  }
+
   const [context, history] = await Promise.all([
     trainingContext(db, user.id),
     db
@@ -107,7 +121,7 @@ Deno.serve(async (request) => {
 
       try {
         const run = anthropic.messages.stream({
-          model: MODEL,
+          model: modelFor('coach'),
           max_tokens: 2000,
           system: [
             { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
@@ -137,7 +151,7 @@ Deno.serve(async (request) => {
         await admin.from('ai_usage').insert({
           user_id: user.id,
           function: 'coach-chat',
-          model: MODEL,
+          model: modelFor('coach'),
           input_tokens: usage.inputTokens,
           output_tokens: usage.outputTokens,
           cache_read_tokens: usage.cacheReadTokens,

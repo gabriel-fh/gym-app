@@ -55,7 +55,9 @@ desenvolvimento.
 | `phase-review` | lê o relatório da fase e devolve o veredito em saída estruturada          |
 
 As duas precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
-e o app diz na tela que o coach ainda não está ligado.
+e o app diz na tela que o coach ainda não está ligado. Outros três secrets são opcionais:
+`COACH_MODEL` e `REVIEW_MODEL` trocam o modelo sem deploy novo, e `AI_MONTHLY_BUDGET_USD`
+põe teto de gasto no mês, com padrão de 10 dólares.
 
 ```sh
 npx supabase secrets set ANTHROPIC_API_KEY=... --project-ref zhmkabeapfjiltvdaecj
@@ -107,6 +109,19 @@ O canal do APK local vem do `requestHeaders` em `app.config.ts`, porque build fo
 carrega canal. Para conferir que o update chegou: o rodapé do Perfil mostra os seis primeiros
 caracteres do update em execução.
 
+### Assinatura do update
+
+O app só aceita update assinado pela chave deste projeto. O certificado público está em
+`certs/certificate.pem` e vai dentro do APK; a chave privada está em `keys/private-key.pem`,
+fora do git. Publicar assinado:
+
+```sh
+npx eas-cli update --branch production --environment production --private-key-path keys/private-key.pem --message "descricao curta"
+```
+
+Perder `keys/private-key.pem` significa não conseguir mais publicar update para os aparelhos
+que já têm este APK: a saída é gerar outro par, outro certificado e outro APK. Faça cópia.
+
 Um update por EAS Update cobre só mudança de JavaScript e de asset. Qualquer mudança nativa,
 ou seja, dependência com código nativo, permissão, plugin, ícone, splash ou som registrado no
 plugin, exige build novo e instalação do APK.
@@ -145,7 +160,8 @@ com uma chave explícita, exporte `SUPABASE_SERVICE_ROLE_KEY` na sessão do shel
 
 ## Pendências conhecidas
 
-- Assinatura de código do EAS Update ainda não configurada.
+- Chave privada do update só existe nesta máquina, em `keys/`. Sem cópia, update novo exige
+  APK novo.
 - APK de produção e update de ponta a ponta foram provados no emulador, não no aparelho.
 - `ANTHROPIC_API_KEY` ainda não está nos secrets, então o coach e a avaliação respondem 503.
 - Proteção contra senha vazada desligada no painel do Supabase, em Authentication.
