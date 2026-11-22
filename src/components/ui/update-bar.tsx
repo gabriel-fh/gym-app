@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Updates from 'expo-updates';
 import { useEffect } from 'react';
 import { AppState, Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
@@ -19,6 +20,7 @@ import { Caption } from './typography';
  */
 export function UpdateBar() {
   const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
   const training = useSessionStore((state) => state.draft !== null);
   const { isUpdatePending } = Updates.useUpdates();
 
@@ -59,7 +61,9 @@ export function UpdateBar() {
       accessibilityRole="button"
       accessibilityLabel={strings.settings.updateReadyBar}
       onPress={() => void Updates.reloadAsync()}
-      className="flex-row items-center justify-center gap-2 bg-accent-fill px-5 py-2 active:opacity-85"
+      // Nothing sits above this band, so it is the one that pays for the status bar.
+      style={{ paddingTop: insets.top + 8 }}
+      className="flex-row items-center justify-center gap-2 bg-accent-fill px-5 pb-2 active:opacity-85"
     >
       <MaterialCommunityIcons name="arrow-down-circle-outline" size={15} color={colors.onAccent} />
       <Caption className="text-on-accent">{strings.settings.updateReadyBar}</Caption>

@@ -11,7 +11,7 @@ import { askCoach } from '@/features/coach/ask';
 import { useCoach } from '@/features/coach/use-coach';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius, typeScale } from '@/theme/tokens';
+import { typeScale } from '@/theme/tokens';
 
 /** One turn. Mine is a filled block; the coach's is the page itself, so it reads long. */
 function Turn({ role, content }: { role: 'user' | 'assistant'; content: string }) {
@@ -68,7 +68,7 @@ export default function CoachScreen() {
   };
 
   const field = (
-    <View className="flex-row items-end gap-2">
+    <View className="flex-row items-end gap-2 rounded-xl bg-surface p-1.5">
       <TextInput
         value={text}
         onChangeText={setText}
@@ -78,12 +78,10 @@ export default function CoachScreen() {
         multiline
         style={{
           flex: 1,
-          minHeight: 48,
-          maxHeight: 120,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-          borderRadius: radius.md,
-          backgroundColor: colors.surfaceMuted,
+          minHeight: 44,
+          maxHeight: 140,
+          paddingHorizontal: 12,
+          paddingVertical: 11,
           color: colors.text,
           fontSize: typeScale.body.size,
         }}
@@ -95,7 +93,7 @@ export default function CoachScreen() {
         accessibilityState={{ disabled: asking || text.trim().length === 0 }}
         onPress={send}
         disabled={asking || text.trim().length === 0}
-        className="h-12 w-12 items-center justify-center rounded-md bg-accent-fill active:opacity-85"
+        className="h-11 w-11 items-center justify-center rounded-full bg-accent-fill active:opacity-85"
         style={{ opacity: asking || text.trim().length === 0 ? 0.4 : 1 }}
       >
         <MaterialCommunityIcons name="arrow-up" size={22} color={colors.onAccent} />

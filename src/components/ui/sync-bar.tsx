@@ -1,7 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import NetInfo from '@react-native-community/netinfo';
+import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSessionStore } from '@/features/session/store';
 import { useSync } from '@/lib/sync';
@@ -22,6 +24,8 @@ export function SyncBar() {
   const refresh = useSync((state) => state.refresh);
   const flush = useSync((state) => state.flush);
   const training = useSessionStore((state) => state.draft !== null);
+  const insets = useSafeAreaInsets();
+  const { isUpdatePending } = Updates.useUpdates();
 
   const [online, setOnline] = useState(true);
 
@@ -47,11 +51,9 @@ export function SyncBar() {
       accessibilityRole={online ? 'button' : 'text'}
       accessibilityLabel={label}
       onPress={online ? () => void flush() : undefined}
-      // The session band already sits at the top of the screen, and two bands stacked
-      // under the clock would push the day off the fold.
-      className={`flex-row items-center justify-center gap-2 bg-surface-muted px-5 py-1.5 ${
-        training ? '' : 'pt-1.5'
-      }`}
+      // Whichever band is first pays for the status bar: alone, this one is first.
+      style={{ paddingTop: training || isUpdatePending ? 6 : insets.top + 6 }}
+      className="flex-row items-center justify-center gap-2 bg-surface-muted px-5 pb-1.5"
     >
       <MaterialCommunityIcons
         name={online ? 'cloud-upload-outline' : 'cloud-off-outline'}

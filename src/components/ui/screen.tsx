@@ -1,6 +1,7 @@
 import { useSegments } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSessionStore } from '@/features/session/store';
@@ -58,11 +59,21 @@ export function Screen({
 
   const body = <View className={`gap-6 px-5 ${fill ? 'flex-1' : ''}`}>{children}</View>;
 
+  /**
+   * With edge to edge, Android stopped resizing the window for the keyboard, so a field
+   * at the bottom of the screen ends up under it. The screen gives up exactly the height
+   * the keyboard took, which is what puts the field back where I can see what I type.
+   */
+  const keyboard = useAnimatedKeyboard();
+  const lift = useAnimatedStyle(() => ({ paddingBottom: keyboard.height.get() }));
+
+  // With the keyboard up there is no tab bar to clear: the field sits right on it.
+  const footerBottom = useAnimatedStyle(() => ({
+    paddingBottom: keyboard.height.get() > 0 ? 14 : bottom + 14,
+  }));
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-background"
-    >
+    <Animated.View className="flex-1 bg-background" style={lift}>
       {scroll ? (
         <ScrollView
           className="flex-1"
@@ -81,13 +92,10 @@ export function Screen({
       )}
 
       {footer ? (
-        <View
-          className="gap-2 bg-background px-5 pt-3"
-          style={{ paddingBottom: bottom + 14 }}
-        >
+        <Animated.View className="gap-2 bg-background px-5 pt-3" style={footerBottom}>
           {footer}
-        </View>
+        </Animated.View>
       ) : null}
-    </KeyboardAvoidingView>
+    </Animated.View>
   );
 }
