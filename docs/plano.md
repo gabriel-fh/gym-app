@@ -101,4 +101,5 @@ Branch `etapa-7/acabamento`.
 - [x] Passada de design sobre capturas do emulador, tema claro e escuro
 - [x] Acessibilidade, varredura de estados vazios e de erro das telas novas
 - [x] README e docs
-- APK final e um update publicado e recebido de ponta a ponta: falta rodar, gasta build no EAS
+- [x] APK final compilado aqui com `gradlew assembleRelease` e um update publicado, baixado e
+      aplicado no emulador

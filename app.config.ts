@@ -93,6 +93,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   updates: {
     url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+    // A build made here, outside the EAS pipeline, has to name its own channel, or the
+    // update server has no branch to answer with.
+    requestHeaders: {
+      'expo-channel-name': isDevelopment ? 'development' : 'production',
+    },
   },
   runtimeVersion: {
     policy: 'appVersion',

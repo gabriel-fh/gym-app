@@ -74,6 +74,23 @@ Duas instalações lado a lado, escolhidas por `APP_VARIANT`:
 
 ## Build e update
 
+O APK sai daqui mesmo, sem fila do EAS. O `android/` é gerado, então o prebuild decide a
+variante: sem `APP_VARIANT` sai Gym App, com `APP_VARIANT=development` sai Gym App Dev.
+
+```sh
+npx expo prebuild --platform android --clean
+```
+
+```sh
+cd android && ./gradlew assembleRelease
+```
+
+O APK fica em `android/app/build/outputs/apk/release/app-release.apk` e é assinado com a
+chave de debug do template. Instalar por cima de um APK assinado pelo EAS não funciona: o
+Android recusa assinatura diferente, e aí é desinstalar antes.
+
+Na nuvem, quando valer a pena:
+
 ```sh
 eas build --profile development --platform android
 ```
@@ -83,8 +100,12 @@ eas build --profile production --platform android
 ```
 
 ```sh
-eas update --channel production --message "descricao curta"
+eas update --branch production --environment production --message "descricao curta"
 ```
+
+O canal do APK local vem do `requestHeaders` em `app.config.ts`, porque build fora do EAS não
+carrega canal. Para conferir que o update chegou: o rodapé do Perfil mostra os seis primeiros
+caracteres do update em execução.
 
 Um update por EAS Update cobre só mudança de JavaScript e de asset. Qualquer mudança nativa,
 ou seja, dependência com código nativo, permissão, plugin, ícone, splash ou som registrado no
