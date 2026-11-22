@@ -385,6 +385,7 @@ export const strings = {
     updateChecking: 'Procurando...',
     updateNone: 'Você já está na versão mais nova.',
     updateReady: 'Atualização baixada. Reiniciar agora?',
+    updateReadyBar: 'Atualização pronta. Toque para reiniciar.',
     updateApply: 'Reiniciar',
     updateError: 'Não deu para procurar. Veja a conexão.',
     updateUnsupported:

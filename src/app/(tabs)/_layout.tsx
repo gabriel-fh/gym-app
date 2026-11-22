@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 
 import { SyncBar } from '@/components/ui/sync-bar';
+import { UpdateBar } from '@/components/ui/update-bar';
 import { TabBar } from '@/components/ui/tab-bar';
 import { SessionBar } from '@/features/session/session-bar';
 import { ErrorScreen } from '@/components/ui/error-screen';
@@ -29,6 +30,7 @@ export default function TabsLayout() {
   return (
     <View className="flex-1 bg-background">
       <SessionBar />
+      <UpdateBar />
       <SyncBar />
 
       <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
