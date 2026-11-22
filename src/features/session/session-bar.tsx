@@ -49,43 +49,49 @@ export function SessionBar() {
   const clock = formatClock(seconds);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={strings.session.running}
-      onPress={() => router.push('/session')}
+    // The status bar's inset is paid by the wrapper and never by the button: a touch
+    // that lands up there belongs to the system, so a button reaching into it is dead.
+    <View
+      className="rounded-b-lg bg-accent-fill"
       style={{
-        paddingTop: insets.top + 6,
+        paddingTop: insets.top,
         elevation: 8,
         shadowColor: '#000',
         shadowOpacity: 0.12,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 4 },
       }}
-      className="rounded-b-lg bg-accent-fill px-5 pb-2.5 active:opacity-90"
     >
       {/* The bar runs under the system clock, which is dark on a light theme. */}
       <StatusBar style="light" />
 
-      <View className="flex-row items-center gap-3">
-        <MaterialCommunityIcons
-          name={resting ? 'timer-sand' : 'dumbbell'}
-          size={18}
-          color={colors.onAccent}
-        />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={strings.session.running}
+        onPress={() => router.push('/session')}
+        className="px-5 pb-2.5 pt-1.5 active:opacity-90"
+      >
+        <View className="flex-row items-center gap-3">
+          <MaterialCommunityIcons
+            name={resting ? 'timer-sand' : 'dumbbell'}
+            size={18}
+            color={colors.onAccent}
+          />
 
-        <Caption numberOfLines={1} className="flex-1 text-on-accent">
-          {resting ? strings.session.restBetween : (draft.workoutName ?? strings.session.running)}
-        </Caption>
+          <Caption numberOfLines={1} className="flex-1 text-on-accent">
+            {resting ? strings.session.restBetween : (draft.workoutName ?? strings.session.running)}
+          </Caption>
 
-        <Text
-          style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-          className="font-semibold text-on-accent"
-        >
-          {clock}
-        </Text>
+          <Text
+            style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
+            className="font-semibold text-on-accent"
+          >
+            {clock}
+          </Text>
 
-        <MaterialCommunityIcons name="chevron-right" size={20} color={colors.onAccent} />
-      </View>
-    </Pressable>
+          <MaterialCommunityIcons name="chevron-right" size={20} color={colors.onAccent} />
+        </View>
+      </Pressable>
+    </View>
   );
 }
