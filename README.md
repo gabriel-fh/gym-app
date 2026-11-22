@@ -53,6 +53,7 @@ desenvolvimento.
 | -------------- | ------------------------------------------------------------------------ |
 | `coach-chat`   | conversa com streaming, contexto compacto e limite de 40 mensagens por dia |
 | `phase-review` | lê o relatório da fase e devolve o veredito em saída estruturada          |
+| `coach-speak`  | transforma a resposta do coach em áudio pt-BR, com teto de caracteres no mês |
 
 As duas precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
 e o app diz na tela que o coach ainda não está ligado. Outros três secrets são opcionais:
@@ -63,6 +64,26 @@ põe teto de gasto no mês, com padrão de 10 dólares.
 npx supabase secrets set ANTHROPIC_API_KEY=... --project-ref zhmkabeapfjiltvdaecj
 npx supabase functions deploy coach-chat phase-review --project-ref zhmkabeapfjiltvdaecj
 ```
+
+### Voz do coach
+
+`coach-speak` usa a Azure Speech. O plano gratuito F0 dá 500 mil caracteres de voz neural
+por mês e não cobra sozinho. Sem os secrets a função responde 503 e o app lê a resposta com
+a voz do próprio Android, que é pior mas não depende de nada.
+
+| Secret                | Para que serve                                                   |
+| --------------------- | ---------------------------------------------------------------- |
+| `AZURE_SPEECH_KEY`    | a chave do recurso de fala                                       |
+| `AZURE_SPEECH_REGION` | a região do recurso, por exemplo `brazilsouth`                   |
+| `AZURE_SPEECH_VOICE`  | opcional, troca a voz sem deploy; padrão `pt-BR-ThalitaMultilingualNeural` |
+| `TTS_MONTHLY_CHARS`   | opcional, teto de caracteres no mês; padrão 400 mil               |
+
+```sh
+npx supabase secrets set AZURE_SPEECH_KEY=... AZURE_SPEECH_REGION=brazilsouth --project-ref zhmkabeapfjiltvdaecj
+```
+
+O áudio de cada resposta fica em cache no aparelho, então reouvir não gasta caractere
+nenhum. O que foi gasto no mês está em `tts_usage`.
 
 ## Variantes
 

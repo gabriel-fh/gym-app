@@ -218,7 +218,7 @@ export default function CoachScreen() {
               role={message.role}
               content={message.content}
               onRead={
-                message.role === 'assistant' && reading.available
+                message.role === 'assistant'
                   ? () => reading.toggle(message.id, message.content)
                   : undefined
               }
