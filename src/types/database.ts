@@ -1454,15 +1454,15 @@ export type Database = {
       }
       report_bug: {
         Args: {
-          p_app_version?: string | null
+          p_app_version?: string
           p_captured_at: string
-          p_channel?: string | null
-          p_device?: string | null
+          p_channel?: string
+          p_device?: string
           p_id: string
           p_route: string
-          p_runtime_version?: string | null
+          p_runtime_version?: string
           p_text: string
-          p_update_id?: string | null
+          p_update_id?: string
           p_user_id: string
         }
         Returns: {

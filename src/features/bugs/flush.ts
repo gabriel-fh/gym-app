@@ -36,11 +36,11 @@ function send(operation: BugOperation) {
         p_text: operation.note.text,
         p_route: operation.note.route,
         p_captured_at: operation.note.capturedAt,
-        p_app_version: operation.note.appVersion,
-        p_runtime_version: operation.note.runtimeVersion,
-        p_update_id: operation.note.updateId,
-        p_channel: operation.note.channel,
-        p_device: operation.note.device,
+        p_app_version: operation.note.appVersion ?? undefined,
+        p_runtime_version: operation.note.runtimeVersion ?? undefined,
+        p_update_id: operation.note.updateId ?? undefined,
+        p_channel: operation.note.channel ?? undefined,
+        p_device: operation.note.device ?? undefined,
       });
     case 'edit':
       return supabase.rpc('edit_bug', { p_id: operation.bugId, p_text: operation.text });
