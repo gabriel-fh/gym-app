@@ -4,7 +4,13 @@ import { z } from 'zod';
 
 import { supabase } from '@/lib/supabase';
 
-import { clearBugNotice, readBugCache, readBugNotices, writeFirstPage } from './cache';
+import {
+  clearBugNotice,
+  readBugCache,
+  readBugNotices,
+  startFirstPage,
+  writeFirstPage,
+} from './cache';
 import { compose, type BugItem } from './compose';
 import { flushBugs, onBugReceived } from './flush';
 import { bugReportSchema, cleanBugText, type BugReport } from './model';
@@ -59,11 +65,9 @@ export function useBugReports(userId: string | null) {
     initialPageParam: null as Cursor,
     queryFn: async ({ pageParam }) => {
       if (!userId) return [];
+      const since = startFirstPage();
       const rows = await fetchPage(userId, pageParam);
-      if (pageParam === null) {
-        writeFirstPage(userId, rows);
-      }
-      return rows;
+      return pageParam === null ? writeFirstPage(userId, rows, since, PAGE) : rows;
     },
     getNextPageParam: (last): Cursor | undefined => {
       const tail = last.at(-1);

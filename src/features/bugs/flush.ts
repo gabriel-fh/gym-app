@@ -4,8 +4,8 @@ import { rememberBug, setBugNotice } from './cache';
 import { bugReportSchema, type BugReport } from './model';
 import {
   acknowledgeBug,
+  claimBug,
   failBug,
-  markReportAttempted,
   readBugQueue,
   type BugError,
   type BugOperation,
@@ -85,13 +85,16 @@ async function pass(): Promise<Pass> {
 
     if ((await signedIn()) !== userId) return { userId, progress, stopped: true };
 
-    if (operation.kind === 'report' && !operation.attempted) {
-      markReportAttempted(operation.bugId);
+    // Nothing awaits between here and the call, so what is claimed is what is sent.
+    const current = claimBug(operation.kind, operation.bugId);
+    if (!current || current.userId !== userId || current.error === 'rejected') {
+      held.add(operation.bugId);
+      continue;
     }
 
     let answer: { data: unknown; error: RpcError };
     try {
-      answer = (await send(operation)) as { data: unknown; error: RpcError };
+      answer = (await send(current)) as { data: unknown; error: RpcError };
     } catch {
       answer = { data: null, error: { message: 'network' } };
     }
@@ -103,17 +106,17 @@ async function pass(): Promise<Pass> {
 
     if (answer.error || !row?.success || row.data.user_id !== userId) {
       const error = answer.error ? classify(answer.error) : 'temporary';
-      failBug(operation.kind, operation.bugId, operation.revision, error);
+      failBug(current.kind, current.bugId, current.revision, error);
       held.add(operation.bugId);
       continue;
     }
 
     // Kept before letting go, so the note is on the phone even with no list open.
     rememberBug(userId, row.data);
-    if (operation.kind === 'reopen' && row.data.status !== 'open') {
-      setBugNotice(userId, operation.bugId, 'reopenConflict');
+    if (current.kind === 'reopen' && row.data.status !== 'open') {
+      setBugNotice(userId, current.bugId, 'reopenConflict');
     }
-    acknowledgeBug(operation.kind, operation.bugId, operation.revision);
+    acknowledgeBug(current.kind, current.bugId, current.revision);
     progress = true;
 
     received.forEach((listener) => listener(row.data, userId));
@@ -142,7 +145,11 @@ export async function flushBugs(): Promise<void> {
     for (;;) {
       again = false;
       const { userId, progress, stopped } = await pass();
-      if (stopped) break;
+      // A pass cut short by a change of account starts over for the new one if asked to.
+      if (stopped) {
+        if (again) continue;
+        break;
+      }
       const waiting = readBugQueue().some(
         (entry) => entry.userId === userId && entry.error === null,
       );

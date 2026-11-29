@@ -76,7 +76,7 @@ function Routes() {
   // Everything the session writes waits in the queue until someone sends it, and
   // only a signed-in app has rows the server will accept.
   useFlushOnReconnect(session !== null);
-  useBugFlush(session !== null);
+  useBugFlush(session?.user.id ?? null);
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }

@@ -7,10 +7,11 @@ import { flushBugs } from './flush';
 /**
  * Sends waiting bug notes on the same moments as the workout queue (sign-in, network
  * back, app in front) but on a loop of their own, so neither can hold up the other.
+ * Keyed by the account, so going straight from one account to another sends again.
  */
-export function useBugFlush(enabled: boolean): void {
+export function useBugFlush(userId: string | null): void {
   useEffect(() => {
-    if (!enabled) return;
+    if (!userId) return;
 
     void flushBugs();
 
@@ -30,5 +31,5 @@ export function useBugFlush(enabled: boolean): void {
       network();
       app.remove();
     };
-  }, [enabled]);
+  }, [userId]);
 }

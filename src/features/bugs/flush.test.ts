@@ -106,6 +106,77 @@ describe('sending bug notes', () => {
     expect(readBugQueue()).toEqual([]);
   });
 
+  it('an edit made while the account was being checked goes out with the note', async () => {
+    enqueueReport('user-1', 'bug-1', NOTE);
+    let checks = 0;
+    getSession.mockImplementation(async () => {
+      checks += 1;
+      // The check right before the call: the note has not been tried yet.
+      if (checks === 2) enqueueEdit('user-1', 'bug-1', 'O timer some ao girar');
+      return { data: { session: { user: { id: 'user-1' } } } };
+    });
+    answers({ data: serverRow('bug-1', { text: 'O timer some ao girar' }), error: null });
+
+    await flushBugs();
+
+    expect(rpc).toHaveBeenCalledWith(
+      'report_bug',
+      expect.objectContaining({ p_text: 'O timer some ao girar' }),
+    );
+    expect(readBugQueue()).toEqual([]);
+  });
+
+  it('a refused note, once its text is fixed, goes again with the new text', async () => {
+    enqueueReport('user-1', 'bug-1', NOTE);
+    answers(
+      { data: null, error: { message: 'check constraint', code: '23514' } },
+      { data: serverRow('bug-1', { text: 'curto' }), error: null },
+      { data: serverRow('bug-1', { text: 'curto' }), error: null },
+    );
+
+    await flushBugs();
+    enqueueEdit('user-1', 'bug-1', 'curto');
+    await flushBugs();
+
+    expect(rpc).toHaveBeenNthCalledWith(
+      2,
+      'report_bug',
+      expect.objectContaining({ p_text: 'curto' }),
+    );
+    expect(readBugQueue()).toEqual([]);
+  });
+
+  it('a refused note can be tried again by hand', async () => {
+    enqueueReport('user-1', 'bug-1', NOTE);
+    answers(
+      { data: null, error: { message: 'permission denied', code: '42501' } },
+      { data: serverRow('bug-1'), error: null },
+    );
+
+    await flushBugs();
+    retryBug('user-1', 'bug-1');
+    await flushBugs();
+
+    expect(readBugQueue()).toEqual([]);
+  });
+
+  it('a flush asked for by the next account during the last pass still runs', async () => {
+    enqueueReport('user-1', 'bug-1', NOTE);
+    enqueueReport('user-2', 'bug-2', NOTE);
+    answers(
+      async () => {
+        signedInAs('user-2');
+        void flushBugs();
+        return { data: serverRow('bug-1'), error: null };
+      },
+      { data: serverRow('bug-2', { user_id: 'user-2' }), error: null },
+    );
+
+    await flushBugs();
+
+    expect(readBugQueue().map((entry) => entry.bugId)).toEqual(['bug-1']);
+  });
+
   it('a rejected note does not hold back the next one, nor is it sent again on its own', async () => {
     enqueueReport('user-1', 'bug-1', NOTE);
     enqueueReport('user-1', 'bug-2', NOTE);

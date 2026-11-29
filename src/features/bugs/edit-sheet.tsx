@@ -91,14 +91,7 @@ function EditForm({ item, onSave, onReopen, onRetry, onClose }: Props & { item: 
           <Body>
             {item.sync === 'rejected' ? strings.bugs.syncRejected : strings.bugs.syncTemporary}
           </Body>
-          {item.sync === 'temporary' ? (
-            <Button
-              label={strings.bugs.retry}
-              variant="secondary"
-              icon="refresh"
-              onPress={onRetry}
-            />
-          ) : null}
+          <Button label={strings.bugs.retry} variant="secondary" icon="refresh" onPress={onRetry} />
         </View>
       ) : null}
 

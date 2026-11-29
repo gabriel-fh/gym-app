@@ -95,6 +95,25 @@ export function markReportAttempted(bugId: string): void {
   );
 }
 
+/**
+ * The operation as it stands right now, marked as tried if it is a note being sent, in
+ * one synchronous step. What is returned is exactly what goes out and what is let go
+ * of, so an edit written a moment earlier cannot slip in between.
+ */
+export function claimBug(kind: BugOperationKind, bugId: string): BugOperation | null {
+  const queue = readBugQueue();
+  const index = find(queue, kind, bugId);
+  if (index < 0) return null;
+
+  const entry = queue[index];
+  if (entry.kind !== 'report' || entry.attempted) return entry;
+
+  const claimed = { ...entry, attempted: true };
+  queue[index] = claimed;
+  writeBugQueue(queue);
+  return claimed;
+}
+
 /** Clears the failures of one note, so the next flush tries it again. */
 export function retryBug(userId: string, bugId: string): void {
   const queue = readBugQueue();
@@ -107,26 +126,27 @@ export function retryBug(userId: string, bugId: string): void {
 
 /**
  * A new text for a note. While the note itself has never been sent, the text goes into
- * it, so the server only ever sees one version. Otherwise the last edit replaces any
- * earlier one still waiting.
+ * it, so the server only ever sees one version. A note the server refused takes the new
+ * text too and goes back in line, since the refusal may have been the text itself; as
+ * an earlier try may still have reached the server, an edit follows it all the same.
+ * Otherwise the last edit replaces any earlier one still waiting.
  */
 export function enqueueEdit(userId: string, bugId: string, text: string): void {
   const queue = readBugQueue();
   const report = find(queue, 'report', bugId);
-  const unsent = report >= 0 && queue[report].kind === 'report' && !queue[report].attempted;
+  const entry = report >= 0 ? queue[report] : null;
 
-  if (unsent) {
-    const entry = queue[report];
-    if (entry.kind === 'report') {
-      queue[report] = {
-        ...entry,
-        note: { ...entry.note, text },
-        revision: entry.revision + 1,
-        error: null,
-      };
+  if (entry?.kind === 'report' && (!entry.attempted || entry.error === 'rejected')) {
+    queue[report] = {
+      ...entry,
+      note: { ...entry.note, text },
+      revision: entry.revision + 1,
+      error: null,
+    };
+    if (!entry.attempted) {
+      writeBugQueue(queue);
+      return;
     }
-    writeBugQueue(queue);
-    return;
   }
 
   const edit = find(queue, 'edit', bugId);
