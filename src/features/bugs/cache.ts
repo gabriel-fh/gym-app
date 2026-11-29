@@ -31,11 +31,6 @@ function order(a: BugReport, b: BugReport): number {
     : b.captured_at.localeCompare(a.captured_at);
 }
 
-/** The first page as the server sent it. Paging starts from its last row. */
-export function writeFirstPage(userId: string, rows: readonly BugReport[]): void {
-  writeJson(appStorage, rowsKey(userId), rows);
-}
-
 /**
  * Rows the server sent back after a write, kept apart from any page so that a read in
  * flight, or a page never loaded again, cannot drop a confirmed write. A copy is let go
@@ -58,23 +53,41 @@ export function startRead(): number {
   return writes;
 }
 
+/** Enough for every note a person writes between two reads; older copies are let go of. */
+const WRITTEN_MAX = 100;
+
 export function rememberBug(userId: string, row: BugReport): void {
   writes += 1;
   writtenAt.set(`${userId}:${row.id}`, writes);
   const rows = readBugWritten(userId).filter((entry) => entry.id !== row.id);
-  writeJson(appStorage, writtenKey(userId), [row, ...rows]);
+  writeJson(appStorage, writtenKey(userId), [row, ...rows].slice(0, WRITTEN_MAX));
 }
 
-/** A page that left after a write and brings its note back makes the kept copy redundant. */
-export function settleRead(userId: string, rows: readonly BugReport[], since: number): void {
-  const read = new Set(rows.map((row) => row.id));
+/**
+ * Settles a page the server sent against the kept copies. A copy written after the read
+ * left stays as it is. Otherwise the page is newer: on the first page, which is kept on
+ * disk (before the copy goes, so no crash leaves neither), the copy is let go of; on a
+ * later page, which lives only in memory, the copy takes the page's row instead.
+ */
+export function settleRead(
+  userId: string,
+  rows: readonly BugReport[],
+  since: number,
+  first: boolean,
+): void {
+  if (first) writeJson(appStorage, rowsKey(userId), rows);
+
+  const read = new Map(rows.map((row) => [row.id, row]));
   const written = readBugWritten(userId);
-  const left = written.filter(
-    (row) => !read.has(row.id) || (writtenAt.get(`${userId}:${row.id}`) ?? 0) > since,
-  );
-  if (left.length !== written.length) {
-    writeJson(appStorage, writtenKey(userId), left);
-  }
+  let changed = false;
+  const next = written.flatMap((row) => {
+    const fresh = read.get(row.id);
+    if (!fresh || (writtenAt.get(`${userId}:${row.id}`) ?? 0) > since) return [row];
+    changed = true;
+    return first ? [] : [fresh];
+  });
+
+  if (changed) writeJson(appStorage, writtenKey(userId), next);
 }
 
 /** The rows on screen: what the server sent, with the confirmed writes laid over it. */

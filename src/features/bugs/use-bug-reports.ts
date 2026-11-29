@@ -12,7 +12,6 @@ import {
   readBugWritten,
   settleRead,
   startRead,
-  writeFirstPage,
 } from './cache';
 import { compose, type BugItem } from './compose';
 import { flushBugs } from './flush';
@@ -69,8 +68,7 @@ export function useBugReports(userId: string | null) {
       if (!userId) return [];
       const since = startRead();
       const rows = await fetchPage(userId, pageParam);
-      settleRead(userId, rows, since);
-      if (pageParam === null) writeFirstPage(userId, rows);
+      settleRead(userId, rows, since, pageParam === null);
       return rows;
     },
     getNextPageParam: (last): Cursor | undefined => {

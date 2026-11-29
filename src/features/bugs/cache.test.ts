@@ -7,7 +7,6 @@ import {
   rememberBug,
   settleRead,
   startRead,
-  writeFirstPage,
 } from './cache';
 import type { BugReport } from './model';
 
@@ -30,10 +29,9 @@ function offline(userId: string) {
   return overlayWritten(readBugCache(userId) ?? [], readBugWritten(userId));
 }
 
-/** A read as the list does it: the page is settled against writes, the first one kept. */
+/** A read as the list does it. */
 function read(userId: string, rows: BugReport[], since: number, first = true) {
-  settleRead(userId, rows, since);
-  if (first) writeFirstPage(userId, rows);
+  settleRead(userId, rows, since, first);
 }
 
 beforeEach(() => {
@@ -71,7 +69,7 @@ describe('what the phone keeps of the notes', () => {
     const since = startRead();
     rememberBug('user-1', row('bug-old', { text: 'editado' }));
 
-    settleRead('user-1', [row('bug-old')], since);
+    settleRead('user-1', [row('bug-old')], since, false);
 
     expect(overlayWritten([row('bug-old')], readBugWritten('user-1'))[0].text).toBe('editado');
   });
@@ -84,6 +82,31 @@ describe('what the phone keeps of the notes', () => {
 
     expect(readBugWritten('user-1')).toEqual([]);
     expect(offline('user-1')[0].text).toBe('mais novo');
+  });
+
+  it('a later page read after the write refreshes the copy instead of dropping it', () => {
+    rememberBug('user-1', row('bug-old', { text: 'editado' }));
+    const since = startRead();
+
+    read('user-1', [row('bug-old', { text: 'mais novo' })], since, false);
+
+    // That page lives only in memory, so after a restart the copy is all there is.
+    expect(readBugCache('user-1')).toBeNull();
+    expect(offline('user-1')[0].text).toBe('mais novo');
+  });
+
+  it('the first page is on disk before the copy it replaces is let go of', () => {
+    rememberBug('user-1', row('bug-1', { text: 'editado' }));
+    const since = startRead();
+    const order: string[] = [];
+    const spy = jest.spyOn(appStorage, 'set').mockImplementation(function (this: unknown, key) {
+      order.push(String(key));
+    });
+
+    read('user-1', [row('bug-1', { text: 'editado' })], since);
+    spy.mockRestore();
+
+    expect(order).toEqual(['bugs.cache.user-1', 'bugs.written.user-1']);
   });
 
   it('keeps each account apart', () => {
