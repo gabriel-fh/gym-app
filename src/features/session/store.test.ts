@@ -135,6 +135,7 @@ function runningRest() {
 const tick = () => new Promise((done) => setImmediate(done));
 
 type Launched = {
+  ready: boolean;
   draft: SessionDraft | null;
   queue: ReturnType<typeof readQueue>;
   stored: string | undefined;
@@ -147,10 +148,15 @@ type Launched = {
  */
 async function launch(
   leftBehind: (storage: typeof appStorage) => void,
-  account: string | null = 'user-1',
+  account: string | null | 'pending' = 'user-1',
 ): Promise<Launched> {
   let resolved: Promise<void> = Promise.resolve();
-  let collect: () => Launched = () => ({ draft: null, queue: [], stored: undefined });
+  let collect: () => Launched = () => ({
+    ready: false,
+    draft: null,
+    queue: [],
+    stored: undefined,
+  });
 
   jest.isolateModules(() => {
     /* eslint-disable @typescript-eslint/no-require-imports */
@@ -163,8 +169,11 @@ async function launch(
     /* eslint-enable @typescript-eslint/no-require-imports */
 
     const session = store.useSessionStore.getState();
-    resolved = account ? session.signedIn(account) : session.signedOut();
+    if (account !== 'pending') {
+      resolved = account ? session.signedIn(account) : session.signedOut();
+    }
     collect = () => ({
+      ready: store.useSessionStore.getState().ready,
       draft: store.useSessionStore.getState().draft,
       queue: queue.readQueue(),
       stored: storage.appStorage.getString('session.draft'),
@@ -312,6 +321,57 @@ describe('opening the app', () => {
     expect(launched.queue.map((entry) => entry.table)).toEqual(
       expect.arrayContaining(['sessions', 'set_logs']),
     );
+  });
+
+  it('before the account is known, the workout is neither shown, queued nor booked', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const saved = JSON.stringify(useSessionStore.getState().draft);
+    mockNative.scheduled.clear();
+    const bookings = mockNative.booked.length;
+
+    const launched = await launch((storage) => storage.set('session.draft', saved), 'pending');
+    await tick();
+
+    expect(launched.ready).toBe(false);
+    expect(launched.draft).toBeNull();
+    expect(launched.queue).toEqual([]);
+    expect(launched.stored).toBeDefined();
+    expect(mockNative.booked).toHaveLength(bookings);
+  });
+
+  it('a close already queued wins even if the queue is sent before the account is known', async () => {
+    const saved = JSON.stringify(useSessionStore.getState().draft);
+
+    const launched = await launch((storage) => {
+      storage.set('session.draft', saved);
+      storage.set(
+        'sync.queue',
+        JSON.stringify([
+          {
+            table: 'sessions',
+            rowId: 'session-1',
+            payload: { id: 'session-1', status: 'completed', effort: 7 },
+            queuedAt: 1,
+            revision: 3,
+          },
+        ]),
+      );
+    }, 'pending');
+
+    // The close may leave in the first flush; the draft must not be there to reopen it.
+    expect(launched.stored).toBeUndefined();
+  });
+
+  it('signed out, the saved rest is over on disk and the workout is kept', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const saved = JSON.stringify(useSessionStore.getState().draft);
+
+    const launched = await launch((storage) => storage.set('session.draft', saved), null);
+
+    const kept = launched.stored ? (JSON.parse(launched.stored) as SessionDraft) : null;
+    expect(launched.ready).toBe(true);
+    expect(kept?.rest.status).toBe('idle');
+    expect(kept?.exercises[0].sets).toHaveLength(1);
   });
 
   it('a workout already closed in the queue stays closed, and its alarm goes', async () => {

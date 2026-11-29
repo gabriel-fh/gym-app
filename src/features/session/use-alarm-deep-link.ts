@@ -10,9 +10,18 @@ import { useSessionStore } from './store';
  * What the rest alarm does when it is answered. Tapping it lands on the exercise the
  * rest belongs to, not on whatever screen the app happened to be left on, and the one
  * button on it buys thirty seconds more before the next set.
+ *
+ * Nothing is answered before the account is resolved: the workout is not loaded until
+ * then, and a tap that opened the app cold is kept for the owner instead of dropped.
  */
 export function useAlarmDeepLink(): void {
+  const ready = useSessionStore((state) => state.ready);
+
   useEffect(() => {
+    if (!ready) {
+      return;
+    }
+
     const answer = (response: Notifications.NotificationResponse | null) => {
       if (!response) {
         return;
@@ -35,5 +44,5 @@ export function useAlarmDeepLink(): void {
 
     const subscription = Notifications.addNotificationResponseReceivedListener(answer);
     return () => subscription.remove();
-  }, []);
+  }, [ready]);
 }

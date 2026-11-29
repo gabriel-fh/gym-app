@@ -94,6 +94,20 @@ function restore(): SessionDraft | null {
   return draft;
 }
 
+/**
+ * Runs at import, before any account is known and before the first flush can send a
+ * queued close: a draft whose close is already queued is dropped here, so nothing can
+ * replay it after the close has left. It is the only thing done that early, and it is
+ * safe for any account, since that draft is over either way.
+ */
+function dropClosedDraft(): void {
+  const draft = read();
+
+  if (draft && closedInQueue(draft.id)) {
+    write(null);
+  }
+}
+
 function closedInQueue(sessionId: string): boolean {
   return readQueue().some(
     (entry) =>
@@ -130,6 +144,11 @@ type State = {
   sound: RestSound;
   /** The last rest could not book its alarm. The clock still counts; the lock screen will not ring. */
   alarmFailed: boolean;
+  /**
+   * The account has been resolved. Until then the workout on the phone is not shown,
+   * queued or booked, since it may belong to an account that is not the one signing in.
+   */
+  ready: boolean;
 };
 
 type Actions = {
@@ -231,6 +250,8 @@ function owedAlarm(draft: SessionDraft | null): string | null {
     : null;
 }
 
+dropClosedDraft();
+
 export const useSessionStore = create<State & Actions>((set, get) => {
   /**
    * Every change lands in MMKV and the queue first, synchronously, so nothing that
@@ -308,9 +329,10 @@ export const useSessionStore = create<State & Actions>((set, get) => {
   };
 
   return {
-    draft: restore(),
+    draft: null,
     sound: 'twoBeeps',
     alarmFailed: false,
+    ready: false,
 
     start: (draft, sound = 'twoBeeps') => {
       set({ sound, alarmFailed: false });
@@ -490,27 +512,25 @@ export const useSessionStore = create<State & Actions>((set, get) => {
     },
 
     signedOut: async () => {
-      const draft = get().draft;
+      const draft = get().draft ?? read();
 
       if (draft) {
         // Written with its rest over: its alarm is being cancelled, so a rest still marked
         // as running would come back on the next launch and never ring.
         write(endRest(draft));
-        set({ draft: null });
       }
 
+      set({ draft: null, ready: true });
       await settle();
     },
 
     signedIn: async (userId) => {
       if (get().draft?.userId !== userId) {
-        set({ draft: null });
-
-        if (read()?.userId === userId) {
-          set({ draft: restore() });
-        }
+        const saved = read();
+        set({ draft: saved?.userId === userId ? restore() : null });
       }
 
+      set({ ready: true });
       await settle();
     },
   };
