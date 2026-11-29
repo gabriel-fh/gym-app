@@ -48,7 +48,9 @@ export default function AboutYouScreen() {
               placeholder="kg"
               icon="scale-bathroom"
               value={draft.weightKg}
-              onChangeText={(weightKg) => draft.set({ weightKg: weightKg.replace(/[^0-9.,]/g, '') })}
+              onChangeText={(weightKg) =>
+                draft.set({ weightKg: weightKg.replace(/[^0-9.,]/g, '') })
+              }
               keyboardType="decimal-pad"
               inputMode="decimal"
               maxLength={6}

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { IssueSheet } from '@/features/issues/issue-sheet';
+import { useNoteBug } from '@/features/bugs/use-note-bug';
 import { queueIssue } from '@/features/issues/persist';
 import { isSessionComplete, progress } from '@/features/session/actions';
 import { ExerciseBlock } from '@/features/session/exercise-block';
@@ -78,6 +79,7 @@ export default function SessionScreen() {
   const store = useSessionStore();
   const checkIn = useRef<BottomSheetModal>(null);
   const issueSheet = useRef<BottomSheetModal | null>(null);
+  const noteBug = useNoteBug();
   const [minutes, setMinutes] = useState(0);
 
   // Only once the account is resolved: before that, a workout on the phone is not loaded yet.
@@ -109,6 +111,15 @@ export default function SessionScreen() {
         </Pressable>
 
         <View className="flex-1" />
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={strings.bugs.note}
+          onPress={noteBug}
+          className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+        >
+          <MaterialCommunityIcons name="bug-outline" size={21} color={colors.textMuted} />
+        </Pressable>
 
         <Pressable
           accessibilityRole="button"

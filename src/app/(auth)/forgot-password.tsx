@@ -90,9 +90,7 @@ export default function ForgotPasswordScreen() {
           className="flex-row items-center gap-3 rounded-sm bg-surface-muted p-4"
         >
           <MaterialCommunityIcons name="check" size={20} color={colors.success} />
-          <Text className="flex-1 font-medium text-text">
-            {strings.auth.resetSent}
-          </Text>
+          <Text className="flex-1 font-medium text-text">{strings.auth.resetSent}</Text>
         </View>
       ) : null}
 

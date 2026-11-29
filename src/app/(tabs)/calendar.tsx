@@ -73,9 +73,7 @@ export default function CalendarScreen() {
           </Pressable>
 
           <View className="flex-1 items-center gap-0.5">
-            <Headline numberOfLines={1}>
-              {title.charAt(0).toUpperCase() + title.slice(1)}
-            </Headline>
+            <Headline numberOfLines={1}>{title.charAt(0).toUpperCase() + title.slice(1)}</Headline>
             {shown.planned > 0 ? (
               <Text
                 style={{ fontSize: typeScale.caption.size, fontVariant: ['tabular-nums'] }}

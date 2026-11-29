@@ -63,19 +63,13 @@ export default function NotificationsScreen() {
         <Muted>{strings.onboarding.notificationBody}</Muted>
 
         {denied ? (
-          <View
-            accessibilityLiveRegion="polite"
-            className="rounded-sm bg-surface-muted p-4"
-          >
+          <View accessibilityLiveRegion="polite" className="rounded-sm bg-surface-muted p-4">
             <Caption>{strings.onboarding.notificationDenied}</Caption>
           </View>
         ) : null}
 
         {exactAlarmMissing ? (
-          <View
-            accessibilityLiveRegion="polite"
-            className="rounded-sm bg-surface-muted p-4"
-          >
+          <View accessibilityLiveRegion="polite" className="rounded-sm bg-surface-muted p-4">
             <Caption>{strings.notifications.exactAlarmMissing}</Caption>
           </View>
         ) : null}
