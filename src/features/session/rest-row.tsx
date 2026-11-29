@@ -99,9 +99,7 @@ export function RestRow({
             {formatClock(seconds)}
           </Text>
 
-          <Caption className="flex-1">
-            {strings.session.restBetween}
-          </Caption>
+          <Caption className="flex-1">{strings.session.restBetween}</Caption>
 
           <MaterialCommunityIcons
             name={running ? 'stop' : 'play'}

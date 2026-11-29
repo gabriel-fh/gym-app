@@ -162,13 +162,7 @@ export const SetSheet = forwardRef<BottomSheetModal, Props>(function SetSheet(
     >
       <BottomSheetView>
         {set ? (
-          <SetForm
-            key={set.id}
-            exercise={exercise}
-            set={set}
-            onSave={onSave}
-            onClose={onClose}
-          />
+          <SetForm key={set.id} exercise={exercise} set={set} onSave={onSave} onClose={onClose} />
         ) : null}
       </BottomSheetView>
     </BottomSheetModal>

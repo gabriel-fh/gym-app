@@ -93,7 +93,9 @@ export function ExerciseBlock({
             </Body>
 
             <Caption>
-              {skipped ? (exercise.skipReason ?? strings.session.skipped) : prescriptionOf(exercise)}
+              {skipped
+                ? (exercise.skipReason ?? strings.session.skipped)
+                : prescriptionOf(exercise)}
             </Caption>
 
             {skipped ? null : <Tally total={exercise.target.sets ?? 0} done={done} />}
