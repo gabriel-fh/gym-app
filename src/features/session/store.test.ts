@@ -200,9 +200,14 @@ beforeEach(() => {
   mockNative.answers.length = 0;
   clearQueue();
   appStorage.remove('session.draft');
-  useSessionStore.setState({ draft: null, alarmFailed: false });
+  useSessionStore.setState({ draft: null, alarmFailed: false, ready: true, account: 'user-1' });
   useSessionStore.getState().start(draft());
 });
+
+/** Another workout of the same account, as Today would build it on a second tap. */
+function another(): SessionDraft {
+  return { ...draft(), id: 'session-2' };
+}
 
 describe('session store and the rest alarm', () => {
   it('a set is kept when the alarm cannot be booked', async () => {
@@ -478,6 +483,65 @@ describe('opening the app', () => {
     expect(launched.draft).toBeNull();
     expect(launched.stored).toBeDefined();
     expect(alarms()).toEqual([]);
+  });
+});
+
+describe('starting a workout', () => {
+  it('is refused while the account is not known yet, and the saved one survives', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const saved = JSON.stringify(useSessionStore.getState().draft);
+    let started = true;
+    let afterSignIn: Launched | null = null;
+
+    jest.isolateModules(() => {
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      const storage: typeof import('@/lib/storage') = require('@/lib/storage');
+      storage.appStorage.set('session.draft', saved);
+      const store: typeof import('./store') = require('./store');
+      const queue: typeof import('@/lib/sync-queue') = require('@/lib/sync-queue');
+      /* eslint-enable @typescript-eslint/no-require-imports */
+
+      started = store.useSessionStore.getState().start(another());
+      void store.useSessionStore
+        .getState()
+        .signedIn('user-1')
+        .then(() => {
+          afterSignIn = {
+            ready: store.useSessionStore.getState().ready,
+            draft: store.useSessionStore.getState().draft,
+            queue: queue.readQueue(),
+            stored: storage.appStorage.getString('session.draft'),
+          };
+        });
+    });
+    await tick();
+    await tick();
+
+    expect(started).toBe(false);
+    const launched = afterSignIn as Launched | null;
+    expect(launched?.draft?.id).toBe('session-1');
+    expect(launched?.draft?.exercises[0].sets).toHaveLength(1);
+    expect(launched?.queue.some((entry) => entry.table === 'set_logs')).toBe(true);
+  });
+
+  it('is refused while a workout of the same account is open', () => {
+    expect(useSessionStore.getState().start(another())).toBe(false);
+    expect(useSessionStore.getState().draft?.id).toBe('session-1');
+    expect(stored()?.id).toBe('session-1');
+  });
+
+  it('is refused for a workout of another account', async () => {
+    await useSessionStore.getState().discard();
+
+    expect(useSessionStore.getState().start({ ...another(), userId: 'user-2' })).toBe(false);
+    expect(useSessionStore.getState().draft).toBeNull();
+  });
+
+  it('is accepted once the account is known and nothing is open', async () => {
+    await useSessionStore.getState().discard();
+
+    expect(useSessionStore.getState().start(another())).toBe(true);
+    expect(stored()?.id).toBe('session-2');
   });
 });
 

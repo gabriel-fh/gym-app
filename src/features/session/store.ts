@@ -149,10 +149,17 @@ type State = {
    * queued or booked, since it may belong to an account that is not the one signing in.
    */
   ready: boolean;
+  /** The account resolved, or null when signed out. Meaningful only once `ready`. */
+  account: string | null;
 };
 
 type Actions = {
-  start: (draft: SessionDraft, sound?: RestSound) => void;
+  /**
+   * Opens a new workout, and says whether it did. It is refused before the account is
+   * known, for another account, and while this account already has one open on the
+   * phone, so a slow sign-in can never let a new workout write over the saved one.
+   */
+  start: (draft: SessionDraft, sound?: RestSound) => boolean;
   finishWarmup: () => void;
   /** Logs a set and, when the set closes, starts the rest the phase asked for. */
   completeSet: (input: Omit<LogInput, 'setId' | 'completedAt'>) => Promise<void>;
@@ -333,10 +340,18 @@ export const useSessionStore = create<State & Actions>((set, get) => {
     sound: 'twoBeeps',
     alarmFailed: false,
     ready: false,
+    account: null,
 
     start: (draft, sound = 'twoBeeps') => {
+      const { ready, account, draft: open } = get();
+
+      if (!ready || account !== draft.userId || open || read()?.userId === draft.userId) {
+        return false;
+      }
+
       set({ sound, alarmFailed: false });
       commit(draft, true);
+      return true;
     },
 
     finishWarmup: () => {
@@ -520,7 +535,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
         write(endRest(draft));
       }
 
-      set({ draft: null, ready: true });
+      set({ draft: null, ready: true, account: null });
       await settle();
     },
 
@@ -530,7 +545,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
         set({ draft: saved?.userId === userId ? restore() : null });
       }
 
-      set({ ready: true });
+      set({ ready: true, account: userId });
       await settle();
     },
   };
