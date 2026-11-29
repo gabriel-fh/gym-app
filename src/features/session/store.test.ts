@@ -1,4 +1,4 @@
-import { cancelAlarm, scheduleAlarm } from '@/lib/notifications';
+import { cancelAlarm, cancelAlarmsWithPrefix, scheduleAlarm } from '@/lib/notifications';
 import { appStorage } from '@/lib/storage';
 import { clearQueue, readQueue } from '@/lib/sync-queue';
 
@@ -10,10 +10,15 @@ jest.mock('@/lib/notifications', () => ({
   REST_CATEGORY_ID: 'rest',
   scheduleAlarm: jest.fn(),
   cancelAlarm: jest.fn(),
+  cancelAlarmsWithPrefix: jest.fn(),
 }));
 
 const schedule = scheduleAlarm as jest.MockedFunction<typeof scheduleAlarm>;
 const cancel = cancelAlarm as jest.MockedFunction<typeof cancelAlarm>;
+const sweep = cancelAlarmsWithPrefix as jest.MockedFunction<typeof cancelAlarmsWithPrefix>;
+
+/** The native call hands back the identifier it was given, as Android does. */
+const booked = async (options: { identifier?: string }) => options.identifier ?? 'random-id';
 
 const CHECK_IN = { effort: null, energy: null, sleep: null, notes: null };
 
@@ -59,10 +64,12 @@ function draft(): SessionDraft {
 /** A booking the test answers when it wants, to put a write in the middle of it. */
 function deferred() {
   let resolve: (id: string) => void = () => undefined;
-  const promise = new Promise<string>((done) => {
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<string>((done, fail) => {
     resolve = done;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function stored(): SessionDraft | null {
@@ -70,12 +77,69 @@ function stored(): SessionDraft | null {
   return raw ? (JSON.parse(raw) as SessionDraft) : null;
 }
 
+function runningRest() {
+  const rest = useSessionStore.getState().draft?.rest;
+  if (rest?.status !== 'running') {
+    throw new Error('rest is not running');
+  }
+  return rest;
+}
+
+type Launched = {
+  draft: SessionDraft | null;
+  queue: ReturnType<typeof readQueue>;
+  scheduled: { identifier?: string }[];
+  stored: string | undefined;
+};
+
+/**
+ * A cold start: a fresh module registry, with its own in-memory MMKV and its own
+ * notification mocks, on whatever the previous process left behind.
+ */
+async function launch(leftBehind: (storage: typeof appStorage) => void): Promise<Launched> {
+  let result: Launched = { draft: null, queue: [], scheduled: [], stored: undefined };
+  let settled: Promise<void> = Promise.resolve();
+  let collect: () => Launched = () => result;
+
+  jest.isolateModules(() => {
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const storage: typeof import('@/lib/storage') = require('@/lib/storage');
+    const queue: typeof import('@/lib/sync-queue') = require('@/lib/sync-queue');
+    const alarms: typeof import('@/lib/notifications') = require('@/lib/notifications');
+    (alarms.scheduleAlarm as jest.Mock).mockClear().mockImplementation(booked);
+    (alarms.cancelAlarmsWithPrefix as jest.Mock).mockResolvedValue(undefined);
+
+    leftBehind(storage.appStorage);
+
+    const store: typeof import('./store') = require('./store');
+    /* eslint-enable @typescript-eslint/no-require-imports */
+
+    settled = store.useSessionStore.getState().reconcileAlarm();
+    collect = () => ({
+      draft: store.useSessionStore.getState().draft,
+      queue: queue.readQueue(),
+      scheduled: (alarms.scheduleAlarm as jest.Mock).mock.calls.map((call) => call[0]),
+      stored: storage.appStorage.getString('session.draft'),
+    });
+  });
+
+  await settled;
+  result = collect();
+  return result;
+}
+
 const LOG = { exerciseId: 'se-a', value: 10, addedLoadKg: null };
+
+/** Lets pending promises run, so a booking is really in flight before the test interferes. */
+const tick = () => new Promise((done) => setImmediate(done));
 
 beforeEach(() => {
   schedule.mockReset();
+  schedule.mockImplementation(booked);
   cancel.mockReset();
   cancel.mockResolvedValue(undefined);
+  sweep.mockReset();
+  sweep.mockResolvedValue(undefined);
   clearQueue();
   appStorage.remove('session.draft');
   useSessionStore.setState({ draft: null, alarmFailed: false });
@@ -96,84 +160,156 @@ describe('session store and the rest alarm', () => {
     expect(state.alarmFailed).toBe(true);
   });
 
+  it('the alarm is booked under the identity of its rest, and rings at its end', async () => {
+    await useSessionStore.getState().restFor('se-a');
+
+    const rest = runningRest();
+    const request = schedule.mock.calls[0][0];
+    expect(request.identifier).toBe(`rest:session-1:${rest.restId}`);
+    expect(request.at.getTime()).toBe(rest.endsAt);
+    expect(rest.notificationId).toBe(request.identifier);
+  });
+
   it('finishing while the alarm is being booked does not bring the workout back', async () => {
     const booking = deferred();
     schedule.mockReturnValue(booking.promise);
 
     const logging = useSessionStore.getState().completeSet(LOG);
+    await tick();
+    const identifier = schedule.mock.calls[0][0].identifier;
     await useSessionStore.getState().finish('completed', CHECK_IN);
-    booking.resolve('alarm-1');
+    booking.resolve(identifier ?? '');
     await logging;
 
     expect(useSessionStore.getState().draft).toBeNull();
     expect(stored()).toBeNull();
-    expect(cancel).toHaveBeenCalledWith('alarm-1');
+    expect(cancel).toHaveBeenCalledWith(identifier);
+    expect(sweep).toHaveBeenLastCalledWith('rest:session-1:', null);
   });
 
-  it('an alarm booked for a rest that has since moved is cancelled', async () => {
-    const first = deferred();
-    schedule.mockReturnValueOnce(first.promise).mockResolvedValueOnce('alarm-2');
+  it('a rest that moved sweeps every alarm of the session but its own', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const first = runningRest().restId;
+
+    await useSessionStore.getState().extend(30, 'se-a');
+
+    const second = runningRest();
+    expect(second.restId).not.toBe(first);
+    expect(sweep).toHaveBeenLastCalledWith('rest:session-1:', `rest:session-1:${second.restId}`);
+    expect(second.notificationId).toBe(`rest:session-1:${second.restId}`);
+  });
+
+  it('stopping a rest whose alarm is still being booked leaves no alarm behind', async () => {
+    const booking = deferred();
+    schedule.mockReturnValue(booking.promise);
 
     const resting = useSessionStore.getState().restFor('se-a');
-    await useSessionStore.getState().extend(30, 'se-a');
-    first.resolve('alarm-1');
+    const identifier = `rest:session-1:${runningRest().restId}`;
+    await tick();
+    await useSessionStore.getState().stopRest();
+    booking.resolve(identifier);
     await resting;
 
-    const rest = useSessionStore.getState().draft?.rest;
-    expect(rest?.status === 'running' && rest.notificationId).toBe('alarm-2');
-    expect(cancel).toHaveBeenCalledWith('alarm-1');
+    expect(sweep).toHaveBeenLastCalledWith('rest:session-1:', null);
+    expect(cancel).toHaveBeenCalledWith(identifier);
   });
 
-  it('the alarm rings at the instant the rest ends', async () => {
-    schedule.mockResolvedValue('alarm-1');
+  it('an old booking that fails late does not mark the new rest as silent', async () => {
+    const first = deferred();
+    schedule.mockReturnValueOnce(first.promise).mockImplementation(booked);
 
-    await useSessionStore.getState().restFor('se-a');
+    const resting = useSessionStore.getState().restFor('se-a');
+    await tick();
+    await useSessionStore.getState().extend(30, 'se-a');
+    first.reject(new Error('late'));
+    await resting;
 
-    const rest = useSessionStore.getState().draft?.rest;
-    if (rest?.status !== 'running') {
-      throw new Error('rest is not running');
-    }
-    expect(schedule.mock.calls[0][0].at.getTime()).toBe(rest.endsAt);
-    expect(rest.notificationId).toBe('alarm-1');
+    expect(useSessionStore.getState().alarmFailed).toBe(false);
+    expect(runningRest().notificationId).not.toBeNull();
+  });
+
+  it('two bookings of the same rest, one failing after the other landed, leave it booked', async () => {
+    const first = deferred();
+    schedule.mockReturnValueOnce(first.promise).mockImplementation(booked);
+
+    // Two settles for one rest: the launch reconcile and the action that started it.
+    const resting = useSessionStore.getState().restFor('se-a');
+    const reconciling = useSessionStore.getState().reconcileAlarm();
+    await reconciling;
+    first.reject(new Error('late'));
+    await resting;
+
+    expect(useSessionStore.getState().alarmFailed).toBe(false);
   });
 });
 
-describe('opening the app on a workout in progress', () => {
-  it('queues the draft again, in case the process died between the two writes', () => {
+describe('opening the app', () => {
+  it('queues the workout in progress again, sets included', async () => {
+    await useSessionStore.getState().completeSet(LOG);
     const saved = JSON.stringify(useSessionStore.getState().draft);
-    let queued: string[] = [];
 
-    // A fresh module registry is a fresh launch, with its own in-memory MMKV.
-    jest.isolateModules(() => {
-      /* eslint-disable @typescript-eslint/no-require-imports */
-      const storage: typeof import('@/lib/storage') = require('@/lib/storage');
-      const queue: typeof import('@/lib/sync-queue') = require('@/lib/sync-queue');
-      storage.appStorage.set('session.draft', saved);
+    const launched = await launch((storage) => storage.set('session.draft', saved));
 
-      require('./store');
-      /* eslint-enable @typescript-eslint/no-require-imports */
+    expect(launched.draft?.exercises[0].sets).toHaveLength(1);
+    expect(launched.queue.map((entry) => entry.table)).toEqual(
+      expect.arrayContaining(['sessions', 'set_logs']),
+    );
+  });
 
-      queued = queue.readQueue().map((entry) => entry.table);
+  it('a workout already closed in the queue stays closed', async () => {
+    const saved = JSON.stringify(useSessionStore.getState().draft);
+
+    // The process died after queueing the close and before removing the draft.
+    const launched = await launch((storage) => {
+      storage.set('session.draft', saved);
+      storage.set(
+        'sync.queue',
+        JSON.stringify([
+          {
+            table: 'sessions',
+            rowId: 'session-1',
+            payload: { id: 'session-1', status: 'completed', effort: 7 },
+            queuedAt: 1,
+            revision: 3,
+          },
+        ]),
+      );
     });
 
-    expect(queued).toContain('sessions');
+    expect(launched.draft).toBeNull();
+    expect(launched.stored).toBeUndefined();
+    expect(launched.queue[0].payload).toMatchObject({ status: 'completed', effort: 7 });
+  });
+
+  it('a rest left without its alarm gets one, under the same identity', async () => {
+    schedule.mockReturnValue(deferred().promise);
+    void useSessionStore.getState().restFor('se-a');
+    await tick();
+    const rest = runningRest();
+    const saved = JSON.stringify(useSessionStore.getState().draft);
+
+    // The process died before the native call answered.
+    const launched = await launch((storage) => storage.set('session.draft', saved));
+
+    expect(launched.scheduled.map((request) => request.identifier)).toEqual([
+      `rest:session-1:${rest.restId}`,
+    ]);
   });
 });
 
 describe('signing out with a workout in progress', () => {
-  it('cancels the alarm and hides the workout, but keeps it on the phone', async () => {
-    schedule.mockResolvedValue('alarm-1');
+  it('ends the rest and hides the workout, but keeps it on the phone', async () => {
     await useSessionStore.getState().completeSet(LOG);
 
     await useSessionStore.getState().signedOut();
 
     expect(useSessionStore.getState().draft).toBeNull();
-    expect(cancel).toHaveBeenCalledWith('alarm-1');
+    expect(sweep).toHaveBeenLastCalledWith('rest:session-1:', null);
     expect(stored()?.exercises[0].sets).toHaveLength(1);
+    expect(stored()?.rest.status).toBe('idle');
   });
 
-  it('the same account signing back in finds its workout, without the rest it left', async () => {
-    schedule.mockResolvedValue('alarm-1');
+  it('the same account signing back in finds its workout', async () => {
     await useSessionStore.getState().completeSet(LOG);
     await useSessionStore.getState().signedOut();
 
@@ -181,11 +317,10 @@ describe('signing out with a workout in progress', () => {
 
     const back = useSessionStore.getState().draft;
     expect(back?.exercises[0].sets).toHaveLength(1);
-    // Its alarm was cancelled on the way out, so a rest still marked running would never ring.
     expect(back?.rest.status).toBe('idle');
   });
 
-  it('another account signing in does not see it', async () => {
+  it('another account signing in does not see it', () => {
     useSessionStore.getState().signedIn('user-2');
 
     expect(useSessionStore.getState().draft).toBeNull();
@@ -193,12 +328,12 @@ describe('signing out with a workout in progress', () => {
   });
 
   it('the owner being confirmed on launch leaves a running rest alone', async () => {
-    schedule.mockResolvedValue('alarm-1');
     await useSessionStore.getState().restFor('se-a');
+    sweep.mockClear();
 
     useSessionStore.getState().signedIn('user-1');
 
     expect(useSessionStore.getState().draft?.rest.status).toBe('running');
-    expect(cancel).not.toHaveBeenCalled();
+    expect(sweep).not.toHaveBeenCalled();
   });
 });

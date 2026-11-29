@@ -110,6 +110,8 @@ type ScheduleOptions = {
   /** Set only by the rest alarm: the test alarm has nothing to postpone. */
   category?: string;
   data?: Record<string, unknown>;
+  /** Booking again under the same identifier replaces the alarm instead of adding one. */
+  identifier?: string;
 };
 
 /** Returns the notification id, so the caller can cancel or reschedule it. */
@@ -120,6 +122,7 @@ export async function scheduleAlarm({
   sound = 'twoBeeps',
   category,
   data,
+  identifier,
 }: ScheduleOptions): Promise<string> {
   await ensureRestChannel(sound);
 
@@ -128,6 +131,7 @@ export async function scheduleAlarm({
   }
 
   return Notifications.scheduleNotificationAsync({
+    identifier,
     content: {
       title,
       body,
@@ -148,6 +152,22 @@ export async function scheduleAlarm({
 
 export async function cancelAlarm(id: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(id);
+}
+
+/**
+ * Cancels every scheduled alarm whose identifier starts with the prefix, except one.
+ * It asks Android what is scheduled rather than trusting a saved id, so an alarm
+ * booked by a process that died before saving it is found too.
+ */
+export async function cancelAlarmsWithPrefix(prefix: string, keep: string | null): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+
+  await Promise.all(
+    scheduled
+      .map((request) => request.identifier)
+      .filter((identifier) => identifier.startsWith(prefix) && identifier !== keep)
+      .map((identifier) => Notifications.cancelScheduledNotificationAsync(identifier)),
+  );
 }
 
 /**

@@ -37,6 +37,20 @@ describe('flushing the queue', () => {
     const left = readQueue();
     expect(left).toHaveLength(1);
     expect(left[0].payload.status).toBe('completed');
+
+    // The next flush sends the finished version and only then lets it go.
+    const sent: unknown[] = [];
+    from.mockImplementation(() => ({
+      upsert: async (rows: unknown[]) => {
+        sent.push(...rows);
+        return { error: null };
+      },
+    }));
+
+    await useSync.getState().flush();
+
+    expect(sent).toEqual([{ id: 'a', status: 'completed' }]);
+    expect(readQueue()).toHaveLength(0);
   });
 
   it('a table the server refuses keeps its rows and says why', async () => {

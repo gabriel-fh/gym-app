@@ -1,5 +1,11 @@
 import { adjustRest, extendRest, skipRest, startRest, type RestState } from './rest-timer';
-import { isComplete, setsDone, type SessionDraft, type SessionExercise, type SetLog } from './model';
+import {
+  isComplete,
+  setsDone,
+  type SessionDraft,
+  type SessionExercise,
+  type SetLog,
+} from './model';
 
 /**
  * Every change the session screen can make, as a function from one draft to the next.
@@ -224,8 +230,9 @@ export function beginRest(
   now: number,
   notificationId: string | null,
   exerciseId: string | null,
+  restId = '',
 ): SessionDraft {
-  return withRest(draft, startRest(seconds, now, notificationId, exerciseId));
+  return withRest(draft, startRest(seconds, now, notificationId, exerciseId, restId));
 }
 
 export function nudgeRest(draft: SessionDraft, deltaSeconds: number, now: number): SessionDraft {

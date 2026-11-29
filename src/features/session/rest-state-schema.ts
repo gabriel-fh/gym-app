@@ -14,6 +14,8 @@ export const restStateSchema = z.union([
     notificationId: z.string().nullable(),
     /** The exercise this rest belongs to. One rest runs, on one block. */
     exerciseId: z.string().nullable().default(null),
+    /** A rest saved before generations existed reads as one with no generation. */
+    restId: z.string().default(''),
   }),
 ]);
 

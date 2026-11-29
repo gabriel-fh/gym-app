@@ -24,6 +24,12 @@ export type RestState =
        * block that started it: every block counting down at once is every block lying.
        */
       exerciseId: string | null;
+      /**
+       * This rest's generation. It changes whenever the end moves, and the alarm is
+       * booked under it, so an alarm can be found and cancelled by the rest it belongs
+       * to even when the id Android handed back was never saved.
+       */
+      restId: string;
     };
 
 export type RestReading = {
@@ -42,6 +48,7 @@ export function startRest(
   now: number,
   notificationId: string | null = null,
   exerciseId: string | null = null,
+  restId = '',
 ): RestState {
   const seconds = clampRest(plannedSeconds);
 
@@ -51,6 +58,7 @@ export function startRest(
     plannedSeconds: seconds,
     notificationId,
     exerciseId,
+    restId,
   };
 }
 

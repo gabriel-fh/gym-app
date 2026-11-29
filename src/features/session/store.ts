@@ -1,9 +1,15 @@
 import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 
-import { cancelAlarm, scheduleAlarm, REST_CATEGORY_ID, type RestSound } from '@/lib/notifications';
+import {
+  cancelAlarm,
+  cancelAlarmsWithPrefix,
+  scheduleAlarm,
+  REST_CATEGORY_ID,
+  type RestSound,
+} from '@/lib/notifications';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
-import { enqueue } from '@/lib/sync-queue';
+import { enqueue, readQueue } from '@/lib/sync-queue';
 import { strings } from '@/strings';
 
 import {
@@ -28,7 +34,7 @@ import {
 } from './actions';
 import { sessionDraftSchema, type SessionDraft } from './model';
 import { queueAll, type CheckIn, type FinishStatus } from './persist';
-import type { RestState } from './rest-timer';
+import { restAlarmId, restAlarmPrefix } from './rest-alarm';
 import { isClockImplausible, read as readRest } from './rest-timer';
 
 const DRAFT_KEY = 'session.draft';
@@ -66,11 +72,38 @@ function read(): SessionDraft | null {
 function restore(): SessionDraft | null {
   const draft = read();
 
-  if (draft) {
-    queueAll(draft);
+  if (!draft) {
+    return null;
   }
 
+  // Closing queues the close first and drops the draft second. A draft that is still
+  // here with its close already queued is one the process died in between: the close
+  // stands, and replaying the draft would reopen it with an empty check-in.
+  if (closedInQueue(draft.id)) {
+    write(null);
+    return null;
+  }
+
+  queueAll(draft);
   return draft;
+}
+
+function closedInQueue(sessionId: string): boolean {
+  return readQueue().some(
+    (entry) =>
+      entry.table === 'sessions' &&
+      entry.rowId === sessionId &&
+      typeof entry.payload.status === 'string' &&
+      entry.payload.status !== 'in_progress',
+  );
+}
+
+let generation = 0;
+
+/** A new identity for a rest, unique within this process and across launches. */
+function nextRestId(): string {
+  generation += 1;
+  return `${Date.now().toString(36)}${generation.toString(36)}`;
 }
 
 function write(draft: SessionDraft | null): void {
@@ -124,6 +157,8 @@ type Actions = {
   signedOut: () => Promise<void>;
   /** Shows the saved workout only to the account it belongs to. */
   signedIn: (userId: string) => void;
+  /** Books the alarm a running rest is owed and cancels any the session no longer needs. */
+  reconcileAlarm: () => Promise<void>;
 };
 
 async function cancelQuietly(notificationId: string | null): Promise<void> {
@@ -142,10 +177,16 @@ async function cancelQuietly(notificationId: string | null): Promise<void> {
  * on whatever screen the app was left on. It rings at the rest's own `endsAt`, the
  * same instant the count on screen reaches zero.
  */
-function scheduleRest(draft: SessionDraft, endsAt: number, sound: RestSound): Promise<string> {
+function scheduleRest(
+  draft: SessionDraft,
+  endsAt: number,
+  identifier: string,
+  sound: RestSound,
+): Promise<string> {
   const upcoming = currentExercise(draft);
 
   return scheduleAlarm({
+    identifier,
     at: new Date(endsAt),
     title: strings.notifications.restDoneTitle,
     body: upcoming
@@ -161,15 +202,21 @@ function scheduleRest(draft: SessionDraft, endsAt: number, sound: RestSound): Pr
   });
 }
 
-/** The rest without the alarm it had, because its end moved and that alarm is wrong now. */
-function unbooked(draft: SessionDraft): SessionDraft {
+/**
+ * The same rest with a new generation and no alarm, because its end moved and the
+ * alarm it had rings at the wrong instant now.
+ */
+function regenerated(draft: SessionDraft): SessionDraft {
   return draft.rest.status === 'running'
-    ? { ...draft, rest: { ...draft.rest, notificationId: null } }
+    ? { ...draft, rest: { ...draft.rest, notificationId: null, restId: nextRestId() } }
     : draft;
 }
 
-function bookedAlarm(rest: RestState | undefined): string | null {
-  return rest?.status === 'running' ? rest.notificationId : null;
+/** The alarm the committed state is owed, or null when no rest of this session runs. */
+function owedAlarm(draft: SessionDraft | null, sessionId: string): string | null {
+  return draft?.id === sessionId && draft.rest.status === 'running'
+    ? restAlarmId(sessionId, draft.rest.restId)
+    : null;
 }
 
 export const useSessionStore = create<State & Actions>((set, get) => {
@@ -186,48 +233,57 @@ export const useSessionStore = create<State & Actions>((set, get) => {
   };
 
   /**
-   * Brings the alarm in line with the rest that is now committed: cancels the one
-   * the previous rest booked if it no longer fits, and books one for a running rest
-   * that has none. A booking that comes back after the rest moved, ended or the
-   * workout closed is cancelled instead of written over the newer state.
+   * Brings the alarms of a session in line with the rest that is now committed. It
+   * sweeps every alarm of the session but the one owed, then books that one under the
+   * rest's own identity, so booking twice replaces instead of ringing twice. Any answer
+   * from Android is checked against the state after it: a rest that moved, ended or a
+   * workout that closed in the meantime cancels the alarm instead of taking it.
    */
-  const settle = async (previous: SessionDraft | null) => {
+  const settle = async (sessionId: string) => {
+    try {
+      await cancelAlarmsWithPrefix(restAlarmPrefix(sessionId), owedAlarm(get().draft, sessionId));
+    } catch {
+      // A sweep that fails leaves an alarm that rings once for nothing.
+    }
+
     const current = get().draft;
-    const old = bookedAlarm(previous?.rest);
+    const identifier = owedAlarm(current, sessionId);
 
-    if (old && old !== bookedAlarm(current?.rest)) {
-      await cancelQuietly(old);
-    }
-
-    if (!current || current.rest.status !== 'running' || current.rest.notificationId) {
-      return;
-    }
+    if (!current || !identifier || current.rest.status !== 'running') return;
+    if (current.rest.notificationId === identifier) return;
 
     const { endsAt } = current.rest;
-    let notificationId: string;
+    const stillOwed = () => owedAlarm(get().draft, sessionId) === identifier;
 
     try {
-      notificationId = await scheduleRest(current, endsAt, get().sound);
+      await scheduleRest(current, endsAt, identifier, get().sound);
     } catch {
-      set({ alarmFailed: true });
+      // Only the rest this booking was for can be silent because of it, and not when
+      // another booking of the same rest has already landed.
+      const rest = get().draft?.rest;
+      const landed = rest?.status === 'running' && rest.notificationId === identifier;
+      if (stillOwed() && !landed) {
+        set({ alarmFailed: true });
+      }
       return;
     }
 
     const latest = get().draft;
 
-    if (
-      latest?.id === current.id &&
-      latest.rest.status === 'running' &&
-      latest.rest.endsAt === endsAt &&
-      latest.rest.notificationId === null
-    ) {
-      const next = { ...latest, rest: { ...latest.rest, notificationId } };
+    if (stillOwed() && latest?.rest.status === 'running') {
+      const next = { ...latest, rest: { ...latest.rest, notificationId: identifier } };
       write(next);
       set({ draft: next, alarmFailed: false });
       return;
     }
 
-    await cancelQuietly(notificationId);
+    await cancelQuietly(identifier);
+  };
+
+  /** A new rest, booked fresh, so a failure flagged for the last one is not carried over. */
+  const begin = (next: SessionDraft, queue: boolean) => {
+    set({ alarmFailed: false });
+    commit(next, queue);
   };
 
   return {
@@ -263,10 +319,12 @@ export const useSessionStore = create<State & Actions>((set, get) => {
 
       // A per-side set rests only once both sides are in.
       const seconds = willClose ? (exercise.target.restSeconds ?? 0) : 0;
-      const next = seconds > 0 ? beginRest(logged, seconds, Date.now(), null, exercise.id) : logged;
-
-      commit(next, true);
-      await settle(draft);
+      if (seconds > 0) {
+        begin(beginRest(logged, seconds, Date.now(), null, exercise.id, nextRestId()), true);
+      } else {
+        commit(logged, true);
+      }
+      await settle(draft.id);
     },
 
     undo: async () => {
@@ -274,7 +332,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       if (!draft) return;
 
       commit(endRest(undoLastSet(draft)), true);
-      await settle(draft);
+      await settle(draft.id);
     },
 
     changeImage: (exerciseId, imageUrl) => {
@@ -296,7 +354,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       if (!draft) return;
 
       commit(endRest(skipExercise(draft, exerciseId, reason)), true);
-      await settle(draft);
+      await settle(draft.id);
     },
 
     markDone: async (exerciseId) => {
@@ -304,7 +362,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       if (!draft) return;
 
       commit(endRest(markExerciseDone(draft, exerciseId)), true);
-      await settle(draft);
+      await settle(draft.id);
     },
 
     restFor: async (exerciseId) => {
@@ -315,8 +373,8 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       const seconds = exercise?.target.restSeconds ?? 0;
       if (seconds <= 0) return;
 
-      commit(beginRest(draft, seconds, Date.now(), null, exerciseId), false);
-      await settle(draft);
+      begin(beginRest(draft, seconds, Date.now(), null, exerciseId, nextRestId()), false);
+      await settle(draft.id);
     },
 
     resume: (exerciseId) => {
@@ -352,8 +410,8 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       const draft = get().draft;
       if (!draft || draft.rest.status !== 'running') return;
 
-      commit(unbooked(nudgeRest(draft, deltaSeconds, Date.now())), false);
-      await settle(draft);
+      begin(regenerated(nudgeRest(draft, deltaSeconds, Date.now())), false);
+      await settle(draft.id);
     },
 
     extend: async (seconds, exerciseId) => {
@@ -362,11 +420,11 @@ export const useSessionStore = create<State & Actions>((set, get) => {
 
       const next =
         draft.rest.status === 'running'
-          ? unbooked(stretchRest(draft, seconds, Date.now()))
-          : beginRest(draft, seconds, Date.now(), null, exerciseId ?? null);
+          ? regenerated(stretchRest(draft, seconds, Date.now()))
+          : beginRest(draft, seconds, Date.now(), null, exerciseId ?? null, nextRestId());
 
-      commit(next, false);
-      await settle(draft);
+      begin(next, false);
+      await settle(draft.id);
     },
 
     elapse: () => {
@@ -383,7 +441,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       if (!draft) return;
 
       commit(endRest(draft), false);
-      await settle(draft);
+      await settle(draft.id);
     },
 
     finish: async (status, checkIn) => {
@@ -392,7 +450,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
 
       queueAll(draft, { status, ...checkIn });
       commit(null, false);
-      await settle(draft);
+      await settle(draft.id);
     },
 
     discard: async () => {
@@ -407,13 +465,18 @@ export const useSessionStore = create<State & Actions>((set, get) => {
         notes: null,
       });
       commit(null, false);
-      await settle(draft);
+      await settle(draft.id);
     },
 
     signedOut: async () => {
       const draft = get().draft;
+      if (!draft) return;
+
+      // Written with its rest over: its alarm is being cancelled, so a rest still marked
+      // as running would come back on the next launch and never ring.
+      write(endRest(draft));
       set({ draft: null });
-      await cancelQuietly(bookedAlarm(draft?.rest));
+      await settle(draft.id);
     },
 
     signedIn: (userId) => {
@@ -424,13 +487,20 @@ export const useSessionStore = create<State & Actions>((set, get) => {
 
       if (current) {
         set({ draft: null });
-        void cancelQuietly(bookedAlarm(current.rest));
+        void settle(current.id);
       }
 
-      // A workout hidden on sign-out lost its alarm then, so its rest is over.
-      const saved = read();
+      const saved = restore();
       if (saved?.userId === userId) {
-        set({ draft: endRest(saved) });
+        set({ draft: saved });
+        void settle(saved.id);
+      }
+    },
+
+    reconcileAlarm: async () => {
+      const draft = get().draft;
+      if (draft) {
+        await settle(draft.id);
       }
     },
   };
