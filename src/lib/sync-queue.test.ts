@@ -1,12 +1,22 @@
-import { groupByTable, merge, type SyncOperation } from './sync-queue';
+import { appStorage } from './storage';
+import {
+  acknowledge,
+  clearQueue,
+  enqueue,
+  groupByTable,
+  merge,
+  readQueue,
+  type SyncOperation,
+} from './sync-queue';
 
 function operation(
   table: SyncOperation['table'],
   rowId: string,
   payload: Record<string, unknown>,
   queuedAt = 1,
+  revision = 1,
 ): SyncOperation {
-  return { table, rowId, payload, queuedAt };
+  return { table, rowId, payload, queuedAt, revision };
 }
 
 describe('sync queue', () => {
@@ -71,5 +81,66 @@ describe('sync queue', () => {
     expect(groups).toHaveLength(2);
     expect(groups[0].table).toBe('sessions');
     expect(groups[1].operations.map((entry) => entry.rowId)).toEqual(['b', 'c']);
+  });
+
+  it('a replacement gets a newer revision than the one it replaces', () => {
+    const queue = merge([], operation('sessions', 'a', { status: 'in_progress' }, 1, 1));
+
+    const next = merge(queue, operation('sessions', 'a', { status: 'completed' }, 2, 1));
+
+    expect(next[0].revision).toBe(2);
+  });
+});
+
+describe('acknowledging a flush', () => {
+  beforeEach(() => clearQueue());
+
+  it('drops the revision the server accepted', () => {
+    enqueue('sessions', 'a', { status: 'in_progress' });
+    const [sent] = readQueue();
+
+    acknowledge([{ table: 'sessions', rowId: 'a', revision: sent.revision }]);
+
+    expect(readQueue()).toHaveLength(0);
+  });
+
+  it('keeps an edit made while the older version was in flight', () => {
+    enqueue('sessions', 'a', { status: 'in_progress' });
+    const [sent] = readQueue();
+
+    // The workout is finished while the in-progress version is still being sent.
+    enqueue('sessions', 'a', { status: 'completed' });
+    acknowledge([{ table: 'sessions', rowId: 'a', revision: sent.revision }]);
+
+    const left = readQueue();
+    expect(left).toHaveLength(1);
+    expect(left[0].payload.status).toBe('completed');
+  });
+});
+
+describe('reading the queue back', () => {
+  beforeEach(() => clearQueue());
+
+  it('an operation written before revisions existed still reads', () => {
+    appStorage.set(
+      'sync.queue',
+      JSON.stringify([{ table: 'sessions', rowId: 'a', payload: { id: 'a' }, queuedAt: 1 }]),
+    );
+
+    expect(readQueue()).toEqual([
+      { table: 'sessions', rowId: 'a', payload: { id: 'a' }, queuedAt: 1, revision: 0 },
+    ]);
+  });
+
+  it('one entry that no longer fits drops itself, not the rest of the queue', () => {
+    appStorage.set(
+      'sync.queue',
+      JSON.stringify([
+        { table: 'sessions', rowId: 'a', payload: { id: 'a' }, queuedAt: 1, revision: 1 },
+        { table: 'not_a_table', rowId: 'b', payload: {}, queuedAt: 2, revision: 1 },
+      ]),
+    );
+
+    expect(readQueue().map((entry) => entry.rowId)).toEqual(['a']);
   });
 });

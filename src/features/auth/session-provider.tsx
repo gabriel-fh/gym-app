@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { useSessionStore } from '@/features/session/store';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
@@ -79,6 +80,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       subscription.subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  const userId = session?.user.id ?? null;
+
+  // The workout on the phone belongs to one account and is shown only to it.
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    if (userId) {
+      void useSessionStore.getState().signedIn(userId);
+    } else {
+      void useSessionStore.getState().signedOut();
+    }
+  }, [loading, userId]);
 
   const value = useMemo<SessionState>(
     () => ({

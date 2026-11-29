@@ -110,6 +110,8 @@ type ScheduleOptions = {
   /** Set only by the rest alarm: the test alarm has nothing to postpone. */
   category?: string;
   data?: Record<string, unknown>;
+  /** Booking again under the same identifier replaces the alarm instead of adding one. */
+  identifier?: string;
 };
 
 /** Returns the notification id, so the caller can cancel or reschedule it. */
@@ -120,6 +122,7 @@ export async function scheduleAlarm({
   sound = 'twoBeeps',
   category,
   data,
+  identifier,
 }: ScheduleOptions): Promise<string> {
   await ensureRestChannel(sound);
 
@@ -128,6 +131,7 @@ export async function scheduleAlarm({
   }
 
   return Notifications.scheduleNotificationAsync({
+    identifier,
     content: {
       title,
       body,
@@ -148,6 +152,45 @@ export async function scheduleAlarm({
 
 export async function cancelAlarm(id: string): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(id);
+}
+
+/** Every rest alarm this build books starts with this. */
+export const REST_ALARM_PREFIX = 'rest:';
+
+/** The identifier a rest's alarm is booked under: the session and the rest's generation. */
+export function restAlarmId(sessionId: string, restId: string): string {
+  return `${REST_ALARM_PREFIX}${sessionId}:${restId}`;
+}
+
+/**
+ * A rest alarm by this build or by an older one, which booked under a random id. The
+ * test alarm shares the channel, so it is told apart by its data.
+ */
+function isRestAlarm(request: Notifications.NotificationRequest): boolean {
+  if (request.identifier.startsWith(REST_ALARM_PREFIX)) return true;
+  if (request.content.categoryIdentifier === REST_CATEGORY_ID) return true;
+
+  const trigger = request.trigger as { channelId?: string } | null;
+  return trigger?.channelId === REST_CHANNEL_ID && request.content.data?.kind !== 'test';
+}
+
+/**
+ * Cancels every rest alarm but the one still owed, and says whether that one is
+ * scheduled. It asks Android rather than trusting a saved id, so it also finds an alarm
+ * booked by a process that died before saving it. The owed alarm is asked for after
+ * Android answers, so a rest that moved during the listing is judged by its new identity.
+ */
+export async function cancelRestAlarms(owed: () => string | null): Promise<boolean> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  const keep = owed();
+
+  await Promise.all(
+    scheduled
+      .filter((request) => isRestAlarm(request) && request.identifier !== keep)
+      .map((request) => Notifications.cancelScheduledNotificationAsync(request.identifier)),
+  );
+
+  return keep !== null && scheduled.some((request) => request.identifier === keep);
 }
 
 /**

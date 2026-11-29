@@ -92,6 +92,7 @@ export default function TodayScreen() {
   const proposed = useProposed(session?.user.id);
   const draft = useSessionStore((state) => state.draft);
   const startSession = useSessionStore((state) => state.start);
+  const sessionReady = useSessionStore((state) => state.ready);
   const finishSession = useSessionStore((state) => state.finish);
   const [starting, setStarting] = useState(false);
 
@@ -127,7 +128,8 @@ export default function TodayScreen() {
   const stale = draft && data ? draft.localDate !== data.localDate : false;
 
   const begin = async (programWorkoutId: string) => {
-    if (!session || !data?.program) {
+    // Until the account is confirmed, the workout saved on the phone is not loaded yet.
+    if (!session || !data?.program || !sessionReady) {
       return;
     }
 
@@ -171,8 +173,12 @@ export default function TodayScreen() {
         weekNumber: data.weekNumber,
       });
 
+      // Refused when a workout turned up while this one was being built: that one is
+      // resumed instead, and nothing is written over it.
       startSession(next, parseSettings(profile?.settings).restSound);
-      router.push('/session');
+      if (useSessionStore.getState().draft) {
+        router.push('/session');
+      }
     } catch {
       Alert.alert(strings.errors.title, strings.errors.unexpected);
     } finally {
@@ -297,7 +303,7 @@ export default function TodayScreen() {
                     <Button
                       label={open ? strings.today.resume : strings.today.start}
                       icon="play"
-                      loading={starting}
+                      loading={starting || !sessionReady}
                       onPress={() => void begin(workout.id)}
                     />
                   </View>

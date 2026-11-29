@@ -81,7 +81,10 @@ export const workoutSchema = z.object({
 export const scheduleEntrySchema = z.object({
   weekday: z.number().int().min(1).max(7),
   kind: dayKindSchema,
-  workout: z.string().regex(/^[A-Z]$/).optional(),
+  workout: z
+    .string()
+    .regex(/^[A-Z]$/)
+    .optional(),
   title: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -89,7 +92,10 @@ export const scheduleEntrySchema = z.object({
 export const scheduleOverrideSchema = z.object({
   date: isoDate,
   kind: dayKindSchema,
-  workout: z.string().regex(/^[A-Z]$/).optional(),
+  workout: z
+    .string()
+    .regex(/^[A-Z]$/)
+    .optional(),
   assessment: assessmentKindSchema.optional(),
   title: z.string().optional(),
   notes: z.string().optional(),

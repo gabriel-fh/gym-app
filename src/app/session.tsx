@@ -74,16 +74,18 @@ export default function SessionScreen() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const draft = useSessionStore((state) => state.draft);
+  const ready = useSessionStore((state) => state.ready);
   const store = useSessionStore();
   const checkIn = useRef<BottomSheetModal>(null);
   const issueSheet = useRef<BottomSheetModal | null>(null);
   const [minutes, setMinutes] = useState(0);
 
+  // Only once the account is resolved: before that, a workout on the phone is not loaded yet.
   useEffect(() => {
-    if (!draft) {
+    if (ready && !draft) {
       router.replace('/');
     }
-  }, [draft]);
+  }, [ready, draft]);
 
   if (!draft) {
     return null;
@@ -148,7 +150,9 @@ export default function SessionScreen() {
             <ExerciseBlock
               key={exercise.id}
               exercise={exercise}
-              onOpen={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })}
+              onOpen={() =>
+                router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })
+              }
               onToggle={() =>
                 exercise.status === 'done'
                   ? store.resume(exercise.id)
