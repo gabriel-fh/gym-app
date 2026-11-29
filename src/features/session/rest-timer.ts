@@ -73,7 +73,7 @@ export function adjustRest(state: RestState, deltaSeconds: number, now: number):
 
   const endsAt = Math.max(now, state.endsAt + deltaSeconds * 1000);
 
-  return { ...state, endsAt };
+  return { ...state, endsAt: capped(endsAt, now) };
 }
 
 /**
@@ -86,7 +86,15 @@ export function extendRest(state: RestState, seconds: number, now: number): Rest
     return state;
   }
 
-  return { ...state, endsAt: Math.max(now, state.endsAt) + seconds * 1000 };
+  return { ...state, endsAt: capped(Math.max(now, state.endsAt) + seconds * 1000, now) };
+}
+
+/**
+ * No rest runs past the longest one. Anything further out reads as a clock that moved
+ * when the app reopens, and the rest would vanish instead of ending.
+ */
+function capped(endsAt: number, now: number): number {
+  return Math.min(endsAt, now + MAX_REST_SECONDS * 1000);
 }
 
 export function skipRest(): RestState {
@@ -98,9 +106,11 @@ export function read(state: RestState, now: number): RestReading {
     return { remainingSeconds: 0, done: true };
   }
 
-  const remaining = Math.round((state.endsAt - now) / 1000);
+  // Rounded up: the count shows 1 for the whole last second, and reaches 0 at the
+  // instant the alarm rings, never half a second before it.
+  const remaining = Math.ceil((state.endsAt - now) / 1000);
 
-  return { remainingSeconds: Math.max(0, remaining), done: remaining <= 0 };
+  return { remainingSeconds: Math.max(0, remaining), done: now >= state.endsAt };
 }
 
 /**

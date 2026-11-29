@@ -3,6 +3,7 @@ import {
   adjustRest,
   extendRest,
   isClockImplausible,
+  MAX_REST_SECONDS,
   read,
   skipRest,
   startRest,
@@ -112,5 +113,35 @@ describe('extendRest', () => {
 
   it('leaves a rest that is not running alone', () => {
     expect(extendRest({ status: 'idle' }, 30, NOW)).toEqual({ status: 'idle' });
+  });
+});
+
+describe('the longest rest', () => {
+  it('extending again and again stops at the longest rest a reopened app will keep', () => {
+    let state: RestState = startRest(150, NOW);
+
+    for (let press = 0; press < 30; press += 1) {
+      state = extendRest(state, 30, NOW);
+    }
+
+    expect(read(state, NOW).remainingSeconds).toBe(MAX_REST_SECONDS);
+    expect(isClockImplausible(state, NOW)).toBe(false);
+  });
+
+  it('adding time stops at the same ceiling', () => {
+    let state: RestState = startRest(590, NOW);
+
+    state = adjustRest(state, 60, NOW);
+
+    expect(read(state, NOW).remainingSeconds).toBe(MAX_REST_SECONDS);
+  });
+});
+
+describe('the last second', () => {
+  it('is not over until its end, so the screen and the alarm agree', () => {
+    const state = startRest(60, NOW);
+
+    expect(read(state, NOW + 59_600)).toEqual({ remainingSeconds: 1, done: false });
+    expect(read(state, NOW + 60_000)).toEqual({ remainingSeconds: 0, done: true });
   });
 });
