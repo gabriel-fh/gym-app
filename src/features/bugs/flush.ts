@@ -1,7 +1,15 @@
 import { supabase } from '@/lib/supabase';
 
+import { rememberBug, setBugNotice } from './cache';
 import { bugReportSchema, type BugReport } from './model';
-import { acknowledgeBug, failBug, readBugQueue, type BugError, type BugOperation } from './queue';
+import {
+  acknowledgeBug,
+  failBug,
+  markReportAttempted,
+  readBugQueue,
+  type BugError,
+  type BugOperation,
+} from './queue';
 
 type RpcError = { message: string; code?: string } | null;
 
@@ -13,11 +21,18 @@ function classify(error: NonNullable<RpcError>): BugError {
   return error.code && /^(22|23|42|P0)/.test(error.code) ? 'rejected' : 'temporary';
 }
 
+async function signedIn(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
 function send(operation: BugOperation) {
   switch (operation.kind) {
     case 'report':
       return supabase.rpc('report_bug', {
         p_id: operation.bugId,
+        // The server refuses a note whose owner is not the account sending it.
+        p_user_id: operation.userId,
         p_text: operation.note.text,
         p_route: operation.note.route,
         p_captured_at: operation.note.capturedAt,
@@ -37,29 +52,42 @@ function send(operation: BugOperation) {
   }
 }
 
-const received = new Set<(row: BugReport) => void>();
+const received = new Set<(row: BugReport, userId: string) => void>();
 
-/** Rows the server sent back, so the list can take them without asking again. */
-export function onBugReceived(listener: (row: BugReport) => void): () => void {
+/** Rows the server sent back, with the account they were sent for. */
+export function onBugReceived(listener: (row: BugReport, userId: string) => void): () => void {
   received.add(listener);
   return () => received.delete(listener);
 }
 
+type Pass = { userId: string | null; progress: boolean; stopped: boolean };
+
 /**
- * One pass over this account's notes, in order. A note that fails holds back only the
- * edits that come after it for the same note; every other note still goes.
+ * One pass over this account's notes, in order. A note that fails holds back only what
+ * comes after it for the same note. A note the server refused stays put until it is
+ * changed or tried again by hand. The account is checked before and after every call,
+ * and the pass stops the moment it changes, leaving the rest for its owner.
  */
-async function pass(): Promise<{ userId: string | null; progress: boolean }> {
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id ?? null;
-  if (!userId) return { userId, progress: false };
+async function pass(): Promise<Pass> {
+  const userId = await signedIn();
+  if (!userId) return { userId, progress: false, stopped: false };
 
   let progress = false;
-
   const held = new Set<string>();
 
   for (const operation of readBugQueue()) {
     if (operation.userId !== userId || held.has(operation.bugId)) continue;
+
+    if (operation.error === 'rejected') {
+      held.add(operation.bugId);
+      continue;
+    }
+
+    if ((await signedIn()) !== userId) return { userId, progress, stopped: true };
+
+    if (operation.kind === 'report' && !operation.attempted) {
+      markReportAttempted(operation.bugId);
+    }
 
     let answer: { data: unknown; error: RpcError };
     try {
@@ -68,22 +96,30 @@ async function pass(): Promise<{ userId: string | null; progress: boolean }> {
       answer = { data: null, error: { message: 'network' } };
     }
 
-    if (answer.error) {
-      failBug(operation.kind, operation.bugId, operation.revision, classify(answer.error));
+    // An answer that came back after the account changed says nothing about this note.
+    if ((await signedIn()) !== userId) return { userId, progress, stopped: true };
+
+    const row = answer.error ? null : bugReportSchema.safeParse(answer.data);
+
+    if (answer.error || !row?.success || row.data.user_id !== userId) {
+      const error = answer.error ? classify(answer.error) : 'temporary';
+      failBug(operation.kind, operation.bugId, operation.revision, error);
       held.add(operation.bugId);
       continue;
     }
 
+    // Kept before letting go, so the note is on the phone even with no list open.
+    rememberBug(userId, row.data);
+    if (operation.kind === 'reopen' && row.data.status !== 'open') {
+      setBugNotice(userId, operation.bugId, 'reopenConflict');
+    }
     acknowledgeBug(operation.kind, operation.bugId, operation.revision);
     progress = true;
 
-    const row = bugReportSchema.safeParse(answer.data);
-    if (row.success) {
-      received.forEach((listener) => listener(row.data));
-    }
+    received.forEach((listener) => listener(row.data, userId));
   }
 
-  return { userId, progress };
+  return { userId, progress, stopped: false };
 }
 
 let running = false;
@@ -105,7 +141,8 @@ export async function flushBugs(): Promise<void> {
   try {
     for (;;) {
       again = false;
-      const { userId, progress } = await pass();
+      const { userId, progress, stopped } = await pass();
+      if (stopped) break;
       const waiting = readBugQueue().some(
         (entry) => entry.userId === userId && entry.error === null,
       );

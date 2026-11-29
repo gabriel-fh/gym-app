@@ -1,11 +1,14 @@
+import type { BugNotice } from './cache';
 import type { BugReport } from './model';
 import type { BugOperation } from './queue';
 
 export type BugSync = 'synced' | 'pending' | 'temporary' | 'rejected';
 
-export type BugItem = BugReport & { sync: BugSync };
+export type BugItem = BugReport & { sync: BugSync; notice: BugNotice | null };
 
-function syncOf(operation: BugOperation): BugSync {
+/** The first failure of a note holds back everything after it, so it is what shows. */
+function syncOf(previous: BugSync | undefined, operation: BugOperation): BugSync {
+  if (previous === 'temporary' || previous === 'rejected') return previous;
   return operation.error ?? 'pending';
 }
 
@@ -19,24 +22,34 @@ export function compose(
   rows: readonly BugReport[],
   queue: readonly BugOperation[],
   userId: string,
+  notices: Readonly<Record<string, BugNotice>> = {},
 ): BugItem[] {
-  const items = new Map<string, BugItem>(rows.map((row) => [row.id, { ...row, sync: 'synced' }]));
+  const items = new Map<string, BugItem>(
+    rows
+      .filter((row) => row.user_id === userId)
+      .map((row) => [row.id, { ...row, sync: 'synced', notice: notices[row.id] ?? null }]),
+  );
+  const pending = new Map<string, BugSync>();
 
   for (const operation of queue) {
     if (operation.userId !== userId) continue;
 
     const current = items.get(operation.bugId);
+    const sync = syncOf(pending.get(operation.bugId), operation);
+    pending.set(operation.bugId, sync);
 
     if (operation.kind === 'report') {
       items.set(operation.bugId, {
         id: operation.bugId,
+        user_id: userId,
         text: operation.note.text,
         route: operation.note.route,
         captured_at: operation.note.capturedAt,
         status: current?.status ?? 'open',
         status_changed_at: current?.status_changed_at ?? '',
         fixed_note: current?.fixed_note ?? null,
-        sync: syncOf(operation),
+        sync,
+        notice: current?.notice ?? null,
       });
       continue;
     }
@@ -44,13 +57,14 @@ export function compose(
     if (!current) continue;
 
     if (operation.kind === 'edit') {
-      items.set(operation.bugId, { ...current, text: operation.text, sync: syncOf(operation) });
+      items.set(operation.bugId, { ...current, text: operation.text, sync });
     } else {
       items.set(operation.bugId, {
         ...current,
         status: 'open',
         fixed_note: null,
-        sync: syncOf(operation),
+        sync,
+        notice: null,
       });
     }
   }

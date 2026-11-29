@@ -10,6 +10,8 @@ export type BugStatus = z.infer<typeof bugStatusSchema>;
 /** A row of `bug_reports` as the app reads it. */
 export const bugReportSchema = z.object({
   id: z.string(),
+  /** Checked against the account a write was sent for before the phone takes the row. */
+  user_id: z.string(),
   text: z.string(),
   route: z.string(),
   captured_at: z.string(),

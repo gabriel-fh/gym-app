@@ -21,12 +21,13 @@ type Props = {
   item: BugItem | null;
   onSave: (text: string) => void;
   onReopen: () => void;
+  onRetry: () => void;
   onClose: () => void;
 };
 
 /** One note: its text to fix, and, when it was closed, the way to say it still happens. */
 export const BugEditSheet = forwardRef<BottomSheetModal, Props>(function BugEditSheet(
-  { item, onSave, onReopen, onClose },
+  { item, onSave, onReopen, onRetry, onClose },
   ref,
 ) {
   const colors = useThemeColors();
@@ -60,6 +61,7 @@ export const BugEditSheet = forwardRef<BottomSheetModal, Props>(function BugEdit
             item={item}
             onSave={onSave}
             onReopen={onReopen}
+            onRetry={onRetry}
             onClose={onClose}
           />
         ) : null}
@@ -69,7 +71,7 @@ export const BugEditSheet = forwardRef<BottomSheetModal, Props>(function BugEdit
 });
 
 /** Born with the note's text, so a note opened after another starts from its own words. */
-function EditForm({ item, onSave, onReopen, onClose }: Props & { item: BugItem }) {
+function EditForm({ item, onSave, onReopen, onRetry, onClose }: Props & { item: BugItem }) {
   const colors = useThemeColors();
   const [text, setText] = useState(item.text);
   const changed = cleanBugText(text) !== item.text;
@@ -81,6 +83,24 @@ function EditForm({ item, onSave, onReopen, onClose }: Props & { item: BugItem }
         <Headline accessibilityRole="header">{strings.bugs.edit}</Headline>
         <Caption numberOfLines={1}>{item.route}</Caption>
       </View>
+
+      {item.notice === 'reopenConflict' ? <Body>{strings.bugs.reopenConflict}</Body> : null}
+
+      {item.sync === 'temporary' || item.sync === 'rejected' ? (
+        <View className="gap-2 rounded-md bg-surface-muted p-4">
+          <Body>
+            {item.sync === 'rejected' ? strings.bugs.syncRejected : strings.bugs.syncTemporary}
+          </Body>
+          {item.sync === 'temporary' ? (
+            <Button
+              label={strings.bugs.retry}
+              variant="secondary"
+              icon="refresh"
+              onPress={onRetry}
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       {closed && item.fixed_note ? (
         <View className="gap-1 rounded-md bg-surface-muted p-4">

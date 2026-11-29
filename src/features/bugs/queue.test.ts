@@ -9,6 +9,7 @@ import {
   enqueueReopen,
   enqueueReport,
   failBug,
+  markReportAttempted,
   readBugQueue,
 } from './queue';
 
@@ -26,6 +27,7 @@ const NOTE = {
 function row(id: string, change: Partial<BugReport> = {}): BugReport {
   return {
     id,
+    user_id: 'user-1',
     text: 'do servidor',
     route: '/(tabs)/index',
     captured_at: '2026-11-20T10:00:00.000Z',
@@ -49,6 +51,16 @@ describe('the bug queue', () => {
     expect(queue).toHaveLength(1);
     expect(queue[0]).toMatchObject({ kind: 'report', revision: 2 });
     expect(queue[0].kind === 'report' && queue[0].note.text).toBe('O timer some ao girar');
+  });
+
+  it('an edit after the note was tried goes on its own, behind it', () => {
+    enqueueReport('user-1', 'bug-1', NOTE);
+    markReportAttempted('bug-1');
+    enqueueEdit('user-1', 'bug-1', 'O timer some ao girar');
+
+    const queue = readBugQueue();
+    expect(queue.map((entry) => entry.kind)).toEqual(['report', 'edit']);
+    expect(queue[0].kind === 'report' && queue[0].note.text).toBe(NOTE.text);
   });
 
   it('two edits of a sent note leave only the last text', () => {
@@ -130,6 +142,23 @@ describe('the list on screen', () => {
     enqueueReport('user-2', 'bug-9', NOTE);
 
     expect(compose([], readBugQueue(), 'user-1')).toEqual([]);
+  });
+
+  it('the failure that holds a note back shows over what waits behind it', () => {
+    enqueueReport('user-1', 'bug-2', NOTE);
+    failBug('report', 'bug-2', 1, 'temporary');
+    markReportAttempted('bug-2');
+    enqueueEdit('user-1', 'bug-2', 'mais detalhes');
+
+    expect(compose([], readBugQueue(), 'user-1')[0].sync).toBe('temporary');
+  });
+
+  it('a reopen that found the note closed again is told on the note', () => {
+    const [item] = compose([row('bug-1', { status: 'fixed' })], [], 'user-1', {
+      'bug-1': 'reopenConflict',
+    });
+
+    expect(item).toMatchObject({ status: 'fixed', notice: 'reopenConflict' });
   });
 
   it('a rejected note says so', () => {

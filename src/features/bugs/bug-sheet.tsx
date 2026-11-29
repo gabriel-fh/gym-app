@@ -16,62 +16,45 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius, typeScale } from '@/theme/tokens';
 
-import { clearBugDraft, readBugDraft, useBugSheet, writeBugDraft } from './draft';
+import { clearBugDraft, readBugDraft, saveBugNote, useBugSheet, writeBugDraft } from './draft';
 import { flushBugs } from './flush';
-import { buildInfo } from './metadata';
 import { BUG_TEXT_MAX, cleanBugText, isValidBugText } from './model';
-import { enqueueReport } from './queue';
 
-/**
- * The one sheet for noting a bug of the app, mounted once at the root so any screen can
- * ask for it. The note is in the phone the moment Salvar is tapped; the server gets it
- * when there is a network. What was typed survives the sheet being closed by mistake.
- */
 type FormProps = {
-  userId: string | null;
+  userId: string;
   requestedRoute: string;
   onDone: () => void;
 };
 
 /**
  * The form, born anew on each request with the draft this account left, if any, so it
- * opens on the screen the unfinished note was started on.
+ * opens on the screen the unfinished note was started on, under the id it will keep.
  */
 function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
   const colors = useThemeColors();
-  const [initial] = useState(() => (userId ? readBugDraft(userId) : null));
-  const route = initial?.route ?? requestedRoute;
-  const [text, setText] = useState(initial?.text ?? '');
+  const [draft, setDraft] = useState(
+    () => readBugDraft(userId) ?? { id: randomUUID(), route: requestedRoute, text: '' },
+  );
   const [saved, setSaved] = useState(false);
 
-  const type = (next: string) => {
-    setText(next);
-    if (userId) {
-      writeBugDraft({ userId, route, text: next });
-    }
+  const type = (text: string) => {
+    const next = { ...draft, text };
+    setDraft(next);
+    writeBugDraft(userId, next);
   };
 
   const save = () => {
-    if (!userId || !isValidBugText(text)) return;
+    if (!isValidBugText(draft.text)) return;
 
-    enqueueReport(userId, randomUUID(), {
-      text: cleanBugText(text),
-      route,
-      capturedAt: new Date().toISOString(),
-      ...buildInfo(),
-    });
-    clearBugDraft(userId);
+    saveBugNote(userId, draft);
     setSaved(true);
     void flushBugs();
   };
 
   const discard = () => {
-    if (userId) clearBugDraft(userId);
-    setText('');
+    clearBugDraft(userId);
     onDone();
   };
-
-  const tooLong = cleanBugText(text).length > BUG_TEXT_MAX;
 
   if (saved) {
     return (
@@ -94,13 +77,13 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
 
       <View className="gap-1.5">
         <Label>{strings.bugs.screen}</Label>
-        <Body numberOfLines={1}>{route}</Body>
+        <Body numberOfLines={1}>{draft.route}</Body>
       </View>
 
       <View className="gap-2">
         <Label>{strings.bugs.text}</Label>
         <BottomSheetTextInput
-          value={text}
+          value={draft.text}
           onChangeText={type}
           accessibilityLabel={strings.bugs.text}
           placeholder={strings.bugs.textPlaceholder}
@@ -117,7 +100,7 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
             textAlignVertical: 'top',
           }}
         />
-        {tooLong ? (
+        {cleanBugText(draft.text).length > BUG_TEXT_MAX ? (
           <Caption>{strings.bugs.textTooLong.replace('%s', String(BUG_TEXT_MAX))}</Caption>
         ) : null}
       </View>
@@ -128,7 +111,7 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
           <Button
             label={strings.bugs.save}
             icon="bug-outline"
-            disabled={!userId || !isValidBugText(text)}
+            disabled={!isValidBugText(draft.text)}
             onPress={save}
           />
         </View>
@@ -146,22 +129,26 @@ export function BugSheet() {
   const colors = useThemeColors();
   const { session } = useSession();
   const userId = session?.user.id ?? null;
-  const request = useBugSheet((state) => state.request);
-  const requestedRoute = useBugSheet((state) => state.route);
+  const active = useBugSheet((state) => state.active);
+  const close = useBugSheet((state) => state.close);
   const ref = useRef<BottomSheetModal>(null);
+  const presented = useRef(0);
 
   useEffect(() => {
-    if (request > 0 && userId) {
+    if (!active) return;
+
+    // A request of another account, or of nobody now signed in, is not answered.
+    if (active.userId !== userId) {
+      ref.current?.dismiss();
+      close();
+      return;
+    }
+
+    if (active.nonce !== presented.current) {
+      presented.current = active.nonce;
       ref.current?.present();
     }
-  }, [request, userId]);
-
-  // Signing out closes it. The draft stays on the phone under its owner.
-  useEffect(() => {
-    if (!userId) {
-      ref.current?.dismiss();
-    }
-  }, [userId]);
+  }, [active, userId, close]);
 
   const backdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -179,6 +166,7 @@ export function BugSheet() {
   return (
     <BottomSheetModal
       ref={ref}
+      onDismiss={close}
       enablePanDownToClose
       backdropComponent={backdrop}
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radius.lg }}
@@ -187,12 +175,14 @@ export function BugSheet() {
       keyboardBlurBehavior="restore"
     >
       <BottomSheetView>
-        <NoteForm
-          key={`${request}:${userId ?? ''}`}
-          userId={userId}
-          requestedRoute={requestedRoute}
-          onDone={() => ref.current?.dismiss()}
-        />
+        {active && active.userId === userId ? (
+          <NoteForm
+            key={active.nonce}
+            userId={active.userId}
+            requestedRoute={active.route}
+            onDone={() => ref.current?.dismiss()}
+          />
+        ) : null}
       </BottomSheetView>
     </BottomSheetModal>
   );

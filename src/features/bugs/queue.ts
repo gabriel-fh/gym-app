@@ -26,7 +26,17 @@ const base = {
 };
 
 const operationSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('report'), note: bugNoteSchema, ...base }),
+  z.object({
+    kind: z.literal('report'),
+    note: bugNoteSchema,
+    /**
+     * Set, durably, right before the first send. From then on the server may hold the
+     * note even if no answer came back, and resending the same id returns what it
+     * holds, so a later edit has to travel as an edit of its own.
+     */
+    attempted: z.boolean().default(false),
+    ...base,
+  }),
   z.object({ kind: z.literal('edit'), text: z.string(), ...base }),
   z.object({ kind: z.literal('reopen'), seenStatusChangedAt: z.string(), ...base }),
 ]);
@@ -70,19 +80,42 @@ export function enqueueReport(userId: string, bugId: string, note: BugNote): voi
   const queue = readBugQueue();
   if (find(queue, 'report', bugId) >= 0) return;
 
-  writeBugQueue([...queue, { kind: 'report', bugId, userId, note, revision: 1, error: null }]);
+  writeBugQueue([
+    ...queue,
+    { kind: 'report', bugId, userId, note, attempted: false, revision: 1, error: null },
+  ]);
+}
+
+export function markReportAttempted(bugId: string): void {
+  const queue = readBugQueue();
+  writeBugQueue(
+    queue.map((entry) =>
+      entry.kind === 'report' && entry.bugId === bugId ? { ...entry, attempted: true } : entry,
+    ),
+  );
+}
+
+/** Clears the failures of one note, so the next flush tries it again. */
+export function retryBug(userId: string, bugId: string): void {
+  const queue = readBugQueue();
+  writeBugQueue(
+    queue.map((entry) =>
+      entry.userId === userId && entry.bugId === bugId ? { ...entry, error: null } : entry,
+    ),
+  );
 }
 
 /**
- * A new text for a note. While the note itself has not left, the text goes into it,
- * so the server only ever sees one version. Otherwise the last edit replaces any
+ * A new text for a note. While the note itself has never been sent, the text goes into
+ * it, so the server only ever sees one version. Otherwise the last edit replaces any
  * earlier one still waiting.
  */
 export function enqueueEdit(userId: string, bugId: string, text: string): void {
   const queue = readBugQueue();
   const report = find(queue, 'report', bugId);
+  const unsent = report >= 0 && queue[report].kind === 'report' && !queue[report].attempted;
 
-  if (report >= 0) {
+  if (unsent) {
     const entry = queue[report];
     if (entry.kind === 'report') {
       queue[report] = {

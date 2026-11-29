@@ -498,6 +498,8 @@ export const strings = {
     syncTemporary: 'Não subiu ainda, tenta de novo sozinho',
     syncRejected: 'O servidor recusou. Edite o texto e salve de novo.',
     notedOn: 'Anotado em %s',
+    reopenConflict:
+      'Foi fechado de novo antes de a reabertura chegar. Confira e reabra se ainda acontece.',
   },
   issues: {
     title: 'Tive um problema',

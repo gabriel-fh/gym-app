@@ -14,7 +14,7 @@ import { useSession } from '@/features/auth/session-provider';
 import type { BugItem, BugSync } from '@/features/bugs/compose';
 import { BugEditSheet } from '@/features/bugs/edit-sheet';
 import type { BugStatus } from '@/features/bugs/model';
-import { editBug, reopenBug, useBugReports } from '@/features/bugs/use-bug-reports';
+import { editBug, reopenBug, retryNote, useBugReports } from '@/features/bugs/use-bug-reports';
 import { useNoteBug } from '@/features/bugs/use-note-bug';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -56,6 +56,9 @@ function Row({ item, onPress }: { item: BugItem; onPress: () => void }) {
       </View>
       <Body numberOfLines={4}>{item.text}</Body>
       <Caption>{noted(item)}</Caption>
+      {item.notice === 'reopenConflict' ? (
+        <Caption numberOfLines={3}>{strings.bugs.reopenConflict}</Caption>
+      ) : null}
       {item.status === 'fixed' && item.fixed_note ? (
         <Caption numberOfLines={2}>{item.fixed_note}</Caption>
       ) : null}
@@ -87,7 +90,12 @@ export default function BugsScreen() {
 
   return (
     <Screen title={strings.bugs.list} above={<Back />}>
-      <Button label={strings.bugs.note} icon="bug-outline" variant="secondary" onPress={noteBug} />
+      <Button
+        label={strings.bugs.note}
+        icon="bug-outline"
+        variant="secondary"
+        onPress={() => noteBug?.()}
+      />
 
       {offline ? <Caption>{strings.bugs.offline}</Caption> : null}
 
@@ -137,6 +145,10 @@ export default function BugsScreen() {
         }}
         onReopen={() => {
           if (userId && open) reopenBug(userId, open);
+          sheet.current?.dismiss();
+        }}
+        onRetry={() => {
+          if (userId && open) retryNote(userId, open.id);
           sheet.current?.dismiss();
         }}
         onClose={() => sheet.current?.dismiss()}

@@ -115,7 +115,7 @@ export default function SessionScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={strings.bugs.note}
-          onPress={noteBug}
+          onPress={() => noteBug?.()}
           className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
         >
           <MaterialCommunityIcons name="bug-outline" size={21} color={colors.textMuted} />

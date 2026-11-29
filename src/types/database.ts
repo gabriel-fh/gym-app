@@ -1463,6 +1463,7 @@ export type Database = {
           p_runtime_version?: string | null
           p_text: string
           p_update_id?: string | null
+          p_user_id: string
         }
         Returns: {
           app_version: string | null

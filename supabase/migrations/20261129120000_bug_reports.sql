@@ -16,7 +16,8 @@ create table public.bug_reports (
   -- When it was noted on the phone, which may be days before it reached the server.
   captured_at timestamptz not null,
   status public.bug_status not null default 'open',
-  -- Moves with every change of status, so a reopen can say which state it saw.
+  -- Moves with every change of status or of the fix, by the trigger below, so a reopen
+  -- can say which state it saw.
   status_changed_at timestamptz not null default now(),
   -- What fixed it and where it shipped, written with the status.
   fixed_note text,
@@ -40,6 +41,25 @@ create trigger bug_reports_set_updated_at
   before update on public.bug_reports
   for each row execute function public.set_updated_at();
 
+-- Stamped here rather than by whoever closes the bug, so a fix written by hand in SQL
+-- invalidates a reopen that was sent against the state before it.
+create function public.bug_reports_stamp_status()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.status is distinct from old.status or new.fixed_note is distinct from old.fixed_note then
+    new.status_changed_at := clock_timestamp();
+  end if;
+  return new;
+end;
+$$;
+
+create trigger bug_reports_stamp_status
+  before update on public.bug_reports
+  for each row execute function public.bug_reports_stamp_status();
+
 alter table public.bug_reports enable row level security;
 
 create policy bug_reports_select on public.bug_reports
@@ -52,6 +72,7 @@ grant select on public.bug_reports to authenticated;
 -- lost on the way is retried safely and never doubles the note.
 create function public.report_bug(
   p_id uuid,
+  p_user_id uuid,
   p_text text,
   p_route text,
   p_captured_at timestamptz,
@@ -72,6 +93,11 @@ declare
 begin
   if caller is null then
     raise exception 'not signed in' using errcode = '42501';
+  end if;
+
+  -- The phone says whose note this is; a session that changed on the way is refused.
+  if p_user_id is distinct from caller then
+    raise exception 'bug report belongs to another account' using errcode = '42501';
   end if;
 
   insert into public.bug_reports (
@@ -139,7 +165,7 @@ begin
   end if;
 
   update public.bug_reports
-    set status = 'open', fixed_note = null, status_changed_at = now()
+    set status = 'open', fixed_note = null
     where id = p_id
       and user_id = caller
       and status <> 'open'
@@ -155,9 +181,9 @@ begin
 end;
 $$;
 
-revoke all on function public.report_bug(uuid, text, text, timestamptz, text, text, text, text, text) from public, anon;
+revoke all on function public.report_bug(uuid, uuid, text, text, timestamptz, text, text, text, text, text) from public, anon;
 revoke all on function public.edit_bug(uuid, text) from public, anon;
 revoke all on function public.reopen_bug(uuid, timestamptz) from public, anon;
-grant execute on function public.report_bug(uuid, text, text, timestamptz, text, text, text, text, text) to authenticated;
+grant execute on function public.report_bug(uuid, uuid, text, text, timestamptz, text, text, text, text, text) to authenticated;
 grant execute on function public.edit_bug(uuid, text) to authenticated;
 grant execute on function public.reopen_bug(uuid, timestamptz) to authenticated;

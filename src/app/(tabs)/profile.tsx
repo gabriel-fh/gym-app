@@ -129,7 +129,7 @@ export default function ProfileScreen() {
         <List.Section>
           <List.Section.Title>{strings.bugs.section}</List.Section.Title>
           <List.Section.Content>
-            <List.Item onPress={noteBug}>
+            <List.Item onPress={() => noteBug?.()}>
               <List.Item.Icon>
                 <RowIcon name="bug-outline" />
               </List.Item.Icon>
