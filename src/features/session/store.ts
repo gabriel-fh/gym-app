@@ -117,6 +117,13 @@ type Actions = {
   stopRest: () => Promise<void>;
   finish: (status: FinishStatus, checkIn: CheckIn) => Promise<void>;
   discard: () => Promise<void>;
+  /**
+   * Out of sight on sign-out, never deleted: the workout stays on the phone, its alarm
+   * is cancelled, and it comes back when the same account signs in again.
+   */
+  signedOut: () => Promise<void>;
+  /** Shows the saved workout only to the account it belongs to. */
+  signedIn: (userId: string) => void;
 };
 
 async function cancelQuietly(notificationId: string | null): Promise<void> {
@@ -401,6 +408,30 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       });
       commit(null, false);
       await settle(draft);
+    },
+
+    signedOut: async () => {
+      const draft = get().draft;
+      set({ draft: null });
+      await cancelQuietly(bookedAlarm(draft?.rest));
+    },
+
+    signedIn: (userId) => {
+      const current = get().draft;
+
+      // The owner, confirmed on launch: whatever is running keeps running.
+      if (current?.userId === userId) return;
+
+      if (current) {
+        set({ draft: null });
+        void cancelQuietly(bookedAlarm(current.rest));
+      }
+
+      // A workout hidden on sign-out lost its alarm then, so its rest is over.
+      const saved = read();
+      if (saved?.userId === userId) {
+        set({ draft: endRest(saved) });
+      }
     },
   };
 });

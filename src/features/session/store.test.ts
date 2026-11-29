@@ -159,3 +159,46 @@ describe('opening the app on a workout in progress', () => {
     expect(queued).toContain('sessions');
   });
 });
+
+describe('signing out with a workout in progress', () => {
+  it('cancels the alarm and hides the workout, but keeps it on the phone', async () => {
+    schedule.mockResolvedValue('alarm-1');
+    await useSessionStore.getState().completeSet(LOG);
+
+    await useSessionStore.getState().signedOut();
+
+    expect(useSessionStore.getState().draft).toBeNull();
+    expect(cancel).toHaveBeenCalledWith('alarm-1');
+    expect(stored()?.exercises[0].sets).toHaveLength(1);
+  });
+
+  it('the same account signing back in finds its workout, without the rest it left', async () => {
+    schedule.mockResolvedValue('alarm-1');
+    await useSessionStore.getState().completeSet(LOG);
+    await useSessionStore.getState().signedOut();
+
+    useSessionStore.getState().signedIn('user-1');
+
+    const back = useSessionStore.getState().draft;
+    expect(back?.exercises[0].sets).toHaveLength(1);
+    // Its alarm was cancelled on the way out, so a rest still marked running would never ring.
+    expect(back?.rest.status).toBe('idle');
+  });
+
+  it('another account signing in does not see it', async () => {
+    useSessionStore.getState().signedIn('user-2');
+
+    expect(useSessionStore.getState().draft).toBeNull();
+    expect(stored()?.id).toBe('session-1');
+  });
+
+  it('the owner being confirmed on launch leaves a running rest alone', async () => {
+    schedule.mockResolvedValue('alarm-1');
+    await useSessionStore.getState().restFor('se-a');
+
+    useSessionStore.getState().signedIn('user-1');
+
+    expect(useSessionStore.getState().draft?.rest.status).toBe('running');
+    expect(cancel).not.toHaveBeenCalled();
+  });
+});
