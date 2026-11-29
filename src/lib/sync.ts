@@ -74,7 +74,13 @@ export const useSync = create<SyncState>((set, get) => ({
           break;
         }
 
-        acknowledge(group.operations.map((operation) => ({ table: group.table, rowId: operation.rowId })));
+        acknowledge(
+          group.operations.map((operation) => ({
+            table: group.table,
+            rowId: operation.rowId,
+            revision: operation.revision,
+          })),
+        );
         set({ lastError: null });
       }
     } finally {

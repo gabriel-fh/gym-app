@@ -39,11 +39,23 @@ export const operationSchema = z.object({
   payload: z.record(z.string(), z.unknown()),
   /** Milliseconds, for ordering and for the age shown in the interface. */
   queuedAt: z.number(),
+  /**
+   * Goes up every time the row is written again. A flush acknowledges the revision it
+   * sent, so an edit that lands while the older version is in flight stays queued.
+   * Operations queued before this field existed read as 0.
+   */
+  revision: z.number().int().nonnegative().default(0),
 });
 
 export type SyncOperation = z.infer<typeof operationSchema>;
 
-const queueSchema = z.array(operationSchema);
+/** One bad entry drops itself: losing the whole queue to it would lose a workout. */
+const queueSchema = z.array(z.unknown()).transform((entries) =>
+  entries.flatMap((entry) => {
+    const parsed = operationSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  }),
+);
 
 export function readQueue(): SyncOperation[] {
   return readJson(appStorage, QUEUE_KEY, queueSchema) ?? [];
@@ -72,24 +84,34 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
     ...operation,
     payload: { ...next[index].payload, ...operation.payload },
     queuedAt: next[index].queuedAt,
+    revision: next[index].revision + 1,
   };
 
   return next;
 }
 
 export function enqueue(table: SyncTable, rowId: string, payload: Record<string, unknown>): void {
-  writeQueue(merge(readQueue(), { table, rowId, payload, queuedAt: Date.now() }));
+  writeQueue(merge(readQueue(), { table, rowId, payload, queuedAt: Date.now(), revision: 1 }));
 }
 
-/** Drops the operations the server has accepted, by table and row. */
-export function acknowledge(done: readonly { table: SyncTable; rowId: string }[]): void {
+/**
+ * Drops the operations the server has accepted, by table, row and revision. A row
+ * written again after it was sent has a newer revision and waits for the next flush.
+ */
+export function acknowledge(
+  done: readonly { table: SyncTable; rowId: string; revision: number }[],
+): void {
   if (done.length === 0) {
     return;
   }
 
-  const accepted = new Set(done.map((entry) => `${entry.table}:${entry.rowId}`));
+  const accepted = new Set(done.map((entry) => `${entry.table}:${entry.rowId}:${entry.revision}`));
 
-  writeQueue(readQueue().filter((queued) => !accepted.has(`${queued.table}:${queued.rowId}`)));
+  writeQueue(
+    readQueue().filter(
+      (queued) => !accepted.has(`${queued.table}:${queued.rowId}:${queued.revision}`),
+    ),
+  );
 }
 
 /** Operations of one table, in the order they were made. */
