@@ -49,7 +49,7 @@ export const secureStorage = createMMKV({
  * Not cache: work that has not reached the server yet. Each one validates itself on
  * read and drops only what no longer fits, so a new build never needs to wipe it.
  */
-const DURABLE_KEYS = ['sync.queue', 'session.draft'];
+const DURABLE_KEYS = ['sync.queue', 'session.draft', 'bugs.queue', 'bugs.draft'];
 
 /**
  * Drops cached values written by an incompatible build. The encrypted instance is
