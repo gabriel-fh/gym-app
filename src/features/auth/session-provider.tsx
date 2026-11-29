@@ -90,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
 
     if (userId) {
-      useSessionStore.getState().signedIn(userId);
+      void useSessionStore.getState().signedIn(userId);
     } else {
       void useSessionStore.getState().signedOut();
     }
