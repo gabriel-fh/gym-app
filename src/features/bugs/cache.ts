@@ -11,6 +11,7 @@ import { bugReportSchema, type BugReport } from './model';
 
 const rowsKey = (userId: string) => `bugs.cache.${userId}`;
 const noticesKey = (userId: string) => `bugs.notices.${userId}`;
+const writtenKey = (userId: string) => `bugs.written.${userId}`;
 
 /** A reopen that reached the server after the note had been closed again. */
 export const bugNoticeSchema = z.enum(['reopenConflict']);
@@ -30,56 +31,60 @@ function order(a: BugReport, b: BugReport): number {
     : b.captured_at.localeCompare(a.captured_at);
 }
 
+/** The first page as the server sent it. Paging starts from its last row. */
+export function writeFirstPage(userId: string, rows: readonly BugReport[]): void {
+  writeJson(appStorage, rowsKey(userId), rows);
+}
+
 /**
- * Every row a write brought back gets a number, so a read can tell which rows changed
- * after it left. Only this run of the app can have a read in flight, so memory is enough.
+ * Rows the server sent back after a write, kept apart from any page so that a read in
+ * flight, or a page never loaded again, cannot drop a confirmed write. A copy is let go
+ * of once a read that left after the write brings the note back.
+ */
+export function readBugWritten(userId: string): BugReport[] {
+  return readJson(appStorage, writtenKey(userId), rowsSchema) ?? [];
+}
+
+/**
+ * Every write gets a number, so a read can tell which writes it may not have seen. Only
+ * this run of the app can have a read in flight, so memory is enough: after a restart
+ * every read is newer than every kept write.
  */
 let writes = 0;
 const writtenAt = new Map<string, number>();
 
-/** Taken right before the first page is asked for. */
-export function startFirstPage(): number {
+/** Taken right before a page is asked for. */
+export function startRead(): number {
   return writes;
 }
 
-/**
- * Keeps the first page the server sent, without undoing a write that came back while
- * the read was on its way: those rows win over the older copy in the page. A row the
- * page does not have joins it only if it sorts above the last one, so the cursor, taken
- * from the last row, is still the server's and paging skips nothing.
- */
-export function writeFirstPage(
-  userId: string,
-  rows: readonly BugReport[],
-  since: number,
-  size: number,
-): BugReport[] {
-  const newer = (readBugCache(userId) ?? []).filter(
-    (row) => (writtenAt.get(`${userId}:${row.id}`) ?? 0) > since,
-  );
-  const merged = rows.map((row) => newer.find((entry) => entry.id === row.id) ?? row);
-  const tail = rows.at(-1);
-  const full = rows.length >= size;
-
-  for (const row of newer) {
-    if (merged.some((entry) => entry.id === row.id)) continue;
-    if (full && tail && order(row, tail) > 0) continue;
-    merged.push(row);
-  }
-
-  merged.sort(order);
-  writeJson(appStorage, rowsKey(userId), merged);
-  return merged;
-}
-
-/** A row the server sent back after a write, kept even when no list is on screen. */
 export function rememberBug(userId: string, row: BugReport): void {
   writes += 1;
   writtenAt.set(`${userId}:${row.id}`, writes);
-  const rows = readBugCache(userId) ?? [];
-  const index = rows.findIndex((entry) => entry.id === row.id);
-  const next = index >= 0 ? rows.map((entry, at) => (at === index ? row : entry)) : [row, ...rows];
-  writeJson(appStorage, rowsKey(userId), next);
+  const rows = readBugWritten(userId).filter((entry) => entry.id !== row.id);
+  writeJson(appStorage, writtenKey(userId), [row, ...rows]);
+}
+
+/** A page that left after a write and brings its note back makes the kept copy redundant. */
+export function settleRead(userId: string, rows: readonly BugReport[], since: number): void {
+  const read = new Set(rows.map((row) => row.id));
+  const written = readBugWritten(userId);
+  const left = written.filter(
+    (row) => !read.has(row.id) || (writtenAt.get(`${userId}:${row.id}`) ?? 0) > since,
+  );
+  if (left.length !== written.length) {
+    writeJson(appStorage, writtenKey(userId), left);
+  }
+}
+
+/** The rows on screen: what the server sent, with the confirmed writes laid over it. */
+export function overlayWritten(
+  rows: readonly BugReport[],
+  written: readonly BugReport[],
+): BugReport[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  for (const row of written) byId.set(row.id, row);
+  return [...byId.values()].sort(order);
 }
 
 export function readBugNotices(userId: string): Record<string, BugNotice> {

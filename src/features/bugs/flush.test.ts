@@ -1,7 +1,7 @@
 import { appStorage } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 
-import { readBugCache, readBugNotices } from './cache';
+import { readBugNotices, readBugWritten } from './cache';
 import { flushBugs } from './flush';
 import {
   clearBugQueue,
@@ -81,7 +81,7 @@ describe('sending bug notes', () => {
       expect.objectContaining({ p_id: 'bug-1', p_user_id: 'user-1', p_text: 'O timer some' }),
     );
     expect(readBugQueue()).toEqual([]);
-    expect(readBugCache('user-1')?.map((row) => row.id)).toEqual(['bug-1']);
+    expect(readBugWritten('user-1').map((row) => row.id)).toEqual(['bug-1']);
   });
 
   it('an edit made while the note was in flight is not lost when the note is sent again', async () => {
@@ -256,7 +256,7 @@ describe('sending bug notes', () => {
     await flushBugs();
 
     expect(readBugQueue()).toHaveLength(1);
-    expect(readBugCache('user-1')).toBeNull();
+    expect(readBugWritten('user-1')).toEqual([]);
   });
 
   it('sends nothing of another account', async () => {

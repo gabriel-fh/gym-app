@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 
@@ -7,12 +7,15 @@ import { supabase } from '@/lib/supabase';
 import {
   clearBugNotice,
   readBugCache,
+  overlayWritten,
   readBugNotices,
-  startFirstPage,
+  readBugWritten,
+  settleRead,
+  startRead,
   writeFirstPage,
 } from './cache';
 import { compose, type BugItem } from './compose';
-import { flushBugs, onBugReceived } from './flush';
+import { flushBugs } from './flush';
 import { bugReportSchema, cleanBugText, type BugReport } from './model';
 import { enqueueEdit, enqueueReopen, readBugQueue, retryBug, subscribeBugQueue } from './queue';
 
@@ -55,7 +58,6 @@ function useLocal(userId: string | null) {
 }
 
 export function useBugReports(userId: string | null) {
-  const client = useQueryClient();
   const { queue, notices } = useLocal(userId);
   const key = useMemo(() => ['bugs', userId], [userId]);
 
@@ -65,9 +67,11 @@ export function useBugReports(userId: string | null) {
     initialPageParam: null as Cursor,
     queryFn: async ({ pageParam }) => {
       if (!userId) return [];
-      const since = startFirstPage();
+      const since = startRead();
       const rows = await fetchPage(userId, pageParam);
-      return pageParam === null ? writeFirstPage(userId, rows, since, PAGE) : rows;
+      settleRead(userId, rows, since);
+      if (pageParam === null) writeFirstPage(userId, rows);
+      return rows;
     },
     getNextPageParam: (last): Cursor | undefined => {
       const tail = last.at(-1);
@@ -82,28 +86,10 @@ export function useBugReports(userId: string | null) {
     initialDataUpdatedAt: 0,
   });
 
-  // A row the server sent back after a write of this account replaces the one on screen.
-  useEffect(
-    () =>
-      onBugReceived((row, owner) => {
-        if (owner !== userId) return;
-        client.setQueryData<InfiniteData<BugReport[], Cursor>>(key, (data) => {
-          if (!data) return data;
-          const seen = data.pages.some((page) => page.some((entry) => entry.id === row.id));
-          const pages = seen
-            ? data.pages.map((page) => page.map((entry) => (entry.id === row.id ? row : entry)))
-            : [[row, ...(data.pages[0] ?? [])], ...data.pages.slice(1)];
-          return { ...data, pages };
-        });
-      }),
-    [client, key, userId],
-  );
-
-  const rows = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
-  const items: BugItem[] = useMemo(
-    () => (userId ? compose(rows, queue, userId, notices) : []),
-    [rows, queue, userId, notices],
-  );
+  // Read on every render: the copies change when a write lands (the queue moves with it)
+  // or when a page comes back, and both render this again.
+  const rows = overlayWritten(query.data?.pages.flat() ?? [], userId ? readBugWritten(userId) : []);
+  const items: BugItem[] = userId ? compose(rows, queue, userId, notices) : [];
 
   return { items, query };
 }

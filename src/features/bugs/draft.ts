@@ -3,7 +3,7 @@ import { create } from 'zustand';
 
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 
-import { readBugCache } from './cache';
+import { readBugCache, readBugWritten } from './cache';
 import { buildInfo } from './metadata';
 import { cleanBugText } from './model';
 import { enqueueEdit, enqueueReport, readBugQueue } from './queue';
@@ -45,7 +45,9 @@ export function saveBugNote(userId: string, draft: BugDraft): void {
   const queued = readBugQueue().some(
     (entry) => entry.kind === 'report' && entry.bugId === draft.id && entry.userId === userId,
   );
-  const sent = readBugCache(userId)?.some((row) => row.id === draft.id) ?? false;
+  const sent = [...(readBugCache(userId) ?? []), ...readBugWritten(userId)].some(
+    (row) => row.id === draft.id,
+  );
 
   if (queued || sent) {
     enqueueEdit(userId, draft.id, text);

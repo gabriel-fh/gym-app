@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 import { rememberBug, setBugNotice } from './cache';
-import { bugReportSchema, type BugReport } from './model';
+import { bugReportSchema } from './model';
 import {
   acknowledgeBug,
   claimBug,
@@ -50,14 +50,6 @@ function send(operation: BugOperation) {
         p_seen_status_changed_at: operation.seenStatusChangedAt,
       });
   }
-}
-
-const received = new Set<(row: BugReport, userId: string) => void>();
-
-/** Rows the server sent back, with the account they were sent for. */
-export function onBugReceived(listener: (row: BugReport, userId: string) => void): () => void {
-  received.add(listener);
-  return () => received.delete(listener);
 }
 
 type Pass = { userId: string | null; progress: boolean; stopped: boolean };
@@ -118,8 +110,6 @@ async function pass(): Promise<Pass> {
     }
     acknowledgeBug(current.kind, current.bugId, current.revision);
     progress = true;
-
-    received.forEach((listener) => listener(row.data, userId));
   }
 
   return { userId, progress, stopped: false };
