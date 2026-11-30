@@ -98,29 +98,35 @@ export function logSet(draft: SessionDraft, input: LogInput): SessionDraft {
   });
 }
 
-/**
- * Takes back the most recent set of the whole session, wherever it was logged. An
- * exercise that had been closed by it opens again.
- */
-export function undoLastSet(draft: SessionDraft): SessionDraft {
-  let latest: { exerciseId: string; setId: string; at: string } | null = null;
+/** The most recent set of one exercise, the one Undo on its screen takes back. */
+export function lastSetOf(draft: SessionDraft, exerciseId: string): SetLog | null {
+  const exercise = draft.exercises.find((entry) => entry.id === exerciseId);
+  let latest: SetLog | null = null;
 
-  for (const exercise of draft.exercises) {
-    for (const set of exercise.sets) {
-      if (!latest || set.completedAt >= latest.at) {
-        latest = { exerciseId: exercise.id, setId: set.id, at: set.completedAt };
-      }
+  for (const set of exercise?.sets ?? []) {
+    if (!latest || set.completedAt >= latest.completedAt) {
+      latest = set;
     }
   }
+
+  return latest;
+}
+
+/**
+ * Takes back the most recent set of the exercise on screen, never one of another
+ * exercise logged later. An exercise that had been closed by it opens again.
+ */
+export function undoLastSet(draft: SessionDraft, exerciseId: string): SessionDraft {
+  const latest = lastSetOf(draft, exerciseId);
 
   if (!latest) {
     return draft;
   }
 
-  return replace(draft, latest.exerciseId, (entry) => ({
+  return replace(draft, exerciseId, (entry) => ({
     ...entry,
     status: 'pending',
-    sets: entry.sets.filter((set) => set.id !== latest.setId),
+    sets: entry.sets.filter((set) => set.id !== latest.id),
   }));
 }
 

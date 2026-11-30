@@ -153,7 +153,7 @@ describe('logSet', () => {
 });
 
 describe('undoLastSet', () => {
-  it('takes back the most recent set of the session, not of one exercise', () => {
+  it('takes back the last set of the exercise on screen, even when another came later', () => {
     const first = press(draftOf([row('a', 1), row('b', 2)]), 'se-a', 2);
     const second = logSet(first, {
       exerciseId: 'se-b',
@@ -162,22 +162,22 @@ describe('undoLastSet', () => {
       completedAt: '2026-11-23T11:00:00.000Z',
     });
 
-    const undone = undoLastSet(second);
+    const undone = undoLastSet(second, 'se-a');
 
-    expect(find(undone, 'se-b').sets).toHaveLength(0);
-    expect(find(undone, 'se-a').sets).toHaveLength(2);
+    expect(find(undone, 'se-a').sets).toHaveLength(1);
+    expect(find(undone, 'se-b').sets.map((set) => set.id)).toEqual(['later']);
   });
 
   it('reopens an exercise its last set had closed', () => {
     const done = press(draftOf([row('a', 1, { sets: 3 })]), 'se-a', 3);
     expect(find(done, 'se-a').status).toBe('done');
 
-    expect(find(undoLastSet(done), 'se-a').status).toBe('pending');
+    expect(find(undoLastSet(done, 'se-a'), 'se-a').status).toBe('pending');
   });
 
-  it('does nothing when no set has been logged', () => {
-    const draft = draftOf([row('a', 1)]);
-    expect(undoLastSet(draft)).toEqual(draft);
+  it('does nothing when the exercise has no set yet', () => {
+    const draft = press(draftOf([row('a', 1), row('b', 2)]), 'se-a', 1);
+    expect(undoLastSet(draft, 'se-b')).toEqual(draft);
   });
 });
 

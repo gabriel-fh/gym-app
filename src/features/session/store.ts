@@ -29,12 +29,13 @@ import {
   resumeExercise,
   setImage,
   skipExercise,
+  lastSetOf,
   undoLastSet,
   writeNote,
   type LogInput,
 } from './actions';
 import { sessionDraftSchema, type SessionDraft } from './model';
-import { queueAll, type CheckIn, type FinishStatus } from './persist';
+import { queueAll, queueUndoneSet, type CheckIn, type FinishStatus } from './persist';
 import { isClockImplausible, read as readRest } from './rest-timer';
 
 const DRAFT_KEY = 'session.draft';
@@ -163,7 +164,8 @@ type Actions = {
   finishWarmup: () => void;
   /** Logs a set and, when the set closes, starts the rest the phase asked for. */
   completeSet: (input: Omit<LogInput, 'setId' | 'completedAt'>) => Promise<void>;
-  undo: () => Promise<void>;
+  /** Takes back the last set of one exercise, the one on screen. */
+  undo: (exerciseId: string) => Promise<void>;
   edit: (exerciseId: string, setId: string, change: Parameters<typeof editSet>[3]) => void;
   skip: (exerciseId: string, reason: string | null) => Promise<void>;
   markDone: (exerciseId: string) => Promise<void>;
@@ -385,11 +387,17 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       await settle();
     },
 
-    undo: async () => {
+    undo: async (exerciseId) => {
       const draft = get().draft;
       if (!draft) return;
 
-      commit(endRest(undoLastSet(draft)), true);
+      const undone = lastSetOf(draft, exerciseId);
+      if (!undone) return;
+
+      // The draft without the set goes first: once it is saved nothing re-queues the set,
+      // so the mark queued right after is the last word on it.
+      commit(endRest(undoLastSet(draft, exerciseId)), true);
+      queueUndoneSet(exerciseId, undone);
       await settle();
     },
 

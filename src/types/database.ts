@@ -1325,6 +1325,7 @@ export type Database = {
           added_load_kg: number | null
           completed_at: string
           created_at: string
+          deleted_at: string | null
           id: string
           reps: number | null
           rest_planned_seconds: number | null
@@ -1339,6 +1340,7 @@ export type Database = {
           added_load_kg?: number | null
           completed_at?: string
           created_at?: string
+          deleted_at?: string | null
           id: string
           reps?: number | null
           rest_planned_seconds?: number | null
@@ -1353,6 +1355,7 @@ export type Database = {
           added_load_kg?: number | null
           completed_at?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           reps?: number | null
           rest_planned_seconds?: number | null

@@ -54,7 +54,9 @@ export async function trainingContext(db: SupabaseClient, userId: string): Promi
 
     const { data: records } = await db
       .from('set_logs')
-      .select('reps, seconds, session_exercises!inner(exercises(name))')
+      .select('reps, seconds, session_exercises!inner(exercises(name), sessions!inner(status))')
+      .is('deleted_at', null)
+      .neq('session_exercises.sessions.status', 'discarded')
       .order('reps', { ascending: false, nullsFirst: false })
       .limit(40);
 
