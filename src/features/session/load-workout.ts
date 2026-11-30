@@ -1,19 +1,25 @@
+import NetInfo from '@react-native-community/netinfo';
 import { randomUUID } from 'expo-crypto';
+import { z } from 'zod';
 
 import {
   resolveImagePaths,
   SESSION_URL_SECONDS,
   signExerciseImages,
 } from '@/features/exercises/media';
+import { queryClient } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
-import { buildDraft, type OverrideRow, type WorkoutExerciseRow } from './build-draft';
-import type { SessionDraft } from './model';
+import { buildDraft } from './build-draft';
+import { trackingSchema, type SessionDraft } from './model';
 
 /**
  * Reads the whole prescription of one workout and turns it into the session about to
  * be done. The screens that show the day only carry enough to render a card; a session
  * needs every number, the cues and the per-week exceptions.
+ *
+ * The prescription is kept on the phone once read, so a workout starts in flight mode
+ * from the copy saved the last time the app saw the network.
  */
 
 /**
@@ -39,6 +45,194 @@ function warmupLines(value: unknown): string[] {
     .filter((line): line is string => Boolean(line));
 }
 
+const nullableInt = z.number().nullable();
+
+const exerciseRowSchema = z.object({
+  id: z.string(),
+  exercise_id: z.string(),
+  position: z.number(),
+  sets: nullableInt,
+  reps_min: nullableInt,
+  reps_max: nullableInt,
+  seconds_min: nullableInt,
+  seconds_max: nullableInt,
+  rest_seconds: nullableInt,
+  rir_target: nullableInt,
+  tempo: z.string().nullable(),
+  notes: z.string().nullable(),
+  exercise: z.object({
+    id: z.string(),
+    name: z.string(),
+    cues: z.array(z.string()),
+    tracking: trackingSchema,
+    per_side: z.boolean(),
+    image_path: z.string().nullable(),
+  }),
+});
+
+const overrideRowSchema = z.object({
+  program_workout_exercise_id: z.string(),
+  week_number: z.number(),
+  sets: nullableInt,
+  reps_min: nullableInt,
+  reps_max: nullableInt,
+  seconds_min: nullableInt,
+  seconds_max: nullableInt,
+  rest_seconds: nullableInt,
+  rir_target: nullableInt,
+  tempo: z.string().nullable(),
+  notes: z.string().nullable(),
+  label: z.string().nullable(),
+});
+
+export const prescriptionSchema = z.object({
+  rows: z.array(exerciseRowSchema).min(1),
+  overrides: z.array(overrideRowSchema),
+  warmup: z.array(z.string()),
+  notes: z.record(z.string(), z.string()),
+  /** The storage path of each movement's picture, mine when I replaced it. */
+  imagePaths: z.record(z.string(), z.string().nullable()),
+});
+
+export type Prescription = z.infer<typeof prescriptionSchema>;
+
+export function prescriptionKey(userId: string, programWorkoutId: string) {
+  return ['prescription', userId, programWorkoutId] as const;
+}
+
+/** Thrown when there is neither a network nor a saved copy to start from. */
+export class PrescriptionUnavailableError extends Error {
+  constructor() {
+    super('No network and no saved prescription');
+    this.name = 'PrescriptionUnavailableError';
+  }
+}
+
+/** Long enough for a slow gym connection, short enough that a dead one falls back fast. */
+const NETWORK_WAIT_MS = 8000;
+
+async function fetchPrescription(programWorkoutId: string): Promise<Prescription> {
+  const { data, error } = await supabase
+    .from('program_workout_exercises')
+    .select(
+      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path)',
+    )
+    .eq('program_workout_id', programWorkoutId)
+    .order('position', { ascending: true });
+
+  if (error) {
+    throw error;
+  }
+
+  const rows = z.array(exerciseRowSchema).parse(data ?? []);
+
+  if (rows.length === 0) {
+    throw new Error('O treino não tem exercícios.');
+  }
+
+  const [overrides, workout, noteRows] = await Promise.all([
+    supabase
+      .from('program_week_overrides')
+      .select(
+        'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, label',
+      )
+      .in(
+        'program_workout_exercise_id',
+        rows.map((row) => row.id),
+      ),
+    supabase.from('program_workouts').select('warmup').eq('id', programWorkoutId).maybeSingle(),
+    supabase
+      .from('exercise_notes')
+      .select('exercise_id, text')
+      .in(
+        'exercise_id',
+        rows.map((row) => row.exercise_id),
+      ),
+  ]);
+
+  // A copy missing the week's exceptions would be saved as if it were whole.
+  const failed = overrides.error ?? workout.error ?? noteRows.error;
+  if (failed) {
+    throw failed;
+  }
+
+  const imagePaths = await resolveImagePaths(
+    rows.map((row) => ({ exerciseId: row.exercise.id, imagePath: row.exercise.image_path })),
+  );
+
+  return {
+    rows,
+    overrides: z.array(overrideRowSchema).parse(overrides.data ?? []),
+    warmup: warmupLines(workout.data?.warmup),
+    notes: Object.fromEntries((noteRows.data ?? []).map((row) => [row.exercise_id, row.text])),
+    imagePaths,
+  };
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+/**
+ * Saves the workouts of the week ahead of time, so the next one starts without a
+ * network too. A copy younger than an hour is left as it is.
+ */
+export function prefetchPrescriptions(userId: string, programWorkoutIds: readonly string[]): void {
+  for (const id of programWorkoutIds) {
+    void queryClient.prefetchQuery({
+      queryKey: prescriptionKey(userId, id),
+      queryFn: () => fetchPrescription(id),
+      staleTime: 60 * 60 * 1000,
+    });
+  }
+}
+
+/** The freshest prescription there is: the server when it answers, the saved copy when not. */
+export async function loadPrescription(
+  userId: string,
+  programWorkoutId: string,
+): Promise<Prescription> {
+  const key = prescriptionKey(userId, programWorkoutId);
+  const network = await NetInfo.fetch();
+
+  if (network.isConnected && network.isInternetReachable !== false) {
+    try {
+      return await withTimeout(
+        queryClient.fetchQuery({
+          queryKey: key,
+          queryFn: () => fetchPrescription(programWorkoutId),
+          staleTime: 0,
+          retry: 0,
+          networkMode: 'always',
+        }),
+        NETWORK_WAIT_MS,
+      );
+    } catch {
+      // Falls through to the saved copy: a weak signal should not cost the workout.
+    }
+  }
+
+  const saved = prescriptionSchema.safeParse(queryClient.getQueryData(key));
+
+  if (saved.success) {
+    return saved.data;
+  }
+
+  throw new PrescriptionUnavailableError();
+}
+
 type Options = {
   userId: string;
   programId: string | null;
@@ -50,69 +244,31 @@ type Options = {
 };
 
 export async function loadSessionDraft(options: Options): Promise<SessionDraft> {
-  const { data, error } = await supabase
-    .from('program_workout_exercises')
-    .select(
-      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path)',
-    )
-    .eq('program_workout_id', options.programWorkoutId)
-    .order('position', { ascending: true });
+  const prescription = await loadPrescription(options.userId, options.programWorkoutId);
+  const { rows } = prescription;
 
-  if (error) {
-    throw error;
-  }
-
-  const rows = (data ?? []) as unknown as (WorkoutExerciseRow & {
-    exercise: WorkoutExerciseRow['exercise'] & { image_path: string | null };
-  })[];
-
-  if (rows.length === 0) {
-    throw new Error('O treino não tem exercícios.');
-  }
-
-  const { data: overrideRows } = await supabase
-    .from('program_week_overrides')
-    .select(
-      'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, label',
-    )
-    .in(
-      'program_workout_exercise_id',
-      rows.map((row) => row.id),
+  // Pictures are a nicety: without a network the workout starts with none.
+  let signed: Record<string, string> = {};
+  try {
+    signed = await withTimeout(
+      signExerciseImages(
+        rows.map((row) => prescription.imagePaths[row.exercise.id] ?? null),
+        SESSION_URL_SECONDS,
+      ),
+      NETWORK_WAIT_MS,
     );
-
-  const { data: workout } = await supabase
-    .from('program_workouts')
-    .select('warmup')
-    .eq('id', options.programWorkoutId)
-    .maybeSingle();
-
-  const { data: noteRows } = await supabase
-    .from('exercise_notes')
-    .select('exercise_id, text')
-    .in(
-      'exercise_id',
-      rows.map((row) => row.exercise_id),
-    );
-
-  const notes = Object.fromEntries((noteRows ?? []).map((row) => [row.exercise_id, row.text]));
-
-  const paths = await resolveImagePaths(
-    rows.map((row) => ({ exerciseId: row.exercise.id, imagePath: row.exercise.image_path })),
-  );
-
-  const signed = await signExerciseImages(
-    rows.map((row) => paths[row.exercise.id] ?? null),
-    SESSION_URL_SECONDS,
-  );
+  } catch {
+    signed = {};
+  }
 
   const imageUrls = Object.fromEntries(
-    rows.map((row) => [
-      row.exercise_id,
-      paths[row.exercise.id] ? (signed[paths[row.exercise.id] as string] ?? null) : null,
-    ]),
+    rows.map((row) => {
+      const path = prescription.imagePaths[row.exercise.id];
+      return [row.exercise_id, path ? (signed[path] ?? null) : null];
+    }),
   );
 
-  return buildDraft(rows, (overrideRows ?? []) as OverrideRow[], {
+  return buildDraft(rows, prescription.overrides, {
     sessionId: randomUUID(),
     userId: options.userId,
     programId: options.programId,
@@ -122,9 +278,9 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     localDate: options.localDate,
     weekNumber: options.weekNumber,
     startedAt: new Date().toISOString(),
-    warmup: warmupLines(workout?.warmup),
+    warmup: prescription.warmup,
     exerciseIds: rows.map(() => randomUUID()),
     imageUrls,
-    notes,
+    notes: prescription.notes,
   });
 }

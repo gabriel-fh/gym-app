@@ -1,6 +1,6 @@
 import '../global.css';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -23,6 +23,7 @@ import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
 import { isoWeekday } from '@/lib/local-date';
+import { persistOptions, queryClient } from '@/lib/query-client';
 import { migrateStorage } from '@/lib/storage';
 import { BugSheet } from '@/features/bugs/bug-sheet';
 import { useBugFlush } from '@/features/bugs/use-bug-flush';
@@ -42,18 +43,6 @@ if (__DEV__) {
 
 // Before the first frame, so the app never opens in the wrong theme.
 applyStoredTheme();
-
-// Training data is read far more often than it changes, and the phone is often
-// offline in the middle of a set.
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      retry: 2,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   recordError('root-layout', error);
@@ -92,7 +81,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider value={navigationThemes[scheme]}>
-          <QueryClientProvider client={queryClient}>
+          <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
             <BottomSheetModalProvider>
               <SessionProvider>
                 <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
@@ -101,7 +90,7 @@ export default function RootLayout() {
                 <SplashTransition />
               </SessionProvider>
             </BottomSheetModalProvider>
-          </QueryClientProvider>
+          </PersistQueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
