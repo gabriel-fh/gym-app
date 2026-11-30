@@ -18,7 +18,7 @@ export const CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
  * Bump when the shape of a saved query changes. An older copy is then dropped instead of
  * being read as the new shape.
  */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 const CACHE_KEY = 'query.cache';
 
@@ -86,7 +86,9 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   maxAge: CACHE_MAX_AGE_MS,
   buster: `${STORAGE_SCHEMA_VERSION}.${CACHE_VERSION}`,
   dehydrateOptions: {
+    // A refetch that failed leaves the query in error with the last good answer still in
+    // it. That answer is what has to survive, so the test is the data, not the status.
     shouldDehydrateQuery: (query) =>
-      query.state.status === 'success' && PERSISTED.has(String(query.queryKey[0])),
+      query.state.data !== undefined && PERSISTED.has(String(query.queryKey[0])),
   },
 };

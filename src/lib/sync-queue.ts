@@ -57,6 +57,12 @@ export const operationSchema = z.object({
   failed: z
     .object({ message: z.string(), code: z.string().nullable(), at: z.number() })
     .optional(),
+  /**
+   * The account that made the write. Only that account sends it, so a row of mine never
+   * goes out under someone else's credentials. Operations from before this field have
+   * none and go with whoever is signed in, as they always did.
+   */
+  owner: z.string().optional(),
 });
 
 export type SyncOperation = z.infer<typeof operationSchema>;
@@ -73,6 +79,27 @@ export function readQueue(): SyncOperation[] {
   return readJson(appStorage, QUEUE_KEY, queueSchema) ?? [];
 }
 
+let owner: string | null = null;
+
+/** Who is signed in. Set by the session, read by every write and every flush. */
+export function setQueueOwner(userId: string | null): void {
+  owner = userId;
+}
+
+/** The operations the signed-in account may send and should see counted. */
+export function ownQueue(queue: readonly SyncOperation[] = readQueue()): SyncOperation[] {
+  return queue.filter((queued) => queued.owner === undefined || queued.owner === owner);
+}
+
+/** Two writes are of the same row only within one account. A day is a key for each of us. */
+function sameRow(a: SyncOperation, b: SyncOperation): boolean {
+  return (
+    a.table === b.table &&
+    a.rowId === b.rowId &&
+    (a.owner === undefined || b.owner === undefined || a.owner === b.owner)
+  );
+}
+
 function writeQueue(queue: SyncOperation[]): void {
   writeJson(appStorage, QUEUE_KEY, queue);
 }
@@ -83,9 +110,7 @@ function writeQueue(queue: SyncOperation[]): void {
  * matters and its position is where the reader expects it.
  */
 export function merge(queue: readonly SyncOperation[], operation: SyncOperation): SyncOperation[] {
-  const index = queue.findIndex(
-    (queued) => queued.table === operation.table && queued.rowId === operation.rowId,
-  );
+  const index = queue.findIndex((queued) => sameRow(queued, operation));
 
   if (index === -1) {
     return [...queue, operation];
@@ -102,6 +127,7 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
 
   next[index] = {
     ...operation,
+    owner: operation.owner ?? next[index].owner,
     payload,
     queuedAt: next[index].queuedAt,
     revision: next[index].revision + 1,
@@ -123,17 +149,26 @@ export function onEnqueue(listener: Listener): () => void {
 }
 
 export function enqueue(table: SyncTable, rowId: string, payload: Record<string, unknown>): void {
-  writeQueue(merge(readQueue(), { table, rowId, payload, queuedAt: Date.now(), revision: 1 }));
+  writeQueue(
+    merge(readQueue(), {
+      table,
+      rowId,
+      payload,
+      queuedAt: Date.now(),
+      revision: 1,
+      ...(owner ? { owner } : {}),
+    }),
+  );
 
   for (const listener of listeners) {
     listener();
   }
 }
 
-type Revision = { table: SyncTable; rowId: string; revision: number };
+type Revision = { table: SyncTable; rowId: string; revision: number; owner?: string };
 
 function revisionKey(entry: Revision): string {
-  return `${entry.table}:${entry.rowId}:${entry.revision}`;
+  return `${entry.owner ?? ''}:${entry.table}:${entry.rowId}:${entry.revision}`;
 }
 
 /**
@@ -164,16 +199,14 @@ export function clearFailures(): void {
 }
 
 export function failedCount(): number {
-  return readQueue().filter((queued) => queued.failed).length;
+  return ownQueue().filter((queued) => queued.failed).length;
 }
 
 /**
  * Drops the operations the server has accepted, by table, row and revision. A row
  * written again after it was sent has a newer revision and waits for the next flush.
  */
-export function acknowledge(
-  done: readonly { table: SyncTable; rowId: string; revision: number }[],
-): void {
+export function acknowledge(done: readonly Revision[]): void {
   if (done.length === 0) {
     return;
   }
@@ -211,7 +244,7 @@ export function groupByTable(
 }
 
 export function pendingCount(): number {
-  return readQueue().length;
+  return ownQueue().length;
 }
 
 export function clearQueue(): void {

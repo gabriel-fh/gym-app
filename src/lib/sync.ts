@@ -15,6 +15,7 @@ import {
   groupByTable,
   markFailed,
   onEnqueue,
+  ownQueue,
   pendingCount,
   readQueue,
   type SyncOperation,
@@ -82,6 +83,7 @@ function revisionsOf(table: SyncTable, operations: readonly SyncOperation[]) {
     table,
     rowId: operation.rowId,
     revision: operation.revision,
+    owner: operation.owner,
   }));
 }
 
@@ -106,7 +108,7 @@ export const useSync = create<SyncState>((set, get) => ({
       clearFailures();
     }
 
-    const queue = readQueue().filter((operation) => !operation.failed);
+    const queue = ownQueue(readQueue()).filter((operation) => !operation.failed);
 
     if (queue.length === 0) {
       set({ pending: pendingCount(), failed: failedCount(), lastError: null });
@@ -155,6 +157,7 @@ export const useSync = create<SyncState>((set, get) => ({
               table: group.table,
               rowId: operation.rowId,
               revision: operation.revision,
+              owner: operation.owner,
               message: one.error.message,
               code: one.error.code ?? null,
             },

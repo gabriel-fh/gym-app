@@ -98,7 +98,10 @@ function Weight({
 
   const saved = useRef(weightKg);
   const latest = useRef({ text, onWeight });
-  latest.current = { text, onWeight };
+
+  useEffect(() => {
+    latest.current = { text, onWeight };
+  });
 
   // Only a confirmed field is a weighing. Saving each keystroke queued "7" on the way to
   // "78", which the database refuses.

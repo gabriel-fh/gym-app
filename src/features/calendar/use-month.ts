@@ -155,8 +155,11 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
       ]);
 
       const codes = new Map((workouts.data ?? []).map((row) => [row.id, row.code]));
-      if ('error' in sessions && sessions.error) {
-        throw sessions.error;
+      // A month read with a gap would be saved as if it were whole.
+      for (const part of [schedule, overrides, workouts, sessions]) {
+        if ('error' in part && part.error) {
+          throw part.error;
+        }
       }
 
       const sessionsByDate = new Map<LocalDate, NonNullable<typeof sessions.data>>();

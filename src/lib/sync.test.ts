@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { useSync } from './sync';
-import { clearQueue, enqueue, failedCount, readQueue } from './sync-queue';
+import { clearQueue, enqueue, failedCount, readQueue, setQueueOwner } from './sync-queue';
 
 jest.mock('./supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn() }));
@@ -16,6 +16,7 @@ function tables(answers: Record<string, () => Promise<{ error: { message: string
 
 beforeEach(() => {
   from.mockReset();
+  setQueueOwner(null);
   clearQueue();
   useSync.setState({ flushing: false, pending: 0, failed: 0, lastError: null });
 });
@@ -154,6 +155,41 @@ describe('flushing the queue', () => {
     await useSync.getState().flush();
 
     expect(sent).toEqual(['sessions:a', 'issues:late']);
+    expect(readQueue()).toHaveLength(0);
+  });
+
+  it('two accounts weighing on the same day keep a row each', () => {
+    setQueueOwner('a');
+    enqueue('body_metrics', '2026-11-30', { user_id: 'a', weight_kg: 78 });
+    setQueueOwner('b');
+    enqueue('body_metrics', '2026-11-30', { user_id: 'b', weight_kg: 64 });
+
+    expect(readQueue().map((entry) => entry.payload.weight_kg)).toEqual([78, 64]);
+  });
+
+  it('sends only the writes of the account signed in', async () => {
+    setQueueOwner('a');
+    enqueue('issues', 'mine', { id: 'mine' });
+    setQueueOwner('b');
+    enqueue('issues', 'theirs', { id: 'theirs' });
+
+    const sent: string[] = [];
+    from.mockImplementation(() => ({
+      upsert: async (rows: { id: string }[]) => {
+        sent.push(...rows.map((row) => row.id));
+        return { error: null, status: 201 };
+      },
+    }));
+
+    await useSync.getState().flush();
+
+    expect(sent).toEqual(['theirs']);
+    expect(useSync.getState().pending).toBe(0);
+
+    setQueueOwner('a');
+    await useSync.getState().flush();
+
+    expect(sent).toEqual(['theirs', 'mine']);
     expect(readQueue()).toHaveLength(0);
   });
 });

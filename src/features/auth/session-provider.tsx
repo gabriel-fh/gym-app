@@ -1,11 +1,12 @@
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 
 import { useSessionStore } from '@/features/session/store';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { storedSession, supabase } from '@/lib/supabase';
+import { setQueueOwner } from '@/lib/sync-queue';
 import type { Tables } from '@/types/database';
 
 type Profile = Tables<'profiles'>;
@@ -26,6 +27,16 @@ function savedProfile(userId: string): Profile | null {
   return readJson(appStorage, profileKey(userId), profileSchema) as Profile | null;
 }
 
+/**
+ * How long the first screen waits on the server before it trusts what is on the phone.
+ * A network that answers nothing would otherwise hold the app on its splash.
+ */
+const STARTUP_WAIT_MS = 5000;
+
+function wait(ms: number): Promise<'timeout'> {
+  return new Promise((resolve) => setTimeout(() => resolve('timeout'), ms));
+}
+
 type SessionState = {
   session: Session | null;
   profile: Profile | null;
@@ -41,12 +52,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  // The account the profile on screen belongs to. An answer for an earlier account that
+  // arrives after the switch is dropped, never shown to the next one.
+  const profileOwner = useRef<string | null>(null);
+
+  // The queue learns whose writes it holds in the same step the app learns who is signed
+  // in, before any screen renders and before the first flush.
+  const adopt = useCallback((next: Session | null) => {
+    setQueueOwner(next?.user.id ?? null);
+    setSession(next);
+  }, []);
 
   const loadProfile = useCallback(async (userId: string | undefined) => {
+    profileOwner.current = userId ?? null;
+
     if (!userId) {
       setProfile(null);
       return;
     }
+
+    // The saved copy goes up at once; the server's answer replaces it when it comes.
+    setProfile(savedProfile(userId));
 
     const { data, error } = await supabase
       .from('profiles')
@@ -54,8 +80,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .eq('id', userId)
       .maybeSingle();
 
+    if (profileOwner.current !== userId) {
+      return;
+    }
+
     if (error) {
-      setProfile(savedProfile(userId));
       return;
     }
 
@@ -73,13 +102,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .select('*')
       .maybeSingle();
 
-    setProfile(created.data ?? null);
+    if (profileOwner.current === userId) {
+      setProfile(created.data ?? null);
+    }
   }, []);
 
   useEffect(() => {
     let active = true;
 
-    supabase.auth.getSession().then(async ({ data, error }) => {
+    void (async () => {
+      const answer = await Promise.race([supabase.auth.getSession(), wait(STARTUP_WAIT_MS)]);
+
       if (!active) {
         return;
       }
@@ -87,14 +120,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // An expired token that cannot be refreshed for lack of a network is still my
       // session: supabase-js keeps it stored and refreshes it once the signal returns.
       // Treating it as signed out would send me to the login screen in the middle of
-      // the gym.
+      // the gym. A refresh that never answers is the same case.
       const session =
-        data.session ?? (error && isAuthRetryableFetchError(error) ? storedSession() : null);
+        answer === 'timeout'
+          ? storedSession()
+          : (answer.data.session ??
+            (answer.error && isAuthRetryableFetchError(answer.error) ? storedSession() : null));
 
-      setSession(session);
-      await loadProfile(session?.user.id);
-      setLoading(false);
-    });
+      adopt(session);
+
+      const profileRead = loadProfile(session?.user.id);
+
+      // With a saved profile there is nothing to wait for; without one, the server gets
+      // as long as the session did.
+      if (!session || !savedProfile(session.user.id)) {
+        await Promise.race([profileRead, wait(STARTUP_WAIT_MS)]);
+      }
+
+      if (active) {
+        setLoading(false);
+      }
+    })();
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, next) => {
       // The first event repeats what getSession already answered, and without a network
@@ -103,7 +149,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      setSession(next);
+      adopt(next);
       void loadProfile(next?.user.id);
     });
 
@@ -111,7 +157,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       active = false;
       subscription.subscription.unsubscribe();
     };
-  }, [loadProfile]);
+  }, [adopt, loadProfile]);
 
   const userId = session?.user.id ?? null;
 
@@ -120,6 +166,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (loading) {
       return;
     }
+
 
     if (userId) {
       void useSessionStore.getState().signedIn(userId);
