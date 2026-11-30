@@ -54,9 +54,7 @@ export const operationSchema = z.object({
    * will not change. The row stays on the phone and in sight, but no longer holds up
    * the rows behind it. Writing the row again clears it.
    */
-  failed: z
-    .object({ message: z.string(), code: z.string().nullable(), at: z.number() })
-    .optional(),
+  failed: z.object({ message: z.string(), code: z.string().nullable(), at: z.number() }).optional(),
   /**
    * The account that made the write. Only that account sends it, so a row of mine never
    * goes out under someone else's credentials. Operations from before this field have
@@ -75,8 +73,21 @@ const queueSchema = z.array(z.unknown()).transform((entries) =>
   }),
 );
 
+/**
+ * A write from before owners were recorded names its account in the row itself when it
+ * has one. That is who it belongs to, whoever is signed in now.
+ */
+function withKnownOwner(queued: SyncOperation): SyncOperation {
+  if (queued.owner !== undefined) {
+    return queued;
+  }
+
+  const named = queued.payload.user_id;
+  return typeof named === 'string' ? { ...queued, owner: named } : queued;
+}
+
 export function readQueue(): SyncOperation[] {
-  return readJson(appStorage, QUEUE_KEY, queueSchema) ?? [];
+  return (readJson(appStorage, QUEUE_KEY, queueSchema) ?? []).map(withKnownOwner);
 }
 
 let owner: string | null = null;
@@ -84,6 +95,24 @@ let owner: string | null = null;
 /** Who is signed in. Set by the session, read by every write and every flush. */
 export function setQueueOwner(userId: string | null): void {
   owner = userId;
+
+  if (!userId) {
+    return;
+  }
+
+  // The rows that name no account (an exercise, a set) were written on this phone by the
+  // account that was signed in, and the first account seen after the update is the one
+  // that was. They are its from now on, so no other account ever sends them.
+  const queue = readQueue();
+  if (queue.some((queued) => queued.owner === undefined)) {
+    writeQueue(
+      queue.map((queued) => (queued.owner === undefined ? { ...queued, owner: userId } : queued)),
+    );
+  }
+}
+
+export function queueOwner(): string | null {
+  return owner;
 }
 
 /** The operations the signed-in account may send and should see counted. */
@@ -188,7 +217,9 @@ export function markFailed(
   writeQueue(
     readQueue().map((queued) => {
       const entry = byKey.get(revisionKey(queued));
-      return entry ? { ...queued, failed: { message: entry.message, code: entry.code, at } } : queued;
+      return entry
+        ? { ...queued, failed: { message: entry.message, code: entry.code, at } }
+        : queued;
     }),
   );
 }

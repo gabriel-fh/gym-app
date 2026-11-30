@@ -1,3 +1,4 @@
+import { appStorage, writeJson } from './storage';
 import { supabase } from './supabase';
 import { useSync } from './sync';
 import { clearQueue, enqueue, failedCount, readQueue, setQueueOwner } from './sync-queue';
@@ -191,5 +192,53 @@ describe('flushing the queue', () => {
 
     expect(sent).toEqual(['theirs', 'mine']);
     expect(readQueue()).toHaveLength(0);
+  });
+
+  it('keeps a write from before owners with the account its row names', () => {
+    writeJson(appStorage, 'sync.queue', [
+      {
+        table: 'body_metrics',
+        rowId: '2026-11-30',
+        payload: { user_id: 'a', weight_kg: 78 },
+        queuedAt: 1,
+        revision: 1,
+      },
+    ]);
+
+    setQueueOwner('b');
+    enqueue('body_metrics', '2026-11-30', { user_id: 'b', weight_kg: 64 });
+
+    const queue = readQueue();
+    expect(queue.map((entry) => [entry.owner, entry.payload.weight_kg])).toEqual([
+      ['a', 78],
+      ['b', 64],
+    ]);
+    expect(useSync.getState().refresh()).toBeUndefined();
+    expect(useSync.getState().pending).toBe(1);
+  });
+
+  it('stops a flush when another account signs in and marks nothing', async () => {
+    setQueueOwner('a');
+    enqueue('sessions', 's1', { id: 's1', user_id: 'a' });
+    enqueue('set_logs', 'x1', { id: 'x1' });
+
+    const sent: string[] = [];
+    from.mockImplementation((table: string) => ({
+      upsert: async (rows: { id: string }[]) => {
+        sent.push(...rows.map((row) => row.id));
+        if (table === 'sessions') {
+          // B signs in while A's first group is on the wire.
+          setQueueOwner('b');
+          return { error: { message: 'rls', code: '42501' }, status: 403 };
+        }
+        return { error: null, status: 201 };
+      },
+    }));
+
+    await useSync.getState().flush();
+
+    expect(sent).toEqual(['s1']);
+    expect(readQueue().filter((entry) => entry.failed)).toHaveLength(0);
+    expect(readQueue()).toHaveLength(2);
   });
 });

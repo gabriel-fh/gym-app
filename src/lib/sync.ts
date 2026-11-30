@@ -17,6 +17,7 @@ import {
   onEnqueue,
   ownQueue,
   pendingCount,
+  queueOwner,
   readQueue,
   type SyncOperation,
   type SyncTable,
@@ -70,11 +71,9 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
 
 function upsert(table: SyncTable, operations: readonly SyncOperation[]): Promise<UpsertResult> {
   return Promise.resolve(
-    supabase
-      .from(table)
-      .upsert(operations.map((operation) => operation.payload) as never, {
-        onConflict: CONFLICT_TARGET[table],
-      }),
+    supabase.from(table).upsert(operations.map((operation) => operation.payload) as never, {
+      onConflict: CONFLICT_TARGET[table],
+    }),
   ) as Promise<UpsertResult>;
 }
 
@@ -118,14 +117,30 @@ export const useSync = create<SyncState>((set, get) => ({
     set({ flushing: true });
     again = false;
 
+    // The flush belongs to the account that started it. Once another signs in, the
+    // client speaks with the new credentials, and a refusal of my rows under them says
+    // nothing about the rows: the flush stops and the new account starts its own.
+    const account = queueOwner();
+    const switched = () => queueOwner() !== account;
+
     try {
       for (const group of groupByTable(queue)) {
+        if (switched()) {
+          again = true;
+          break;
+        }
+
         const whole = await upsert(group.table, group.operations);
 
         if (!whole.error) {
           acknowledge(revisionsOf(group.table, group.operations));
           set({ lastError: null });
           continue;
+        }
+
+        if (switched()) {
+          again = true;
+          break;
         }
 
         set({ lastError: whole.error.message });
@@ -139,11 +154,23 @@ export const useSync = create<SyncState>((set, get) => ({
         let interrupted = false;
 
         for (const operation of group.operations) {
+          if (switched()) {
+            again = true;
+            interrupted = true;
+            break;
+          }
+
           const one = await upsert(group.table, [operation]);
 
           if (!one.error) {
             acknowledge(revisionsOf(group.table, [operation]));
             continue;
+          }
+
+          if (switched()) {
+            again = true;
+            interrupted = true;
+            break;
           }
 
           if (!isPermanent(one)) {
