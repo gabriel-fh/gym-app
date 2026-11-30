@@ -394,9 +394,16 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       const undone = lastSetOf(draft, exerciseId);
       if (!undone) return;
 
+      // A rest running for another exercise is not this set's rest, so it keeps going.
+      const next = undoLastSet(draft, exerciseId);
+      const otherRest =
+        draft.rest.status === 'running' &&
+        draft.rest.exerciseId !== null &&
+        draft.rest.exerciseId !== exerciseId;
+
       // The draft without the set goes first: once it is saved nothing re-queues the set,
       // so the mark queued right after is the last word on it.
-      commit(endRest(undoLastSet(draft, exerciseId)), true);
+      commit(otherRest ? next : endRest(next), true);
       queueUndoneSet(exerciseId, undone);
       await settle();
     },

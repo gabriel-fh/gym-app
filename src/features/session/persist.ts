@@ -76,22 +76,15 @@ function setRow(exerciseId: string, set: SetLog): Record<string, unknown> {
 }
 
 /**
- * Off until every reader filters `deleted_at`: the first update ships the readers, a
- * later one turns this on. Until then an undone set stays on the server as it did.
- */
-export const WRITE_UNDO_MARKS = false;
-
-/**
  * Marks an undone set as deleted on the server. The whole row travels with the mark,
  * so a set that never left the phone lands already deleted, and the mark takes the
  * queue slot of any copy still waiting, so nothing older can be sent after it. The
  * server keeps a mark once set, whatever arrives later.
+ *
+ * The mark also frees the set's position: the set logged in its place is queued after
+ * it, so the server sees the old one leave before the new one arrives.
  */
 export function queueUndoneSet(exerciseId: string, set: SetLog, at = new Date()): void {
-  if (!WRITE_UNDO_MARKS) {
-    return;
-  }
-
   enqueue('set_logs', set.id, { ...setRow(exerciseId, set), deleted_at: at.toISOString() });
 }
 

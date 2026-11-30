@@ -587,3 +587,82 @@ describe('signing out with a workout in progress', () => {
     expect(mockNative.booked).toHaveLength(bookings);
   });
 });
+
+describe('undoing a set', () => {
+  const setRows = () => readQueue().filter((entry) => entry.table === 'set_logs');
+
+  it('takes back the set of the exercise on screen and leaves the rest of another running', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    await useSessionStore.getState().completeSet({ ...LOG, exerciseId: 'se-b' });
+    const rest = runningRest();
+    expect(rest.exerciseId).toBe('se-b');
+
+    await useSessionStore.getState().undo('se-a');
+
+    const state = useSessionStore.getState();
+    expect(state.draft?.exercises[0].sets).toHaveLength(0);
+    expect(state.draft?.exercises[1].sets).toHaveLength(1);
+    expect(runningRest().restId).toBe(rest.restId);
+    expect(alarms()).toEqual([`rest:session-1:${rest.restId}`]);
+  });
+
+  it('ends the rest that belongs to the set taken back', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+
+    await useSessionStore.getState().undo('se-a');
+
+    expect(useSessionStore.getState().draft?.rest.status).toBe('idle');
+    expect(alarms()).toEqual([]);
+  });
+
+  it('queues the whole row marked as deleted, in the place of the copy still waiting', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const undone = useSessionStore.getState().draft!.exercises[0].sets[0];
+    const before = setRows().findIndex((entry) => entry.rowId === undone.id);
+
+    await useSessionStore.getState().undo('se-a');
+
+    const rows = setRows();
+    const mark = rows.find((entry) => entry.rowId === undone.id);
+    expect(rows.findIndex((entry) => entry.rowId === undone.id)).toBe(before);
+    expect(mark?.payload).toMatchObject({
+      id: undone.id,
+      session_exercise_id: 'se-a',
+      set_number: 1,
+      reps: 10,
+    });
+    expect(typeof mark?.payload.deleted_at).toBe('string');
+  });
+
+  it('a set already sent gets its mark queued ahead of the set logged in its place', async () => {
+    let next = 0;
+    const uuid = jest
+      .spyOn(jest.requireMock<{ randomUUID: () => string }>('expo-crypto'), 'randomUUID')
+      .mockImplementation(() => `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`);
+    await useSessionStore.getState().completeSet(LOG);
+    const undone = useSessionStore.getState().draft!.exercises[0].sets[0];
+    clearQueue();
+
+    await useSessionStore.getState().undo('se-a');
+    await useSessionStore.getState().completeSet(LOG);
+
+    const redone = useSessionStore.getState().draft!.exercises[0].sets[0];
+    const ids = setRows().map((entry) => entry.rowId);
+    expect(redone.id).not.toBe(undone.id);
+    expect(redone.setNumber).toBe(undone.setNumber);
+    expect(ids.indexOf(undone.id)).toBeLessThan(ids.indexOf(redone.id));
+    expect(setRows().find((entry) => entry.rowId === redone.id)?.payload.deleted_at).toBeUndefined();
+    expect(uuid).toHaveBeenCalled();
+    uuid.mockRestore();
+  });
+
+  it('does nothing for an exercise with no set', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const queued = readQueue();
+
+    await useSessionStore.getState().undo('se-b');
+
+    expect(useSessionStore.getState().draft?.exercises[0].sets).toHaveLength(1);
+    expect(readQueue()).toEqual(queued);
+  });
+});
