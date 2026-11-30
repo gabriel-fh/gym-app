@@ -21,6 +21,7 @@ import { useThemeColors } from '@/theme';
 import { radius, typeScale } from '@/theme/tokens';
 
 import { HabitRow } from './habit-row';
+import { parseWeight } from './weight';
 import type { Day } from './use-day';
 
 type Props = {
@@ -88,22 +89,28 @@ function Weight({
 }) {
   const colors = useThemeColors();
   const [text, setText] = useState(weightKg === null ? '' : String(weightKg));
+  const [invalid, setInvalid] = useState(false);
 
-  const commit = (typed: string) => {
-    const clean = typed.replace(/[^0-9.,]/g, '').replace(',', '.');
-    setText(clean);
+  const type = (typed: string) => {
+    setText(typed.replace(/[^0-9.,]/g, ''));
+    setInvalid(false);
+  };
 
-    const parsed = clean.trim() === '' ? null : Number(clean);
+  // Only a confirmed field is a weighing. Saving each keystroke queued "7" on the way to
+  // "78", which the database refuses.
+  const commit = () => {
+    const parsed = parseWeight(text);
 
-    if (parsed !== null && !Number.isFinite(parsed)) {
+    if (parsed.kind === 'invalid') {
+      setInvalid(true);
       return;
     }
 
-    if (parsed === null && weightKg === null) {
-      return;
-    }
+    const kg = parsed.kind === 'valid' ? parsed.kg : null;
 
-    onWeight(parsed);
+    if (kg !== weightKg) {
+      onWeight(kg);
+    }
   };
 
   return (
@@ -115,7 +122,8 @@ function Weight({
 
         <BottomSheetTextInput
           value={text}
-          onChangeText={commit}
+          onChangeText={type}
+          onEndEditing={commit}
           keyboardType="decimal-pad"
           accessibilityLabel={strings.calendar.weight}
           style={{
@@ -133,6 +141,8 @@ function Weight({
           <Caption>{strings.calendar.weightUnit}</Caption>
         </View>
       </View>
+
+      {invalid ? <Caption className="text-danger">{strings.calendar.weightInvalid}</Caption> : null}
     </View>
   );
 }
