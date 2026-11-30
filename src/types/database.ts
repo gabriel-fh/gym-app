@@ -155,6 +155,60 @@ export type Database = {
         }
         Relationships: []
       }
+      bug_reports: {
+        Row: {
+          app_version: string | null
+          captured_at: string
+          channel: string | null
+          created_at: string
+          device: string | null
+          fixed_note: string | null
+          id: string
+          route: string
+          runtime_version: string | null
+          status: Database["public"]["Enums"]["bug_status"]
+          status_changed_at: string
+          text: string
+          update_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          captured_at?: string
+          channel?: string | null
+          created_at?: string
+          device?: string | null
+          fixed_note?: string | null
+          id?: string
+          route?: string
+          runtime_version?: string | null
+          status?: Database["public"]["Enums"]["bug_status"]
+          status_changed_at?: string
+          text?: string
+          update_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          app_version?: string | null
+          captured_at?: string
+          channel?: string | null
+          created_at?: string
+          device?: string | null
+          fixed_note?: string | null
+          id?: string
+          route?: string
+          runtime_version?: string | null
+          status?: Database["public"]["Enums"]["bug_status"]
+          status_changed_at?: string
+          text?: string
+          update_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       coach_messages: {
         Row: {
           content: string
@@ -1342,9 +1396,98 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      edit_bug: {
+        Args: { p_id: string; p_text: string }
+        Returns: {
+          app_version: string | null
+          captured_at: string
+          channel: string | null
+          created_at: string
+          device: string | null
+          fixed_note: string | null
+          id: string
+          route: string
+          runtime_version: string | null
+          status: Database["public"]["Enums"]["bug_status"]
+          status_changed_at: string
+          text: string
+          update_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bug_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       import_program: {
         Args: { payload: Json; target_user: string }
         Returns: string
+      }
+      reopen_bug: {
+        Args: { p_id: string; p_seen_status_changed_at: string }
+        Returns: {
+          app_version: string | null
+          captured_at: string
+          channel: string | null
+          created_at: string
+          device: string | null
+          fixed_note: string | null
+          id: string
+          route: string
+          runtime_version: string | null
+          status: Database["public"]["Enums"]["bug_status"]
+          status_changed_at: string
+          text: string
+          update_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bug_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      report_bug: {
+        Args: {
+          p_app_version?: string
+          p_captured_at: string
+          p_channel?: string
+          p_device?: string
+          p_id: string
+          p_route: string
+          p_runtime_version?: string
+          p_text: string
+          p_update_id?: string
+          p_user_id: string
+        }
+        Returns: {
+          app_version: string | null
+          captured_at: string
+          channel: string | null
+          created_at: string
+          device: string | null
+          fixed_note: string | null
+          id: string
+          route: string
+          runtime_version: string | null
+          status: Database["public"]["Enums"]["bug_status"]
+          status_changed_at: string
+          text: string
+          update_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bug_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_program_status: {
         Args: {
@@ -1409,6 +1552,7 @@ export type Database = {
     Enums: {
       assessment_kind: "initial" | "final"
       body_side: "left" | "right"
+      bug_status: "open" | "fixed" | "not_a_bug"
       coach_role: "user" | "assistant"
       day_change_kind: "skipped" | "moved"
       day_kind: "workout" | "active_recovery" | "rest" | "assessment"
@@ -1558,6 +1702,7 @@ export const Constants = {
     Enums: {
       assessment_kind: ["initial", "final"],
       body_side: ["left", "right"],
+      bug_status: ["open", "fixed", "not_a_bug"],
       coach_role: ["user", "assistant"],
       day_change_kind: ["skipped", "moved"],
       day_kind: ["workout", "active_recovery", "rest", "assessment"],

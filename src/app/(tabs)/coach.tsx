@@ -84,9 +84,7 @@ export default function CoachScreen() {
   const pulse = useSharedValue(0);
 
   useEffect(() => {
-    pulse.set(
-      withTiming(dictation.level, { duration: 180, reduceMotion: ReduceMotion.System }),
-    );
+    pulse.set(withTiming(dictation.level, { duration: 180, reduceMotion: ReduceMotion.System }));
   }, [dictation.level, pulse]);
 
   const ring = useAnimatedStyle(() => ({
@@ -123,9 +121,7 @@ export default function CoachScreen() {
   const field = (
     <View className="gap-1.5">
       {dictation.listening ? <Caption>{strings.coach.dictating}</Caption> : null}
-      {dictation.error ? (
-        <Caption className="text-danger">{dictation.error}</Caption>
-      ) : null}
+      {dictation.error ? <Caption className="text-danger">{dictation.error}</Caption> : null}
 
       <View className="flex-row items-end gap-2 rounded-xl bg-surface p-1.5">
         <TextInput
@@ -175,11 +171,7 @@ export default function CoachScreen() {
                 className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
                 style={{ opacity: asking ? 0.4 : 1 }}
               >
-                <MaterialCommunityIcons
-                  name="microphone"
-                  size={22}
-                  color={colors.textMuted}
-                />
+                <MaterialCommunityIcons name="microphone" size={22} color={colors.textMuted} />
               </Pressable>
             ) : null}
 

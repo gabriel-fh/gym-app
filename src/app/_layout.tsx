@@ -24,6 +24,8 @@ import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
 import { isoWeekday } from '@/lib/local-date';
 import { migrateStorage } from '@/lib/storage';
+import { BugSheet } from '@/features/bugs/bug-sheet';
+import { useBugFlush } from '@/features/bugs/use-bug-flush';
 import { useFlushOnReconnect } from '@/lib/sync';
 import { navigationThemes, useScheme } from '@/theme';
 
@@ -74,6 +76,7 @@ function Routes() {
   // Everything the session writes waits in the queue until someone sends it, and
   // only a signed-in app has rows the server will accept.
   useFlushOnReconnect(session !== null);
+  useBugFlush(session?.user.id ?? null);
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }
@@ -94,6 +97,7 @@ export default function RootLayout() {
               <SessionProvider>
                 <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
                 <Routes />
+                <BugSheet />
                 <SplashTransition />
               </SessionProvider>
             </BottomSheetModalProvider>

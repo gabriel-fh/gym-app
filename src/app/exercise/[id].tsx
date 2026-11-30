@@ -36,15 +36,7 @@ import { typeScale } from '@/theme/tokens';
 const HEADER_IMAGE_HEIGHT = 340;
 
 /** A fact about the exercise, in a block of its own, the way a gym app prints it. */
-function Fact({
-  label,
-  value,
-  onPress,
-}: {
-  label: string;
-  value: string;
-  onPress?: () => void;
-}) {
+function Fact({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
   const colors = useThemeColors();
   const body = (
     <View className="flex-1 gap-1 rounded-md bg-surface-muted p-3.5">
@@ -253,12 +245,9 @@ export default function ExerciseScreen() {
 
       <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
 
-      <View
-        style={{ paddingTop: insets.top }}
-        className="flex-1 flex-row items-center gap-3 px-5"
-      >
+      <View style={{ paddingTop: insets.top }} className="flex-1 flex-row items-center gap-3 px-5">
         {back}
-        <Body numberOfLines={1} className="flex-1 font-medium text-on-ink">
+        <Body numberOfLines={1} className="text-on-ink flex-1 font-medium">
           {exercise.name}
         </Body>
       </View>

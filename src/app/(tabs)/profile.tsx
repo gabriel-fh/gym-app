@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/reacticx/primitives/switch';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { useNoteBug } from '@/features/bugs/use-note-bug';
 import { parseSettings } from '@/features/settings/settings';
 import {
   getThemePreference,
@@ -50,6 +51,7 @@ export default function ProfileScreen() {
   const colors = useThemeColors();
   const [tested, setTested] = useState(false);
   const details = useRef<BottomSheetModal>(null);
+  const noteBug = useNoteBug();
   const [preference, setPreference] = useState<ThemePreference>(getThemePreference);
   const today = useToday(session?.user.id);
 
@@ -118,6 +120,33 @@ export default function ProfileScreen() {
               <List.Item.Content>
                 <List.Item.Title>{strings.settings.title}</List.Item.Title>
                 <List.Item.Subtitle numberOfLines={2}>{strings.settings.open}</List.Item.Subtitle>
+              </List.Item.Content>
+              <List.Item.Chevron />
+            </List.Item>
+          </List.Section.Content>
+        </List.Section>
+
+        <List.Section>
+          <List.Section.Title>{strings.bugs.section}</List.Section.Title>
+          <List.Section.Content>
+            <List.Item onPress={() => noteBug?.()}>
+              <List.Item.Icon>
+                <RowIcon name="bug-outline" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.bugs.note}</List.Item.Title>
+                <List.Item.Subtitle numberOfLines={2}>{strings.bugs.noteHint}</List.Item.Subtitle>
+              </List.Item.Content>
+              <List.Item.Chevron />
+            </List.Item>
+            <List.Separator />
+            <List.Item onPress={() => router.push('/bugs')}>
+              <List.Item.Icon>
+                <RowIcon name="format-list-checks" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.bugs.list}</List.Item.Title>
+                <List.Item.Subtitle numberOfLines={2}>{strings.bugs.listHint}</List.Item.Subtitle>
               </List.Item.Content>
               <List.Item.Chevron />
             </List.Item>

@@ -49,7 +49,14 @@ export const secureStorage = createMMKV({
  * Not cache: work that has not reached the server yet. Each one validates itself on
  * read and drops only what no longer fits, so a new build never needs to wipe it.
  */
-const DURABLE_KEYS = ['sync.queue', 'session.draft'];
+const DURABLE_KEYS = ['sync.queue', 'session.draft', 'bugs.queue'];
+
+/** Kept per account, so each is a key of its own under the prefix. */
+const DURABLE_PREFIXES = ['bugs.draft.'];
+
+function isDurable(key: string): boolean {
+  return DURABLE_KEYS.includes(key) || DURABLE_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
 
 /**
  * Drops cached values written by an incompatible build. The encrypted instance is
@@ -64,7 +71,7 @@ export function migrateStorage(): void {
 
   if (stored !== undefined) {
     for (const key of appStorage.getAllKeys()) {
-      if (!DURABLE_KEYS.includes(key)) {
+      if (!isDurable(key)) {
         appStorage.remove(key);
       }
     }
