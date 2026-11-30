@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { useSync } from './sync';
-import { clearQueue, enqueue, readQueue } from './sync-queue';
+import { clearQueue, enqueue, failedCount, readQueue } from './sync-queue';
 
 jest.mock('./supabase', () => ({ supabase: { from: jest.fn() } }));
 jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn() }));
@@ -17,7 +17,7 @@ function tables(answers: Record<string, () => Promise<{ error: { message: string
 beforeEach(() => {
   from.mockReset();
   clearQueue();
-  useSync.setState({ flushing: false, pending: 0, lastError: null });
+  useSync.setState({ flushing: false, pending: 0, failed: 0, lastError: null });
 });
 
 describe('flushing the queue', () => {
@@ -63,5 +63,97 @@ describe('flushing the queue', () => {
 
     expect(readQueue().map((entry) => entry.rowId)).toEqual(['b']);
     expect(useSync.getState().lastError).toBe('violates check constraint');
+  });
+
+  it('one row the table refuses for good does not hold up the others', async () => {
+    enqueue('body_metrics', '2026-11-30', { local_date: '2026-11-30', weight_kg: 7 });
+    enqueue('body_metrics', '2026-11-29', { local_date: '2026-11-29', weight_kg: 78 });
+    enqueue('issues', 'i', { id: 'i' });
+
+    const sent: unknown[][] = [];
+    from.mockImplementation((table: string) => ({
+      upsert: async (rows: { weight_kg?: number }[]) => {
+        sent.push(rows);
+        if (table === 'body_metrics' && rows.some((row) => row.weight_kg === 7)) {
+          return { error: { message: 'violates check constraint', code: '23514' }, status: 400 };
+        }
+        return { error: null, status: 201 };
+      },
+    }));
+
+    await useSync.getState().flush();
+
+    const left = readQueue();
+    expect(left.map((entry) => entry.rowId)).toEqual(['2026-11-30']);
+    expect(left[0].failed?.code).toBe('23514');
+    expect(useSync.getState().failed).toBe(1);
+    // The batch, then each row of it alone, then the next table.
+    expect(sent).toHaveLength(4);
+  });
+
+  it('a refused row is left alone until I ask, then sent again', async () => {
+    enqueue('body_metrics', 'd', { weight_kg: 7 });
+    from.mockImplementation(() => ({
+      upsert: async () => ({ error: { message: 'check', code: '23514' }, status: 400 }),
+    }));
+    await useSync.getState().flush();
+
+    const upsert = jest.fn(async () => ({ error: null, status: 201 }));
+    from.mockImplementation(() => ({ upsert }));
+
+    await useSync.getState().flush();
+    expect(upsert).not.toHaveBeenCalled();
+
+    await useSync.getState().flush({ retryFailed: true });
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(readQueue()).toHaveLength(0);
+  });
+
+  it('writing a refused row again puts it back in line', async () => {
+    enqueue('body_metrics', 'd', { weight_kg: 7 });
+    from.mockImplementation(() => ({
+      upsert: async () => ({ error: { message: 'check', code: '23514' }, status: 400 }),
+    }));
+    await useSync.getState().flush();
+    expect(failedCount()).toBe(1);
+
+    enqueue('body_metrics', 'd', { weight_kg: 78 });
+
+    expect(failedCount()).toBe(0);
+  });
+
+  it('no network stops the flush without setting anything aside', async () => {
+    enqueue('sessions', 'a', { id: 'a' });
+    enqueue('set_logs', 'b', { id: 'b' });
+
+    from.mockImplementation(() => ({
+      upsert: async () => ({ error: { message: 'TypeError: Network request failed', code: '' }, status: 0 }),
+    }));
+
+    await useSync.getState().flush();
+
+    expect(readQueue()).toHaveLength(2);
+    expect(failedCount()).toBe(0);
+  });
+
+  it('a write made during a flush is sent by a round right after it', async () => {
+    enqueue('sessions', 'a', { id: 'a' });
+
+    const sent: string[] = [];
+    from.mockImplementation((table: string) => ({
+      upsert: async (rows: { id: string }[]) => {
+        sent.push(`${table}:${rows.map((row) => row.id).join(',')}`);
+        if (table === 'sessions' && sent.length === 1) {
+          enqueue('issues', 'late', { id: 'late' });
+          void useSync.getState().flush();
+        }
+        return { error: null, status: 201 };
+      },
+    }));
+
+    await useSync.getState().flush();
+
+    expect(sent).toEqual(['sessions:a', 'issues:late']);
+    expect(readQueue()).toHaveLength(0);
   });
 });

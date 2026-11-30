@@ -49,6 +49,14 @@ export const operationSchema = z.object({
    * Operations queued before this field existed read as 0.
    */
   revision: z.number().int().nonnegative().default(0),
+  /**
+   * Set when the server refused this revision for good, for a reason sending it again
+   * will not change. The row stays on the phone and in sight, but no longer holds up
+   * the rows behind it. Writing the row again clears it.
+   */
+  failed: z
+    .object({ message: z.string(), code: z.string().nullable(), at: z.number() })
+    .optional(),
 });
 
 export type SyncOperation = z.infer<typeof operationSchema>;
@@ -102,8 +110,61 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
   return next;
 }
 
+type Listener = () => void;
+
+const listeners = new Set<Listener>();
+
+/** Called after every write to the queue, so whoever sends it can send it now. */
+export function onEnqueue(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function enqueue(table: SyncTable, rowId: string, payload: Record<string, unknown>): void {
   writeQueue(merge(readQueue(), { table, rowId, payload, queuedAt: Date.now(), revision: 1 }));
+
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+type Revision = { table: SyncTable; rowId: string; revision: number };
+
+function revisionKey(entry: Revision): string {
+  return `${entry.table}:${entry.rowId}:${entry.revision}`;
+}
+
+/**
+ * Sets aside the revisions the server refused for good. A newer revision of the same
+ * row is an edit made after the refusal and is left to be sent.
+ */
+export function markFailed(
+  refused: readonly (Revision & { message: string; code: string | null })[],
+  at = Date.now(),
+): void {
+  if (refused.length === 0) {
+    return;
+  }
+
+  const byKey = new Map(refused.map((entry) => [revisionKey(entry), entry]));
+
+  writeQueue(
+    readQueue().map((queued) => {
+      const entry = byKey.get(revisionKey(queued));
+      return entry ? { ...queued, failed: { message: entry.message, code: entry.code, at } } : queued;
+    }),
+  );
+}
+
+/** Puts every refused row back in line, for when I ask to try again. */
+export function clearFailures(): void {
+  writeQueue(readQueue().map(({ failed: _failed, ...queued }) => queued));
+}
+
+export function failedCount(): number {
+  return readQueue().filter((queued) => queued.failed).length;
 }
 
 /**
@@ -117,13 +178,9 @@ export function acknowledge(
     return;
   }
 
-  const accepted = new Set(done.map((entry) => `${entry.table}:${entry.rowId}:${entry.revision}`));
+  const accepted = new Set(done.map(revisionKey));
 
-  writeQueue(
-    readQueue().filter(
-      (queued) => !accepted.has(`${queued.table}:${queued.rowId}:${queued.revision}`),
-    ),
-  );
+  writeQueue(readQueue().filter((queued) => !accepted.has(revisionKey(queued))));
 }
 
 /**

@@ -19,6 +19,7 @@ import { Caption } from './typography';
 export function SyncBar() {
   const colors = useThemeColors();
   const pending = useSync((state) => state.pending);
+  const failed = useSync((state) => state.failed);
   const flushing = useSync((state) => state.flushing);
   const refresh = useSync((state) => state.refresh);
   const flush = useSync((state) => state.flush);
@@ -43,9 +44,13 @@ export function SyncBar() {
     return null;
   }
 
-  const label = online
-    ? strings.settings.pending.replace('%s', String(pending))
-    : strings.settings.offline;
+  // A refused row is the one thing here that needs me: sending again will not fix it on
+  // its own, so it is named before the count of rows that are only waiting.
+  const label = !online
+    ? strings.settings.offline
+    : failed > 0 && !flushing
+      ? strings.settings.failed.replace('%s', String(failed))
+      : strings.settings.pending.replace('%s', String(pending));
 
   return (
     // The inset sits on the wrapper: a touch inside the status bar never reaches a
@@ -54,17 +59,15 @@ export function SyncBar() {
       <Pressable
         accessibilityRole={online ? 'button' : 'text'}
         accessibilityLabel={label}
-        onPress={online ? () => void flush() : undefined}
+        onPress={online ? () => void flush({ retryFailed: failed > 0 }) : undefined}
         className="flex-row items-center justify-center gap-2 px-5 py-1.5"
       >
         <MaterialCommunityIcons
-          name={online ? 'cloud-upload-outline' : 'cloud-off-outline'}
+          name={!online ? 'cloud-off-outline' : failed > 0 ? 'cloud-alert' : 'cloud-upload-outline'}
           size={15}
-          color={colors.textMuted}
+          color={failed > 0 && online ? colors.danger : colors.textMuted}
         />
-        <Caption>
-          {flushing ? strings.settings.pending.replace('%s', String(pending)) : label}
-        </Caption>
+        <Caption>{label}</Caption>
       </Pressable>
     </View>
   );
