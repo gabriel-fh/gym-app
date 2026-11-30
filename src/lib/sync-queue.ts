@@ -74,20 +74,50 @@ const queueSchema = z.array(z.unknown()).transform((entries) =>
 );
 
 /**
- * A write from before owners were recorded names its account in the row itself when it
- * has one. That is who it belongs to, whoever is signed in now.
+ * A write from before owners were recorded names its account in the row itself, or
+ * hangs from a parent that does: an exercise from its session, a set from its exercise.
+ * That is who it belongs to, whoever is signed in now. A row whose parent already left
+ * the queue stays without an owner: no account takes it, and a refusal of it is never
+ * written down as final, so the account it belongs to still sends it.
  */
-function withKnownOwner(queued: SyncOperation): SyncOperation {
-  if (queued.owner !== undefined) {
-    return queued;
+function withKnownOwners(queue: SyncOperation[]): SyncOperation[] {
+  const owners = new Map<string, string>();
+  const named = (queued: SyncOperation) =>
+    typeof queued.payload.user_id === 'string' ? queued.payload.user_id : undefined;
+  const parent = (queued: SyncOperation) => {
+    const id =
+      queued.table === 'session_exercises'
+        ? queued.payload.session_id
+        : queued.table === 'set_logs'
+          ? queued.payload.session_exercise_id
+          : undefined;
+    return typeof id === 'string' ? owners.get(id) : undefined;
+  };
+
+  // Parents come first in the order of the tables, but a pass per level is cheap and
+  // does not rely on it.
+  let resolved = queue;
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const queued of resolved) {
+      const known = queued.owner ?? named(queued);
+      if (known) {
+        owners.set(queued.rowId, known);
+      }
+    }
+    resolved = resolved.map((queued) => {
+      if (queued.owner !== undefined) {
+        return queued;
+      }
+      const known = named(queued) ?? parent(queued);
+      return known ? { ...queued, owner: known } : queued;
+    });
   }
 
-  const named = queued.payload.user_id;
-  return typeof named === 'string' ? { ...queued, owner: named } : queued;
+  return resolved;
 }
 
 export function readQueue(): SyncOperation[] {
-  return (readJson(appStorage, QUEUE_KEY, queueSchema) ?? []).map(withKnownOwner);
+  return withKnownOwners(readJson(appStorage, QUEUE_KEY, queueSchema) ?? []);
 }
 
 let owner: string | null = null;
@@ -95,20 +125,6 @@ let owner: string | null = null;
 /** Who is signed in. Set by the session, read by every write and every flush. */
 export function setQueueOwner(userId: string | null): void {
   owner = userId;
-
-  if (!userId) {
-    return;
-  }
-
-  // The rows that name no account (an exercise, a set) were written on this phone by the
-  // account that was signed in, and the first account seen after the update is the one
-  // that was. They are its from now on, so no other account ever sends them.
-  const queue = readQueue();
-  if (queue.some((queued) => queued.owner === undefined)) {
-    writeQueue(
-      queue.map((queued) => (queued.owner === undefined ? { ...queued, owner: userId } : queued)),
-    );
-  }
 }
 
 export function queueOwner(): string | null {

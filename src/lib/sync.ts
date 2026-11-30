@@ -179,6 +179,12 @@ export const useSync = create<SyncState>((set, get) => ({
             break;
           }
 
+          // A row with no known owner may simply belong to the account that is not
+          // signed in: it is left to be tried again, never set aside.
+          if (operation.owner === undefined) {
+            continue;
+          }
+
           markFailed([
             {
               table: group.table,
@@ -196,6 +202,10 @@ export const useSync = create<SyncState>((set, get) => ({
         }
       }
     } finally {
+      // An account that signed in during the last answer has rows of its own waiting.
+      if (switched()) {
+        again = true;
+      }
       set({ flushing: false, pending: pendingCount(), failed: failedCount() });
     }
 

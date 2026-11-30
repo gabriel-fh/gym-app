@@ -17,7 +17,7 @@ function tables(answers: Record<string, () => Promise<{ error: { message: string
 
 beforeEach(() => {
   from.mockReset();
-  setQueueOwner(null);
+  setQueueOwner('me');
   clearQueue();
   useSync.setState({ flushing: false, pending: 0, failed: 0, lastError: null });
 });
@@ -129,7 +129,10 @@ describe('flushing the queue', () => {
     enqueue('set_logs', 'b', { id: 'b' });
 
     from.mockImplementation(() => ({
-      upsert: async () => ({ error: { message: 'TypeError: Network request failed', code: '' }, status: 0 }),
+      upsert: async () => ({
+        error: { message: 'TypeError: Network request failed', code: '' },
+        status: 0,
+      }),
     }));
 
     await useSync.getState().flush();
@@ -240,5 +243,92 @@ describe('flushing the queue', () => {
     expect(sent).toEqual(['s1']);
     expect(readQueue().filter((entry) => entry.failed)).toHaveLength(0);
     expect(readQueue()).toHaveLength(2);
+  });
+
+  it('gives old exercise and set rows the owner of their session', () => {
+    writeJson(appStorage, 'sync.queue', [
+      {
+        table: 'sessions',
+        rowId: 's',
+        payload: { id: 's', user_id: 'a' },
+        queuedAt: 1,
+        revision: 1,
+      },
+      {
+        table: 'session_exercises',
+        rowId: 'e',
+        payload: { id: 'e', session_id: 's' },
+        queuedAt: 1,
+        revision: 1,
+      },
+      {
+        table: 'set_logs',
+        rowId: 'x',
+        payload: { id: 'x', session_exercise_id: 'e' },
+        queuedAt: 1,
+        revision: 1,
+      },
+      {
+        table: 'set_logs',
+        rowId: 'orphan',
+        payload: { id: 'orphan', session_exercise_id: 'gone' },
+        queuedAt: 1,
+        revision: 1,
+      },
+    ]);
+
+    setQueueOwner('b');
+
+    expect(readQueue().map((entry) => [entry.rowId, entry.owner])).toEqual([
+      ['s', 'a'],
+      ['e', 'a'],
+      ['x', 'a'],
+      ['orphan', undefined],
+    ]);
+  });
+
+  it('never sets aside a refused row whose owner is unknown', async () => {
+    writeJson(appStorage, 'sync.queue', [
+      {
+        table: 'set_logs',
+        rowId: 'orphan',
+        payload: { id: 'orphan', session_exercise_id: 'gone' },
+        queuedAt: 1,
+        revision: 1,
+      },
+    ]);
+    setQueueOwner('b');
+    from.mockImplementation(() => ({
+      upsert: async () => ({ error: { message: 'rls', code: '42501' }, status: 403 }),
+    }));
+
+    await useSync.getState().flush();
+
+    expect(readQueue()).toHaveLength(1);
+    expect(readQueue()[0]?.failed).toBeUndefined();
+  });
+
+  it('runs the new account right after a switch on the last answer', async () => {
+    setQueueOwner('a');
+    enqueue('issues', 'mine', { id: 'mine', user_id: 'a' });
+
+    const sent: string[] = [];
+    let switchOnce = true;
+    from.mockImplementation(() => ({
+      upsert: async (rows: { id: string }[]) => {
+        sent.push(...rows.map((row) => row.id));
+        if (switchOnce) {
+          switchOnce = false;
+          setQueueOwner('b');
+          enqueue('issues', 'theirs', { id: 'theirs', user_id: 'b' });
+        }
+        return { error: null, status: 201 };
+      },
+    }));
+
+    await useSync.getState().flush();
+
+    expect(sent).toEqual(['mine', 'theirs']);
+    expect(readQueue()).toHaveLength(0);
   });
 });
