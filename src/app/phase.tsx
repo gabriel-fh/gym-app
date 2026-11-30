@@ -298,7 +298,12 @@ function Closing({
           label={strings.phase.closeDoFinal}
           variant="secondary"
           size="md"
-          onPress={() => router.push({ pathname: '/assessment/[kind]', params: { kind: 'final' } })}
+          onPress={() =>
+            router.push({
+              pathname: '/assessment/[kind]',
+              params: { kind: 'final', program: phase.id },
+            })
+          }
         />
       ) : null}
 
