@@ -115,12 +115,12 @@ function withoutUndone(draft: SessionDraft): SessionDraft {
     return draft;
   }
 
-  let changed = false;
+  const touched = new Set<string>();
   const exercises = draft.exercises.map((exercise) => {
     const sets = exercise.sets.filter((set) => !marked.has(set.id));
     if (sets.length === exercise.sets.length) return exercise;
 
-    changed = true;
+    touched.add(exercise.id);
     return {
       ...exercise,
       sets,
@@ -128,20 +128,41 @@ function withoutUndone(draft: SessionDraft): SessionDraft {
     };
   });
 
-  return changed ? { ...draft, exercises } : draft;
+  if (touched.size === 0) {
+    return draft;
+  }
+
+  const next = { ...draft, exercises };
+  // The rest the undone set started ends with it, as it does when Undo runs through.
+  const ownRest =
+    draft.rest.status === 'running' &&
+    (draft.rest.exerciseId === null || touched.has(draft.rest.exerciseId));
+
+  return ownRest ? endRest(next) : next;
 }
 
 /**
- * Runs at import, before any account is known and before the first flush can send a
- * queued close: a draft whose close is already queued is dropped here, so nothing can
- * replay it after the close has left. It is the only thing done that early, and it is
- * safe for any account, since that draft is over either way.
+ * Runs at import, before any account is known and before the first flush can send
+ * what is queued. A draft whose close is already queued is dropped, so nothing can
+ * replay it after the close has left; a set whose undo mark is queued leaves the draft,
+ * so the mark cannot be sent and forgotten while the set is still on screen. Both are
+ * safe for any account: the close and the mark belong to that very draft.
  */
 function dropClosedDraft(): void {
   const draft = read();
 
-  if (draft && closedInQueue(draft.id)) {
+  if (!draft) {
+    return;
+  }
+
+  if (closedInQueue(draft.id)) {
     write(null);
+    return;
+  }
+
+  const kept = withoutUndone(draft);
+  if (kept !== draft) {
+    write(kept);
   }
 }
 

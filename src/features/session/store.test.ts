@@ -673,9 +673,27 @@ describe('undoing a set', () => {
     });
 
     expect(launched.draft?.exercises[0].sets).toHaveLength(0);
-    expect(JSON.parse(launched.stored ?? '{}').exercises[0].sets).toHaveLength(0);
+    expect(launched.draft?.rest.status).toBe('idle');
     const mark = launched.queue.find((entry) => entry.rowId === undone.id);
     expect(typeof mark?.payload.deleted_at).toBe('string');
+  });
+
+  it('the set leaves the saved draft before the account is known, ahead of any flush', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const draftNow = useSessionStore.getState().draft!;
+    expect(draftNow.rest.status).toBe('running');
+    const saved = JSON.stringify(draftNow);
+    queueUndoneSet('se-a', draftNow.exercises[0].sets[0]);
+    const queued = JSON.stringify(readQueue());
+
+    const launched = await launch((storage) => {
+      storage.set('session.draft', saved);
+      storage.set('sync.queue', queued);
+    }, 'pending');
+
+    const onDisk = JSON.parse(launched.stored ?? '{}') as SessionDraft;
+    expect(onDisk.exercises[0].sets).toHaveLength(0);
+    expect(onDisk.rest.status).toBe('idle');
   });
 
   it('does nothing for an exercise with no set', async () => {
