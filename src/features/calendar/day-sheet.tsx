@@ -2,14 +2,14 @@ import {
   BottomSheetBackdrop,
   BottomSheetModal,
   BottomSheetTextInput,
-  BottomSheetView,
+  BottomSheetScrollView,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { forwardRef, useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
@@ -96,22 +96,40 @@ function Weight({
     setInvalid(false);
   };
 
+  const saved = useRef(weightKg);
+  const latest = useRef({ text, onWeight });
+  latest.current = { text, onWeight };
+
   // Only a confirmed field is a weighing. Saving each keystroke queued "7" on the way to
   // "78", which the database refuses.
-  const commit = () => {
-    const parsed = parseWeight(text);
+  const commit = useCallback((closing = false) => {
+    const parsed = parseWeight(latest.current.text);
 
     if (parsed.kind === 'invalid') {
-      setInvalid(true);
+      if (!closing) {
+        setInvalid(true);
+      }
       return;
     }
 
     const kg = parsed.kind === 'valid' ? parsed.kg : null;
 
-    if (kg !== weightKg) {
-      onWeight(kg);
+    if (kg !== saved.current) {
+      saved.current = kg;
+      latest.current.onWeight(kg);
     }
-  };
+  }, []);
+
+  // On Android hiding the keyboard leaves the field focused, so the end of editing never
+  // comes; and closing the sheet unmounts it. Both count as confirming what was typed.
+  useEffect(() => {
+    const hidden = Keyboard.addListener('keyboardDidHide', () => commit());
+
+    return () => {
+      hidden.remove();
+      commit(true);
+    };
+  }, [commit]);
 
   return (
     <View className="gap-3">
@@ -123,7 +141,7 @@ function Weight({
         <BottomSheetTextInput
           value={text}
           onChangeText={type}
-          onEndEditing={commit}
+          onEndEditing={() => commit()}
           keyboardType="decimal-pad"
           accessibilityLabel={strings.calendar.weight}
           style={{
@@ -172,6 +190,8 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
   );
 
   const past = date !== null && date < localDateToday();
+  // This morning's weighing belongs to today, so the field opens on today as well.
+  const weighable = date !== null && date <= localDateToday();
   const owed = day?.kind === 'workout' && day.workout !== null;
   const canMark = past && owed && !day?.session;
 
@@ -184,7 +204,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radius.lg }}
       handleIndicatorStyle={{ backgroundColor: colors.border }}
     >
-      <BottomSheetView>
+      <BottomSheetScrollView keyboardShouldPersistTaps="handled">
         <View className="gap-5 px-5 pb-10 pt-2">
           <Headline>{date ? title(date) : ''}</Headline>
 
@@ -245,12 +265,12 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
             </Pressable>
           ) : null}
 
-          {day && past ? (
-            <Weight key={date ?? 'none'} weightKg={day.weightKg} onWeight={onWeight} />
+          {day && weighable ? (
+            <Weight key={`weight-${date ?? 'none'}`} weightKg={day.weightKg} onWeight={onWeight} />
           ) : null}
 
           {day && day.habits.length > 0 ? (
-            <Habits key={date ?? 'none'} habits={day.habits} onHabit={onHabit} />
+            <Habits key={`habits-${date ?? 'none'}`} habits={day.habits} onHabit={onHabit} />
           ) : null}
 
           {canMark ? (
@@ -260,7 +280,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
             </View>
           ) : null}
         </View>
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 });
