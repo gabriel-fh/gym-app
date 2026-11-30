@@ -83,6 +83,24 @@ describe('sync queue', () => {
     expect(groups[1].operations.map((entry) => entry.rowId)).toEqual(['b', 'c']);
   });
 
+  it('sends parents first, whatever table was queued first', () => {
+    const queue = [
+      operation('set_logs', 'mark', { deleted_at: 't' }),
+      operation('sessions', 's', {}),
+      operation('session_exercises', 'e', {}),
+      operation('set_logs', 'new', {}),
+    ];
+
+    const groups = groupByTable(queue);
+
+    expect(groups.map((group) => group.table)).toEqual([
+      'sessions',
+      'session_exercises',
+      'set_logs',
+    ]);
+    expect(groups[2].operations.map((entry) => entry.rowId)).toEqual(['mark', 'new']);
+  });
+
   it('a deletion mark survives a later write of the same row', () => {
     const marked = merge(
       [operation('set_logs', 'a', { reps: 5, deleted_at: 't' })],
