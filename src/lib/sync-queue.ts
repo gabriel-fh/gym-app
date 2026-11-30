@@ -80,9 +80,17 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
   }
 
   const next = [...queue];
+  const payload = { ...next[index].payload, ...operation.payload };
+
+  // A deletion mark is final, here as on the server: a later write of the same row
+  // keeps it, whatever it says.
+  if (next[index].payload.deleted_at != null) {
+    payload.deleted_at = next[index].payload.deleted_at;
+  }
+
   next[index] = {
     ...operation,
-    payload: { ...next[index].payload, ...operation.payload },
+    payload,
     queuedAt: next[index].queuedAt,
     revision: next[index].revision + 1,
   };

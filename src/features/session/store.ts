@@ -91,8 +91,44 @@ function restore(): SessionDraft | null {
     return null;
   }
 
-  queueAll(draft);
-  return draft;
+  const kept = withoutUndone(draft);
+  if (kept !== draft) {
+    write(kept);
+  }
+
+  queueAll(kept);
+  return kept;
+}
+
+/**
+ * Undo queues the mark first and saves the draft second. A draft that still holds a
+ * set whose mark is queued is one the process died in between: the undo stands.
+ */
+function withoutUndone(draft: SessionDraft): SessionDraft {
+  const marked = new Set(
+    readQueue()
+      .filter((entry) => entry.table === 'set_logs' && entry.payload.deleted_at != null)
+      .map((entry) => entry.rowId),
+  );
+
+  if (marked.size === 0) {
+    return draft;
+  }
+
+  let changed = false;
+  const exercises = draft.exercises.map((exercise) => {
+    const sets = exercise.sets.filter((set) => !marked.has(set.id));
+    if (sets.length === exercise.sets.length) return exercise;
+
+    changed = true;
+    return {
+      ...exercise,
+      sets,
+      status: exercise.status === 'done' ? ('pending' as const) : exercise.status,
+    };
+  });
+
+  return changed ? { ...draft, exercises } : draft;
 }
 
 /**
@@ -401,10 +437,10 @@ export const useSessionStore = create<State & Actions>((set, get) => {
         draft.rest.exerciseId !== null &&
         draft.rest.exerciseId !== exerciseId;
 
-      // The draft without the set goes first: once it is saved nothing re-queues the set,
-      // so the mark queued right after is the last word on it.
-      commit(otherRest ? next : endRest(next), true);
+      // The mark goes first: if the process dies before the draft is saved, opening the
+      // app finds the mark and drops the set, and a mark is never overwritten in the queue.
       queueUndoneSet(exerciseId, undone);
+      commit(otherRest ? next : endRest(next), true);
       await settle();
     },
 

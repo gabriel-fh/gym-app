@@ -3,6 +3,7 @@ import { clearQueue, readQueue } from '@/lib/sync-queue';
 
 import { buildDraft, type WorkoutExerciseRow } from './build-draft';
 import type { SessionDraft } from './model';
+import { queueUndoneSet } from './persist';
 import { useSessionStore } from './store';
 
 type NativeRequest = {
@@ -651,9 +652,30 @@ describe('undoing a set', () => {
     expect(redone.id).not.toBe(undone.id);
     expect(redone.setNumber).toBe(undone.setNumber);
     expect(ids.indexOf(undone.id)).toBeLessThan(ids.indexOf(redone.id));
-    expect(setRows().find((entry) => entry.rowId === redone.id)?.payload.deleted_at).toBeUndefined();
+    expect(
+      setRows().find((entry) => entry.rowId === redone.id)?.payload.deleted_at,
+    ).toBeUndefined();
     expect(uuid).toHaveBeenCalled();
     uuid.mockRestore();
+  });
+
+  it('a process that dies between the mark and the draft opens without the set', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const draftNow = useSessionStore.getState().draft!;
+    const undone = draftNow.exercises[0].sets[0];
+    const saved = JSON.stringify(draftNow);
+    queueUndoneSet('se-a', undone);
+    const queued = JSON.stringify(readQueue());
+
+    const launched = await launch((storage) => {
+      storage.set('session.draft', saved);
+      storage.set('sync.queue', queued);
+    });
+
+    expect(launched.draft?.exercises[0].sets).toHaveLength(0);
+    expect(JSON.parse(launched.stored ?? '{}').exercises[0].sets).toHaveLength(0);
+    const mark = launched.queue.find((entry) => entry.rowId === undone.id);
+    expect(typeof mark?.payload.deleted_at).toBe('string');
   });
 
   it('does nothing for an exercise with no set', async () => {

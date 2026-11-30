@@ -83,6 +83,16 @@ describe('sync queue', () => {
     expect(groups[1].operations.map((entry) => entry.rowId)).toEqual(['b', 'c']);
   });
 
+  it('a deletion mark survives a later write of the same row', () => {
+    const marked = merge(
+      [operation('set_logs', 'a', { reps: 5, deleted_at: 't' })],
+      operation('set_logs', 'a', { reps: 6 }),
+    );
+    const cleared = merge(marked, operation('set_logs', 'a', { deleted_at: null }));
+
+    expect(cleared[0].payload).toEqual({ reps: 6, deleted_at: 't' });
+  });
+
   it('a replacement gets a newer revision than the one it replaces', () => {
     const queue = merge([], operation('sessions', 'a', { status: 'in_progress' }, 1, 1));
 
