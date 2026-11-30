@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
 import { isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
@@ -60,15 +61,19 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
     queryFn: async () => {
       const on = date as LocalDate;
 
-      const { data: program } = await supabase
+      const { data: programs, error } = await supabase
         .from('programs')
-        .select('id')
+        .select('id, starts_on, ends_on, status')
         .lte('starts_on', on)
-        .gte('ends_on', on)
-        .limit(1)
-        .maybeSingle();
+        .gte('ends_on', on);
 
-      const [override, weekly, session, habits, logs, assessment, body] = await Promise.all([
+      if (error) {
+        throw error;
+      }
+
+      const program = phaseOn(programs ?? [], on);
+
+      const [override, weekly, sessions, habits, logs, assessment, body] = await Promise.all([
         program
           ? supabase
               .from('program_schedule_overrides')
@@ -89,10 +94,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           .from('sessions')
           .select('id, status, started_at, finished_at, effort, notes')
           .eq('local_date', on)
-          .neq('status', 'discarded')
-          .order('started_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+          .neq('status', 'discarded'),
         program
           ? supabase
               .from('habits')
@@ -111,6 +113,13 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           : Promise.resolve({ data: null }),
         supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
       ]);
+
+      if (sessions.error) {
+        throw sessions.error;
+      }
+
+      // The same rule the month grid reads by, so the sheet never contradicts the dot.
+      const session = { data: sessionOfDay(sessions.data ?? []) };
 
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
 

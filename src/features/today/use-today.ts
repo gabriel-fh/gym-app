@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 
 import { resolveImagePaths, signExerciseImages } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
+import { entryOn, phaseForToday } from '@/features/phase/schedule';
 import {
   daysBetween,
   calendarWeek,
-  isoWeekday,
   localDateToday,
   type LocalDate,
 } from '@/lib/local-date';
@@ -68,10 +68,12 @@ export type Today = {
   weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
-  /** Workouts finished in this calendar week, whole or in part. */
+  /** Days of this calendar week with a workout finished, whole or in part. */
   weekDone: number;
   daysLeft: number | null;
   started: boolean;
+  /** False before the first day of the phase and after its last: nothing is owed then. */
+  inPhase: boolean;
   item: TodayItem | null;
 };
 
@@ -171,18 +173,17 @@ export function useToday(userId: string | undefined) {
     queryKey: ['today', userId, localDate],
     enabled: Boolean(userId),
     queryFn: async () => {
-      const { data: program, error } = await supabase
+      const { data: programs, error } = await supabase
         .from('programs')
         .select('id, name, phase_number, weeks, starts_on, ends_on, status, week_offset')
         .in('status', ['scheduled', 'active'])
-        .order('starts_on', { ascending: true })
-        .limit(1)
-        .maybeSingle();
+        .order('starts_on', { ascending: true });
 
       if (error) {
         throw error;
       }
 
+      const program = phaseForToday(programs ?? [], localDate);
       const dates = calendarWeek(localDate);
 
       if (!program) {
@@ -195,6 +196,7 @@ export function useToday(userId: string | undefined) {
           weekDone: 0,
           daysLeft: null,
           started: false,
+          inPhase: false,
           item: null,
         };
       }
@@ -209,20 +211,41 @@ export function useToday(userId: string | undefined) {
           })
         : null;
       const daysLeft = daysBetween(localDate, program.ends_on);
+      const inPhase = started && localDate <= program.ends_on;
 
-      const { count: weekDone } = await supabase
+      // Two workouts on one day are still one day trained.
+      const { data: doneRows, error: doneError } = await supabase
         .from('sessions')
-        .select('id', { count: 'exact', head: true })
+        .select('local_date')
         .eq('program_id', program.id)
         .in('status', ['completed', 'partial'])
         .gte('local_date', dates[0])
         .lte('local_date', dates[dates.length - 1]);
 
-      const { data: weekly } = await supabase
-        .from('program_schedule')
-        .select('weekday, kind, title, notes, program_workout_id')
-        .eq('program_id', program.id)
-        .order('weekday', { ascending: true });
+      if (doneError) {
+        throw doneError;
+      }
+
+      const weekDone = new Set((doneRows ?? []).map((row) => row.local_date)).size;
+
+      const [{ data: weekly, error: weeklyError }, { data: overrides, error: overridesError }] =
+        await Promise.all([
+          supabase
+            .from('program_schedule')
+            .select('weekday, kind, title, notes, program_workout_id')
+            .eq('program_id', program.id)
+            .order('weekday', { ascending: true }),
+          supabase
+            .from('program_schedule_overrides')
+            .select('on_date, kind, title, notes, program_workout_id')
+            .eq('program_id', program.id)
+            .gte('on_date', dates[0])
+            .lte('on_date', dates[dates.length - 1]),
+        ]);
+
+      if (weeklyError || overridesError) {
+        throw weeklyError ?? overridesError;
+      }
 
       const { data: workouts } = await supabase
         .from('program_workouts')
@@ -233,7 +256,7 @@ export function useToday(userId: string | undefined) {
       const byId = new Map((workouts ?? []).map((row) => [row.id, row]));
 
       const week: WeekDay[] = dates.map((date) => {
-        const entry = weekly?.find((row) => row.weekday === isoWeekday(date));
+        const entry = entryOn(date, weekly ?? [], overrides ?? []);
 
         return {
           date,
@@ -257,16 +280,8 @@ export function useToday(userId: string | undefined) {
             .map((entry) => entry.weekday) ?? [],
       }));
 
-      // A date can depart from the weekly pattern, so the exception wins.
-      const override = await supabase
-        .from('program_schedule_overrides')
-        .select('kind, title, notes, program_workout_id')
-        .eq('program_id', program.id)
-        .eq('on_date', localDate)
-        .maybeSingle();
-
-      const entry =
-        override.data ?? weekly?.find((row) => row.weekday === isoWeekday(localDate)) ?? null;
+      // Outside the dates of the phase nothing is owed, even if the weekday has a workout.
+      const entry = inPhase ? entryOn(localDate, weekly ?? [], overrides ?? []) : null;
 
       const item: TodayItem | null = entry
         ? {
@@ -283,9 +298,10 @@ export function useToday(userId: string | undefined) {
         week,
         weekWorkouts,
         weekNumber,
-        weekDone: weekDone ?? 0,
+        weekDone,
         daysLeft,
         started,
+        inPhase,
         item,
       };
     },
