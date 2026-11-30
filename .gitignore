@@ -58,3 +58,5 @@ supabase/.branches/
 # Par de chaves do code signing do EAS Update, que so vale com plano pago.
 keys/
 certs/
+
+.claude/settings.local.json
