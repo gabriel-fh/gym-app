@@ -1,7 +1,7 @@
 import { enqueue } from '@/lib/sync-queue';
 
 import { setsDone } from './model';
-import type { SessionDraft } from './model';
+import type { SessionDraft, SetLog } from './model';
 
 /**
  * The session as rows for the server. Nothing here talks to Supabase: it hands the
@@ -55,20 +55,37 @@ export function queueExercises(draft: SessionDraft): void {
     });
 
     for (const set of exercise.sets) {
-      enqueue('set_logs', set.id, {
-        id: set.id,
-        session_exercise_id: exercise.id,
-        set_number: set.setNumber,
-        side: set.side,
-        reps: set.reps,
-        seconds: set.seconds,
-        added_load_kg: set.addedLoadKg,
-        rir: set.rir,
-        rest_planned_seconds: set.restPlannedSeconds,
-        completed_at: set.completedAt,
-      });
+      enqueue('set_logs', set.id, setRow(exercise.id, set));
     }
   }
+}
+
+function setRow(exerciseId: string, set: SetLog): Record<string, unknown> {
+  return {
+    id: set.id,
+    session_exercise_id: exerciseId,
+    set_number: set.setNumber,
+    side: set.side,
+    reps: set.reps,
+    seconds: set.seconds,
+    added_load_kg: set.addedLoadKg,
+    rir: set.rir,
+    rest_planned_seconds: set.restPlannedSeconds,
+    completed_at: set.completedAt,
+  };
+}
+
+/**
+ * Marks an undone set as deleted on the server. The whole row travels with the mark,
+ * so a set that never left the phone lands already deleted, and the mark takes the
+ * queue slot of any copy still waiting, so nothing older can be sent after it. The
+ * server keeps a mark once set, whatever arrives later.
+ *
+ * The mark also frees the set's position: the set logged in its place is queued after
+ * it, so the server sees the old one leave before the new one arrives.
+ */
+export function queueUndoneSet(exerciseId: string, set: SetLog, at = new Date()): void {
+  enqueue('set_logs', set.id, { ...setRow(exerciseId, set), deleted_at: at.toISOString() });
 }
 
 export function queueAll(draft: SessionDraft, finished?: { status: FinishStatus } & CheckIn): void {

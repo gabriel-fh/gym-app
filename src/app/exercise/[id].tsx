@@ -375,7 +375,7 @@ export default function ExerciseScreen() {
                   size="md"
                   fullWidth={false}
                   icon="undo"
-                  onPress={() => void store.undo()}
+                  onPress={() => void store.undo(exercise.id)}
                 />
                 <Button
                   label={strings.session.skip}

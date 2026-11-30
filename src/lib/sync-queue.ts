@@ -14,7 +14,11 @@ import { appStorage, readJson, writeJson } from './storage';
 
 const QUEUE_KEY = 'sync.queue';
 
-/** The tables the app is allowed to write. Program tables are read-only here. */
+/**
+ * The tables the app is allowed to write. Program tables are read-only here. The order
+ * is the order of a flush: a row goes after the rows it points to, so the server never
+ * sees a set before the exercise it belongs to.
+ */
 export const syncTableSchema = z.enum([
   'sessions',
   'session_exercises',
@@ -80,9 +84,17 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
   }
 
   const next = [...queue];
+  const payload = { ...next[index].payload, ...operation.payload };
+
+  // A deletion mark is final, here as on the server: a later write of the same row
+  // keeps it, whatever it says.
+  if (next[index].payload.deleted_at != null) {
+    payload.deleted_at = next[index].payload.deleted_at;
+  }
+
   next[index] = {
     ...operation,
-    payload: { ...next[index].payload, ...operation.payload },
+    payload,
     queuedAt: next[index].queuedAt,
     revision: next[index].revision + 1,
   };
@@ -114,7 +126,12 @@ export function acknowledge(
   );
 }
 
-/** Operations of one table, in the order they were made. */
+/**
+ * Operations of one table, in the order they were made, and the tables parents first.
+ * Ordering by the first operation of each table instead would let a set queued ahead
+ * of its exercise (an undo mark is) go out first; the server refuses it, the flush
+ * stops there, and the exercise it waits for never leaves.
+ */
 export function groupByTable(
   queue: readonly SyncOperation[],
 ): { table: SyncTable; operations: SyncOperation[] }[] {
@@ -129,7 +146,11 @@ export function groupByTable(
     }
   }
 
-  return Array.from(groups, ([table, operations]) => ({ table, operations }));
+  const order = syncTableSchema.options;
+
+  return Array.from(groups, ([table, operations]) => ({ table, operations })).sort(
+    (a, b) => order.indexOf(a.table) - order.indexOf(b.table),
+  );
 }
 
 export function pendingCount(): number {

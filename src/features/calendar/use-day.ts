@@ -138,7 +138,8 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           const { count } = await supabase
             .from('set_logs')
             .select('id', { count: 'exact', head: true })
-            .in('session_exercise_id', ids);
+            .in('session_exercise_id', ids)
+            .is('deleted_at', null);
 
           setsDone = count ?? 0;
         }

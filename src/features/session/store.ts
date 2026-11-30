@@ -29,12 +29,13 @@ import {
   resumeExercise,
   setImage,
   skipExercise,
+  lastSetOf,
   undoLastSet,
   writeNote,
   type LogInput,
 } from './actions';
 import { sessionDraftSchema, type SessionDraft } from './model';
-import { queueAll, type CheckIn, type FinishStatus } from './persist';
+import { queueAll, queueUndoneSet, type CheckIn, type FinishStatus } from './persist';
 import { isClockImplausible, read as readRest } from './rest-timer';
 
 const DRAFT_KEY = 'session.draft';
@@ -90,21 +91,78 @@ function restore(): SessionDraft | null {
     return null;
   }
 
-  queueAll(draft);
-  return draft;
+  const kept = withoutUndone(draft);
+  if (kept !== draft) {
+    write(kept);
+  }
+
+  queueAll(kept);
+  return kept;
 }
 
 /**
- * Runs at import, before any account is known and before the first flush can send a
- * queued close: a draft whose close is already queued is dropped here, so nothing can
- * replay it after the close has left. It is the only thing done that early, and it is
- * safe for any account, since that draft is over either way.
+ * Undo queues the mark first and saves the draft second. A draft that still holds a
+ * set whose mark is queued is one the process died in between: the undo stands.
+ */
+function withoutUndone(draft: SessionDraft): SessionDraft {
+  const marked = new Set(
+    readQueue()
+      .filter((entry) => entry.table === 'set_logs' && entry.payload.deleted_at != null)
+      .map((entry) => entry.rowId),
+  );
+
+  if (marked.size === 0) {
+    return draft;
+  }
+
+  const touched = new Set<string>();
+  const exercises = draft.exercises.map((exercise) => {
+    const sets = exercise.sets.filter((set) => !marked.has(set.id));
+    if (sets.length === exercise.sets.length) return exercise;
+
+    touched.add(exercise.id);
+    return {
+      ...exercise,
+      sets,
+      status: exercise.status === 'done' ? ('pending' as const) : exercise.status,
+    };
+  });
+
+  if (touched.size === 0) {
+    return draft;
+  }
+
+  const next = { ...draft, exercises };
+  // The rest the undone set started ends with it, as it does when Undo runs through.
+  const ownRest =
+    draft.rest.status === 'running' &&
+    (draft.rest.exerciseId === null || touched.has(draft.rest.exerciseId));
+
+  return ownRest ? endRest(next) : next;
+}
+
+/**
+ * Runs at import, before any account is known and before the first flush can send
+ * what is queued. A draft whose close is already queued is dropped, so nothing can
+ * replay it after the close has left; a set whose undo mark is queued leaves the draft,
+ * so the mark cannot be sent and forgotten while the set is still on screen. Both are
+ * safe for any account: the close and the mark belong to that very draft.
  */
 function dropClosedDraft(): void {
   const draft = read();
 
-  if (draft && closedInQueue(draft.id)) {
+  if (!draft) {
+    return;
+  }
+
+  if (closedInQueue(draft.id)) {
     write(null);
+    return;
+  }
+
+  const kept = withoutUndone(draft);
+  if (kept !== draft) {
+    write(kept);
   }
 }
 
@@ -163,7 +221,8 @@ type Actions = {
   finishWarmup: () => void;
   /** Logs a set and, when the set closes, starts the rest the phase asked for. */
   completeSet: (input: Omit<LogInput, 'setId' | 'completedAt'>) => Promise<void>;
-  undo: () => Promise<void>;
+  /** Takes back the last set of one exercise, the one on screen. */
+  undo: (exerciseId: string) => Promise<void>;
   edit: (exerciseId: string, setId: string, change: Parameters<typeof editSet>[3]) => void;
   skip: (exerciseId: string, reason: string | null) => Promise<void>;
   markDone: (exerciseId: string) => Promise<void>;
@@ -385,11 +444,24 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       await settle();
     },
 
-    undo: async () => {
+    undo: async (exerciseId) => {
       const draft = get().draft;
       if (!draft) return;
 
-      commit(endRest(undoLastSet(draft)), true);
+      const undone = lastSetOf(draft, exerciseId);
+      if (!undone) return;
+
+      // A rest running for another exercise is not this set's rest, so it keeps going.
+      const next = undoLastSet(draft, exerciseId);
+      const otherRest =
+        draft.rest.status === 'running' &&
+        draft.rest.exerciseId !== null &&
+        draft.rest.exerciseId !== exerciseId;
+
+      // The mark goes first: if the process dies before the draft is saved, opening the
+      // app finds the mark and drops the set, and a mark is never overwritten in the queue.
+      queueUndoneSet(exerciseId, undone);
+      commit(otherRest ? next : endRest(next), true);
       await settle();
     },
 

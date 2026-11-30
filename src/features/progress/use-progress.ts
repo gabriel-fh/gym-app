@@ -130,7 +130,8 @@ export function useProgress(userId: string | undefined) {
           const { data: logs } = await supabase
             .from('set_logs')
             .select('session_exercise_id, reps, seconds, added_load_kg')
-            .in('session_exercise_id', ids);
+            .in('session_exercise_id', ids)
+            .is('deleted_at', null);
 
           const byId = new Map(rows.map((row) => [row.id, row]));
 
