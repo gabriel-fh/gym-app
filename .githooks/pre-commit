@@ -16,7 +16,9 @@ staged=$(git diff --cached --name-only --diff-filter=ACM | grep -v '^.githooks/p
 
 # "service_role" on its own is the name of a Postgres role and shows up in SQL and
 # docs, so only an actual key shape counts.
-patterns='sk-ant-[A-Za-z0-9_-]\{16,\}|sb_secret_[A-Za-z0-9_-]\{16,\}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJhbGciOi[A-Za-z0-9_-]\{20,\}|SERVICE_ROLE_KEY[[:space:]]*=[[:space:]]*["'\'']\?[A-Za-z0-9]'
+# grep -E reads these as extended regexes: a bounded repeat is {16,}, never \{16,\},
+# which would only match a literal brace and let every key through.
+patterns='sk-ant-[A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_-]{16,}|sbp_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJhbGciOi[A-Za-z0-9_-]{20,}|(SERVICE_ROLE_KEY|ANTHROPIC_API_KEY|AZURE_SPEECH_KEY|EXPO_TOKEN|SUPABASE_ACCESS_TOKEN)[[:space:]]*[=:][[:space:]]*["'\'']?[A-Za-z0-9]'
 
 if git diff --cached -U0 -- $staged | grep -nE "^\+.*($patterns)" >/dev/null 2>&1; then
   echo "pre-commit: possivel segredo no diff. Revise antes de commitar."
