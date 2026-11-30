@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { entryOn, phaseOn, sessionOfDay } from '@/features/phase/schedule';
 import {
   calendarMonth,
-  isoWeekday,
   localDateToday,
   monthKey,
   startOfMonth,
@@ -49,14 +49,8 @@ export type Month = {
   planned: number;
 };
 
-type ScheduleEntry = {
-  kind: Enums<'day_kind'>;
-  title: string | null;
-  program_workout_id: string | null;
-};
-
 function outcomeOf(
-  entry: ScheduleEntry | null,
+  entry: { kind: Enums<'day_kind'> } | null,
   status: Enums<'session_status'> | null,
   date: LocalDate,
   today: LocalDate,
@@ -121,12 +115,16 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
       const from = dates[0];
       const to = dates[dates.length - 1];
 
-      const { data: programs } = await supabase
+      const { data: programs, error } = await supabase
         .from('programs')
-        .select('id, starts_on, ends_on')
+        .select('id, starts_on, ends_on, status')
         .lte('starts_on', to)
         .gte('ends_on', from)
         .order('starts_on', { ascending: true });
+
+      if (error) {
+        throw error;
+      }
 
       const ids = (programs ?? []).map((row) => row.id);
 
@@ -134,13 +132,13 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         ids.length
           ? supabase
               .from('program_schedule')
-              .select('program_id, weekday, kind, title, program_workout_id')
+              .select('program_id, weekday, kind, title, notes, program_workout_id')
               .in('program_id', ids)
           : Promise.resolve({ data: [] }),
         ids.length
           ? supabase
               .from('program_schedule_overrides')
-              .select('program_id, on_date, kind, title, program_workout_id')
+              .select('program_id, on_date, kind, title, notes, program_workout_id')
               .in('program_id', ids)
               .gte('on_date', from)
               .lte('on_date', to)
@@ -150,36 +148,42 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
           : Promise.resolve({ data: [] }),
         supabase
           .from('sessions')
-          .select('local_date, status')
+          .select('local_date, status, started_at')
           .gte('local_date', from)
           .lte('local_date', to)
           .neq('status', 'discarded'),
       ]);
 
       const codes = new Map((workouts.data ?? []).map((row) => [row.id, row.code]));
-      const byDate = new Map((sessions.data ?? []).map((row) => [row.local_date, row.status]));
+      // A month read with a gap would be saved as if it were whole.
+      for (const part of [schedule, overrides, workouts, sessions]) {
+        if ('error' in part && part.error) {
+          throw part.error;
+        }
+      }
+
+      const sessionsByDate = new Map<LocalDate, NonNullable<typeof sessions.data>>();
+      for (const row of sessions.data ?? []) {
+        sessionsByDate.set(row.local_date, [...(sessionsByDate.get(row.local_date) ?? []), row]);
+      }
 
       const days: MonthDay[] = dates.map((date) => {
-        const program = (programs ?? []).find(
-          (row) => row.starts_on <= date && date <= row.ends_on,
-        );
+        const program = phaseOn(programs ?? [], date);
 
-        const weekday = isoWeekday(date);
-
-        const entry: ScheduleEntry | null = program
-          ? ((overrides.data ?? []).find(
-              (row) => row.program_id === program.id && row.on_date === date,
-            ) ??
-            (schedule.data ?? []).find(
-              (row) => row.program_id === program.id && row.weekday === weekday,
-            ) ??
-            null)
+        const entry = program
+          ? entryOn(
+              date,
+              (schedule.data ?? []).filter((row) => row.program_id === program.id),
+              (overrides.data ?? []).filter((row) => row.program_id === program.id),
+            )
           : null;
+
+        const session = sessionOfDay(sessionsByDate.get(date) ?? []);
 
         return {
           date,
           inMonth: date.slice(0, 7) === first.slice(0, 7),
-          outcome: outcomeOf(entry, byDate.get(date) ?? null, date, today),
+          outcome: outcomeOf(entry, session?.status ?? null, date, today),
           isToday: date === today,
           kind: entry?.kind ?? null,
           code: entry?.program_workout_id ? (codes.get(entry.program_workout_id) ?? null) : null,

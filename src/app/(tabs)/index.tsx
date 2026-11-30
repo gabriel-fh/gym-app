@@ -1,8 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useNetInfo } from '@react-native-community/netinfo';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
@@ -17,7 +18,11 @@ import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
 import { weeksWord } from '@/features/phase/label';
 import { useProposed } from '@/features/phase/use-proposed';
-import { loadSessionDraft } from '@/features/session/load-workout';
+import {
+  loadSessionDraft,
+  prefetchPrescriptions,
+  PrescriptionUnavailableError,
+} from '@/features/session/load-workout';
 import { useSessionStore } from '@/features/session/store';
 import { parseSettings } from '@/features/settings/settings';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
@@ -98,6 +103,18 @@ export default function TodayScreen() {
 
   const data = today.data;
   const workout = data?.item?.workout ?? null;
+  const net = useNetInfo();
+  const offline = net.isConnected === false || net.isInternetReachable === false;
+  const userId = session?.user.id;
+  const weekIds = data?.weekWorkouts.map((entry) => entry.id).join(',') ?? '';
+
+  // Every workout of the week is saved on the phone while there is a network, so the
+  // one that starts in a gym without signal is already here.
+  useEffect(() => {
+    if (userId && weekIds && !offline) {
+      prefetchPrescriptions(userId, weekIds.split(','));
+    }
+  }, [userId, weekIds, offline]);
 
   const days: DayCell[] =
     data?.week.map((day) => {
@@ -179,8 +196,13 @@ export default function TodayScreen() {
       if (useSessionStore.getState().draft) {
         router.push('/session');
       }
-    } catch {
-      Alert.alert(strings.errors.title, strings.errors.unexpected);
+    } catch (error) {
+      Alert.alert(
+        strings.errors.title,
+        error instanceof PrescriptionUnavailableError
+          ? strings.today.startOffline
+          : strings.errors.unexpected,
+      );
     } finally {
       setStarting(false);
     }
@@ -215,11 +237,35 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
+      {data && (offline || today.isError) ? (
+        <Caption>
+          {strings.today.cached.replace('%s', format(new Date(today.dataUpdatedAt), 'HH:mm'))}
+        </Caption>
+      ) : null}
+
       {today.isLoading ? (
         <View className="gap-6">
           <View className="h-20 rounded-lg bg-surface" />
           <View className="h-72 rounded-lg bg-surface" />
         </View>
+      ) : !data && (offline || today.fetchStatus === 'paused') ? (
+        <Card>
+          <IconBadge name="cloud-off-outline" size={52} />
+          <Headline>{strings.today.offlineTitle}</Headline>
+          <Muted>{strings.today.offlineBody}</Muted>
+        </Card>
+      ) : !data && today.isError ? (
+        <Card>
+          <IconBadge name="alert-circle-outline" size={52} />
+          <Headline>{strings.today.errorTitle}</Headline>
+          <Muted>{strings.today.errorBody}</Muted>
+          <Button
+            label={strings.today.retry}
+            icon="refresh"
+            variant="secondary"
+            onPress={() => void today.refetch()}
+          />
+        </Card>
       ) : !data?.program ? (
         <Card>
           <IconBadge name="calendar-blank-outline" size={52} />
@@ -294,7 +340,7 @@ export default function TodayScreen() {
 
                     {workout.exercises.length > 3 ? (
                       <Caption className="pl-[62px]">
-                        {`mais ${workout.exercises.length - 3}`}
+                        {strings.today.more.replace('%s', String(workout.exercises.length - 3))}
                       </Caption>
                     ) : null}
                   </View>
@@ -308,6 +354,27 @@ export default function TodayScreen() {
                     />
                   </View>
                 </>
+              ) : !data.inPhase ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/phase')}
+                  className="flex-row items-center gap-4 active:opacity-70"
+                >
+                  <IconBadge name="flag-outline" size={46} />
+                  <View className="flex-1 gap-0.5">
+                    <Headline>
+                      {data.started ? strings.today.phaseOverTitle : strings.today.notStartedTitle}
+                    </Headline>
+                    <Caption>
+                      {data.started
+                        ? strings.today.phaseOverBody
+                        : strings.today.notStartedBody.replace(
+                            '%s',
+                            format(fromLocalDate(data.program.starts_on), 'dd/MM'),
+                          )}
+                    </Caption>
+                  </View>
+                </Pressable>
               ) : (
                 <View className="flex-row items-center gap-4">
                   <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} />

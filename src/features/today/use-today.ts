@@ -2,13 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { resolveImagePaths, signExerciseImages } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
-import {
-  daysBetween,
-  calendarWeek,
-  isoWeekday,
-  localDateToday,
-  type LocalDate,
-} from '@/lib/local-date';
+import { entryOn, phaseForToday } from '@/features/phase/schedule';
+import { calendarWeek, daysBetween, localDateToday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums, Tables } from '@/types/database';
 
@@ -68,11 +63,38 @@ export type Today = {
   weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
-  /** Workouts finished in this calendar week, whole or in part. */
+  /** Days of this calendar week with a workout finished, whole or in part. */
   weekDone: number;
   daysLeft: number | null;
   started: boolean;
+  /** False before the first day of the phase and after its last: nothing is owed then. */
+  inPhase: boolean;
   item: TodayItem | null;
+};
+
+type ScheduleRow = {
+  program_id: string;
+  weekday: number;
+  kind: Enums<'day_kind'>;
+  title: string | null;
+  notes: string | null;
+  program_workout_id: string | null;
+};
+
+type OverrideRow = Omit<ScheduleRow, 'weekday'> & { on_date: LocalDate };
+
+/**
+ * Everything Hoje needs, for every open phase, with no date in it. The day is worked out
+ * on the phone from this, so the copy saved on Monday still answers on Tuesday in a gym
+ * without signal, and the week after too.
+ */
+export type TodayPlan = {
+  programs: Program[];
+  schedule: ScheduleRow[];
+  overrides: OverrideRow[];
+  workouts: (Workout & { programId: string })[];
+  /** The days each phase has a workout finished on, whole or in part. */
+  doneDates: { programId: string; localDate: LocalDate }[];
 };
 
 function describe(row: {
@@ -107,56 +129,203 @@ function describe(row: {
   return `${sets} · ${target}`;
 }
 
-async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
-  if (!workoutId) {
-    return null;
+/** One read of the plan. Any part that fails fails the whole, so a gap never gets saved. */
+async function fetchPlan(): Promise<TodayPlan> {
+  const { data: programs, error } = await supabase
+    .from('programs')
+    .select('id, name, phase_number, weeks, starts_on, ends_on, status, week_offset')
+    .in('status', ['scheduled', 'active'])
+    .order('starts_on', { ascending: true });
+
+  if (error) {
+    throw error;
   }
 
-  const [workout, exercises] = await Promise.all([
+  const ids = (programs ?? []).map((row) => row.id);
+
+  if (ids.length === 0) {
+    return { programs: [], schedule: [], overrides: [], workouts: [], doneDates: [] };
+  }
+
+  const [schedule, overrides, workouts, sessions] = await Promise.all([
+    supabase
+      .from('program_schedule')
+      .select('program_id, weekday, kind, title, notes, program_workout_id')
+      .in('program_id', ids)
+      .order('weekday', { ascending: true }),
+    supabase
+      .from('program_schedule_overrides')
+      .select('program_id, on_date, kind, title, notes, program_workout_id')
+      .in('program_id', ids),
     supabase
       .from('program_workouts')
-      .select('id, code, name, focus, estimated_minutes')
-      .eq('id', workoutId)
-      .maybeSingle(),
-    supabase
-      .from('program_workout_exercises')
-      .select(
-        'id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, exercises(id, name, image_path)',
-      )
-      .eq('program_workout_id', workoutId)
+      .select('id, program_id, code, name, focus, estimated_minutes')
+      .in('program_id', ids)
       .order('position', { ascending: true }),
+    supabase
+      .from('sessions')
+      .select('program_id, local_date')
+      .in('program_id', ids)
+      .in('status', ['completed', 'partial']),
   ]);
 
-  if (!workout.data) {
-    return null;
+  const failed = schedule.error ?? overrides.error ?? workouts.error ?? sessions.error;
+  if (failed) {
+    throw failed;
   }
 
-  const rows = exercises.data ?? [];
+  const workoutIds = (workouts.data ?? []).map((row) => row.id);
+
+  const { data: exercises, error: exercisesError } = workoutIds.length
+    ? await supabase
+        .from('program_workout_exercises')
+        .select(
+          'id, program_workout_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, exercises(id, name, image_path)',
+        )
+        .in('program_workout_id', workoutIds)
+        .order('position', { ascending: true })
+    : { data: [], error: null };
+
+  if (exercisesError) {
+    throw exercisesError;
+  }
+
+  const rows = exercises ?? [];
   const paths = await resolveImagePaths(
     rows.flatMap((row) =>
       row.exercises ? [{ exerciseId: row.exercises.id, imagePath: row.exercises.image_path }] : [],
     ),
   );
-
   const signed = await signExerciseImages(
     rows.map((row) => (row.exercises ? (paths[row.exercises.id] ?? null) : null)),
   );
 
   return {
-    id: workout.data.id,
-    code: workout.data.code,
-    name: workout.data.name,
-    focus: workout.data.focus,
-    estimatedMinutes: workout.data.estimated_minutes,
-    exercises: rows.map((row) => ({
-      id: row.id,
-      name: row.exercises?.name ?? '',
-      imageUrl:
-        row.exercises && paths[row.exercises.id]
-          ? (signed[paths[row.exercises.id] as string] ?? null)
-          : null,
-      prescription: describe(row),
+    programs: programs ?? [],
+    schedule: schedule.data ?? [],
+    overrides: overrides.data ?? [],
+    workouts: (workouts.data ?? []).map((workout) => ({
+      id: workout.id,
+      programId: workout.program_id,
+      code: workout.code,
+      name: workout.name,
+      focus: workout.focus,
+      estimatedMinutes: workout.estimated_minutes,
+      exercises: rows
+        .filter((row) => row.program_workout_id === workout.id)
+        .map((row) => ({
+          id: row.id,
+          name: row.exercises?.name ?? '',
+          imageUrl:
+            row.exercises && paths[row.exercises.id]
+              ? (signed[paths[row.exercises.id] as string] ?? null)
+              : null,
+          prescription: describe(row),
+        })),
     })),
+    doneDates: (sessions.data ?? []).flatMap((row) =>
+      row.program_id ? [{ programId: row.program_id, localDate: row.local_date }] : [],
+    ),
+  };
+}
+
+/** What the plan asks of one date. Pure, so any day can be read from the same saved plan. */
+export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
+  const program = phaseForToday(plan.programs, localDate);
+  const dates = calendarWeek(localDate);
+
+  if (!program) {
+    return {
+      localDate,
+      program: null,
+      week: dates.map((date) => ({ date, kind: 'rest', code: null })),
+      weekWorkouts: [],
+      weekNumber: null,
+      weekDone: 0,
+      daysLeft: null,
+      started: false,
+      inPhase: false,
+      item: null,
+    };
+  }
+
+  const elapsed = daysBetween(program.starts_on, localDate);
+  const started = elapsed >= 0;
+  const weekNumber = started
+    ? weekInForce({ elapsedDays: elapsed, weeks: program.weeks, weekOffset: program.week_offset })
+    : null;
+  const inPhase = started && localDate <= program.ends_on;
+
+  const weekly = plan.schedule.filter((row) => row.program_id === program.id);
+  const overrides = plan.overrides.filter((row) => row.program_id === program.id);
+  const workouts = plan.workouts.filter((row) => row.programId === program.id);
+  const byId = new Map(workouts.map((row) => [row.id, row]));
+
+  // Two workouts on one day are still one day trained.
+  const weekDone = new Set(
+    plan.doneDates
+      .filter(
+        (row) =>
+          row.programId === program.id &&
+          row.localDate >= dates[0] &&
+          row.localDate <= dates[dates.length - 1],
+      )
+      .map((row) => row.localDate),
+  ).size;
+
+  const week: WeekDay[] = dates.map((date) => {
+    const entry = entryOn(date, weekly, overrides);
+
+    return {
+      date,
+      kind: entry?.kind ?? 'rest',
+      code: entry?.program_workout_id ? (byId.get(entry.program_workout_id)?.code ?? null) : null,
+    };
+  });
+
+  const weekWorkouts: WeekWorkout[] = workouts.map((row) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    focus: row.focus,
+    estimatedMinutes: row.estimatedMinutes,
+    exerciseCount: row.exercises.length,
+    weekdays: weekly
+      .filter((entry) => entry.program_workout_id === row.id)
+      .map((entry) => entry.weekday),
+  }));
+
+  // Outside the dates of the phase nothing is owed, even if the weekday has a workout.
+  const entry = inPhase ? entryOn(localDate, weekly, overrides) : null;
+  const workout = entry?.program_workout_id ? (byId.get(entry.program_workout_id) ?? null) : null;
+
+  return {
+    localDate,
+    program,
+    week,
+    weekWorkouts,
+    weekNumber,
+    weekDone,
+    daysLeft: daysBetween(localDate, program.ends_on),
+    started,
+    inPhase,
+    item: entry
+      ? {
+          kind: entry.kind,
+          title: entry.title,
+          notes: entry.notes,
+          workout: workout
+            ? {
+                id: workout.id,
+                code: workout.code,
+                name: workout.name,
+                focus: workout.focus,
+                estimatedMinutes: workout.estimatedMinutes,
+                exercises: workout.exercises,
+              }
+            : null,
+        }
+      : null,
   };
 }
 
@@ -167,127 +336,10 @@ async function loadWorkout(workoutId: string | null): Promise<Workout | null> {
 export function useToday(userId: string | undefined) {
   const localDate = localDateToday();
 
-  return useQuery<Today>({
-    queryKey: ['today', userId, localDate],
+  return useQuery<TodayPlan, Error, Today>({
+    queryKey: ['today', userId],
     enabled: Boolean(userId),
-    queryFn: async () => {
-      const { data: program, error } = await supabase
-        .from('programs')
-        .select('id, name, phase_number, weeks, starts_on, ends_on, status, week_offset')
-        .in('status', ['scheduled', 'active'])
-        .order('starts_on', { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (error) {
-        throw error;
-      }
-
-      const dates = calendarWeek(localDate);
-
-      if (!program) {
-        return {
-          localDate,
-          program: null,
-          week: dates.map((date) => ({ date, kind: 'rest' as Enums<'day_kind'>, code: null })),
-          weekWorkouts: [],
-          weekNumber: null,
-          weekDone: 0,
-          daysLeft: null,
-          started: false,
-          item: null,
-        };
-      }
-
-      const elapsed = daysBetween(program.starts_on, localDate);
-      const started = elapsed >= 0;
-      const weekNumber = started
-        ? weekInForce({
-            elapsedDays: elapsed,
-            weeks: program.weeks,
-            weekOffset: program.week_offset,
-          })
-        : null;
-      const daysLeft = daysBetween(localDate, program.ends_on);
-
-      const { count: weekDone } = await supabase
-        .from('sessions')
-        .select('id', { count: 'exact', head: true })
-        .eq('program_id', program.id)
-        .in('status', ['completed', 'partial'])
-        .gte('local_date', dates[0])
-        .lte('local_date', dates[dates.length - 1]);
-
-      const { data: weekly } = await supabase
-        .from('program_schedule')
-        .select('weekday, kind, title, notes, program_workout_id')
-        .eq('program_id', program.id)
-        .order('weekday', { ascending: true });
-
-      const { data: workouts } = await supabase
-        .from('program_workouts')
-        .select('id, code, name, focus, estimated_minutes, program_workout_exercises(count)')
-        .eq('program_id', program.id)
-        .order('position', { ascending: true });
-
-      const byId = new Map((workouts ?? []).map((row) => [row.id, row]));
-
-      const week: WeekDay[] = dates.map((date) => {
-        const entry = weekly?.find((row) => row.weekday === isoWeekday(date));
-
-        return {
-          date,
-          kind: entry?.kind ?? ('rest' as Enums<'day_kind'>),
-          code: entry?.program_workout_id
-            ? (byId.get(entry.program_workout_id)?.code ?? null)
-            : null,
-        };
-      });
-
-      const weekWorkouts: WeekWorkout[] = (workouts ?? []).map((row) => ({
-        id: row.id,
-        code: row.code,
-        name: row.name,
-        focus: row.focus,
-        estimatedMinutes: row.estimated_minutes,
-        exerciseCount: row.program_workout_exercises?.[0]?.count ?? 0,
-        weekdays:
-          weekly
-            ?.filter((entry) => entry.program_workout_id === row.id)
-            .map((entry) => entry.weekday) ?? [],
-      }));
-
-      // A date can depart from the weekly pattern, so the exception wins.
-      const override = await supabase
-        .from('program_schedule_overrides')
-        .select('kind, title, notes, program_workout_id')
-        .eq('program_id', program.id)
-        .eq('on_date', localDate)
-        .maybeSingle();
-
-      const entry =
-        override.data ?? weekly?.find((row) => row.weekday === isoWeekday(localDate)) ?? null;
-
-      const item: TodayItem | null = entry
-        ? {
-            kind: entry.kind,
-            title: entry.title,
-            notes: entry.notes,
-            workout: await loadWorkout(entry.program_workout_id),
-          }
-        : null;
-
-      return {
-        localDate,
-        program,
-        week,
-        weekWorkouts,
-        weekNumber,
-        weekDone: weekDone ?? 0,
-        daysLeft,
-        started,
-        item,
-      };
-    },
+    queryFn: fetchPlan,
+    select: (plan) => buildToday(plan, localDate),
   });
 }

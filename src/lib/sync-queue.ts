@@ -49,6 +49,18 @@ export const operationSchema = z.object({
    * Operations queued before this field existed read as 0.
    */
   revision: z.number().int().nonnegative().default(0),
+  /**
+   * Set when the server refused this revision for good, for a reason sending it again
+   * will not change. The row stays on the phone and in sight, but no longer holds up
+   * the rows behind it. Writing the row again clears it.
+   */
+  failed: z.object({ message: z.string(), code: z.string().nullable(), at: z.number() }).optional(),
+  /**
+   * The account that made the write. Only that account sends it, so a row of mine never
+   * goes out under someone else's credentials. Operations from before this field have
+   * none and go with whoever is signed in, as they always did.
+   */
+  owner: z.string().optional(),
 });
 
 export type SyncOperation = z.infer<typeof operationSchema>;
@@ -61,8 +73,76 @@ const queueSchema = z.array(z.unknown()).transform((entries) =>
   }),
 );
 
+/**
+ * A write from before owners were recorded names its account in the row itself, or
+ * hangs from a parent that does: an exercise from its session, a set from its exercise.
+ * That is who it belongs to, whoever is signed in now. A row whose parent already left
+ * the queue stays without an owner: no account takes it, and a refusal of it is never
+ * written down as final, so the account it belongs to still sends it.
+ */
+function withKnownOwners(queue: SyncOperation[]): SyncOperation[] {
+  const owners = new Map<string, string>();
+  const named = (queued: SyncOperation) =>
+    typeof queued.payload.user_id === 'string' ? queued.payload.user_id : undefined;
+  const parent = (queued: SyncOperation) => {
+    const id =
+      queued.table === 'session_exercises'
+        ? queued.payload.session_id
+        : queued.table === 'set_logs'
+          ? queued.payload.session_exercise_id
+          : undefined;
+    return typeof id === 'string' ? owners.get(id) : undefined;
+  };
+
+  // Parents come first in the order of the tables, but a pass per level is cheap and
+  // does not rely on it.
+  let resolved = queue;
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const queued of resolved) {
+      const known = queued.owner ?? named(queued);
+      if (known) {
+        owners.set(queued.rowId, known);
+      }
+    }
+    resolved = resolved.map((queued) => {
+      if (queued.owner !== undefined) {
+        return queued;
+      }
+      const known = named(queued) ?? parent(queued);
+      return known ? { ...queued, owner: known } : queued;
+    });
+  }
+
+  return resolved;
+}
+
 export function readQueue(): SyncOperation[] {
-  return readJson(appStorage, QUEUE_KEY, queueSchema) ?? [];
+  return withKnownOwners(readJson(appStorage, QUEUE_KEY, queueSchema) ?? []);
+}
+
+let owner: string | null = null;
+
+/** Who is signed in. Set by the session, read by every write and every flush. */
+export function setQueueOwner(userId: string | null): void {
+  owner = userId;
+}
+
+export function queueOwner(): string | null {
+  return owner;
+}
+
+/** The operations the signed-in account may send and should see counted. */
+export function ownQueue(queue: readonly SyncOperation[] = readQueue()): SyncOperation[] {
+  return queue.filter((queued) => queued.owner === undefined || queued.owner === owner);
+}
+
+/** Two writes are of the same row only within one account. A day is a key for each of us. */
+function sameRow(a: SyncOperation, b: SyncOperation): boolean {
+  return (
+    a.table === b.table &&
+    a.rowId === b.rowId &&
+    (a.owner === undefined || b.owner === undefined || a.owner === b.owner)
+  );
 }
 
 function writeQueue(queue: SyncOperation[]): void {
@@ -75,9 +155,7 @@ function writeQueue(queue: SyncOperation[]): void {
  * matters and its position is where the reader expects it.
  */
 export function merge(queue: readonly SyncOperation[], operation: SyncOperation): SyncOperation[] {
-  const index = queue.findIndex(
-    (queued) => queued.table === operation.table && queued.rowId === operation.rowId,
-  );
+  const index = queue.findIndex((queued) => sameRow(queued, operation));
 
   if (index === -1) {
     return [...queue, operation];
@@ -94,6 +172,7 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
 
   next[index] = {
     ...operation,
+    owner: operation.owner ?? next[index].owner,
     payload,
     queuedAt: next[index].queuedAt,
     revision: next[index].revision + 1,
@@ -102,28 +181,86 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
   return next;
 }
 
+type Listener = () => void;
+
+const listeners = new Set<Listener>();
+
+/** Called after every write to the queue, so whoever sends it can send it now. */
+export function onEnqueue(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function enqueue(table: SyncTable, rowId: string, payload: Record<string, unknown>): void {
-  writeQueue(merge(readQueue(), { table, rowId, payload, queuedAt: Date.now(), revision: 1 }));
+  writeQueue(
+    merge(readQueue(), {
+      table,
+      rowId,
+      payload,
+      queuedAt: Date.now(),
+      revision: 1,
+      ...(owner ? { owner } : {}),
+    }),
+  );
+
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+type Revision = { table: SyncTable; rowId: string; revision: number; owner?: string };
+
+function revisionKey(entry: Revision): string {
+  return `${entry.owner ?? ''}:${entry.table}:${entry.rowId}:${entry.revision}`;
+}
+
+/**
+ * Sets aside the revisions the server refused for good. A newer revision of the same
+ * row is an edit made after the refusal and is left to be sent.
+ */
+export function markFailed(
+  refused: readonly (Revision & { message: string; code: string | null })[],
+  at = Date.now(),
+): void {
+  if (refused.length === 0) {
+    return;
+  }
+
+  const byKey = new Map(refused.map((entry) => [revisionKey(entry), entry]));
+
+  writeQueue(
+    readQueue().map((queued) => {
+      const entry = byKey.get(revisionKey(queued));
+      return entry
+        ? { ...queued, failed: { message: entry.message, code: entry.code, at } }
+        : queued;
+    }),
+  );
+}
+
+/** Puts every refused row back in line, for when I ask to try again. */
+export function clearFailures(): void {
+  writeQueue(readQueue().map(({ failed: _failed, ...queued }) => queued));
+}
+
+export function failedCount(): number {
+  return ownQueue().filter((queued) => queued.failed).length;
 }
 
 /**
  * Drops the operations the server has accepted, by table, row and revision. A row
  * written again after it was sent has a newer revision and waits for the next flush.
  */
-export function acknowledge(
-  done: readonly { table: SyncTable; rowId: string; revision: number }[],
-): void {
+export function acknowledge(done: readonly Revision[]): void {
   if (done.length === 0) {
     return;
   }
 
-  const accepted = new Set(done.map((entry) => `${entry.table}:${entry.rowId}:${entry.revision}`));
+  const accepted = new Set(done.map(revisionKey));
 
-  writeQueue(
-    readQueue().filter(
-      (queued) => !accepted.has(`${queued.table}:${queued.rowId}:${queued.revision}`),
-    ),
-  );
+  writeQueue(readQueue().filter((queued) => !accepted.has(revisionKey(queued))));
 }
 
 /**
@@ -154,7 +291,7 @@ export function groupByTable(
 }
 
 export function pendingCount(): number {
-  return readQueue().length;
+  return ownQueue().length;
 }
 
 export function clearQueue(): void {
