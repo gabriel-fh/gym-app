@@ -9,19 +9,31 @@ export type CoachMessage = {
   at: string;
 };
 
-/** The conversation so far, oldest first, the way a chat reads. */
+/** How many of the latest messages the screen holds. */
+const HISTORY = 200;
+
+/**
+ * The conversation so far, oldest first, the way a chat reads. The read takes the newest
+ * ones and turns them around: taking the oldest would freeze the screen on the first two
+ * hundred messages and hide every new one after that.
+ */
 export function useCoach(userId: string | undefined) {
   return useQuery<CoachMessage[]>({
     queryKey: ['coach', userId],
     enabled: Boolean(userId),
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('coach_messages')
         .select('id, role, content, created_at')
-        .order('created_at', { ascending: true })
-        .limit(200);
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(HISTORY);
 
-      return (data ?? []).map((row) => ({
+      if (error) {
+        throw error;
+      }
+
+      return [...(data ?? [])].reverse().map((row) => ({
         id: row.id,
         role: row.role,
         content: row.content,

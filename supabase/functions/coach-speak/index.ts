@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import { CORS, json } from '../_shared/claude.ts';
+import { CORS, bookCall, json, releaseUsage } from '../_shared/claude.ts';
 
 /**
  * Characters a month. Azure's free tier gives 500k and the free account never bills on
@@ -28,24 +28,6 @@ function escapeXml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
-}
-
-/** What the month has spent so far, in characters. */
-async function spentThisMonth(
-  admin: ReturnType<typeof createClient>,
-  userId: string,
-): Promise<number> {
-  const since = new Date();
-  since.setDate(1);
-  since.setHours(0, 0, 0, 0);
-
-  const { data } = await admin
-    .from('tts_usage')
-    .select('chars')
-    .eq('user_id', userId)
-    .gte('created_at', since.toISOString());
-
-  return (data ?? []).reduce((total, row) => total + Number(row.chars), 0);
 }
 
 Deno.serve(async (request) => {
@@ -96,47 +78,50 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  const spent = await spentThisMonth(admin, user.id);
-
-  if (spent + text.length > monthlyChars()) {
-    return json({ error: 'o limite de voz do mês acabou', code: 'budget' }, 429);
-  }
-
   const voice = voiceName();
+
+  // Booked before the voice is asked, then the month is read with it in: the characters
+  // are known up front, so the booking is the real number.
+  const booked = await bookCall(
+    admin,
+    'tts_usage',
+    { user_id: user.id, message_id: messageId, voice },
+    { column: 'chars', amount: text.length, ceiling: monthlyChars() },
+  );
+
+  if ('refused' in booked) {
+    return booked.refused === 'budget'
+      ? json({ error: 'o limite de voz do mês acabou', code: 'budget' }, 429)
+      : json(
+          { error: 'não deu para conferir o limite de voz. Tente de novo.', code: 'balance' },
+          503,
+        );
+  }
 
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">` +
     `<voice name="${voice}">${escapeXml(text)}</voice></speak>`;
 
-  const answer = await fetch(
-    `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
-    {
-      method: 'POST',
-      headers: {
-        'Ocp-Apim-Subscription-Key': key,
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-        'User-Agent': 'gym-app',
-      },
-      body: ssml,
+  const answer = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': key,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      'User-Agent': 'gym-app',
     },
-  );
+    body: ssml,
+  });
 
   if (!answer.ok) {
     const detail = await answer.text().catch(() => '');
     console.error('azure tts', answer.status, detail.slice(0, 300));
+    await releaseUsage(admin, 'tts_usage', booked.id);
 
     return json({ error: 'a voz não respondeu', code: 'upstream' }, 502);
   }
 
   const audio = await answer.arrayBuffer();
-
-  await admin.from('tts_usage').insert({
-    user_id: user.id,
-    message_id: messageId,
-    voice,
-    chars: text.length,
-  });
 
   return new Response(audio, {
     headers: { ...CORS, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },

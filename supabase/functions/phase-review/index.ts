@@ -7,7 +7,12 @@ import {
   modelFor,
   monthlyBudget,
   priceOf,
-  spentThisMonth,
+  BALANCE_UNKNOWN,
+  bookCall,
+  ceilingCost,
+  refusedByApi,
+  releaseUsage,
+  settleUsage,
 } from '../_shared/claude.ts';
 import { trainingContext } from '../_shared/context.ts';
 
@@ -16,6 +21,9 @@ import { trainingContext } from '../_shared/context.ts';
  * the app when the phase closes and stored with it. What the model adds is the reading
  * of those numbers and what to change next.
  */
+/** The longest verdict, thinking included. It also prices the booking. */
+const MAX_OUTPUT = 4000;
+
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -96,16 +104,12 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  const budget = monthlyBudget();
-
-  if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
-    return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
-  }
-
-  await admin.from('phase_reviews').upsert(
-    { user_id: user.id, program_id: programId, status: 'running', error: null },
-    { onConflict: 'user_id,program_id' },
-  );
+  await admin
+    .from('phase_reviews')
+    .upsert(
+      { user_id: user.id, program_id: programId, status: 'running', error: null },
+      { onConflict: 'user_id,program_id' },
+    );
 
   let anthropic;
 
@@ -121,29 +125,62 @@ Deno.serve(async (request) => {
     return json({ error: 'a avaliação ainda não tem chave configurada' }, 503);
   }
 
+  let booking: string | null = null;
+  let answered = false;
+
+  const failWith = async (message: string, body: unknown, status: number) => {
+    await admin
+      .from('phase_reviews')
+      .update({ status: 'error', error: message })
+      .eq('user_id', user.id)
+      .eq('program_id', programId);
+
+    return json(body, status);
+  };
+
   try {
     const context = await trainingContext(db, user.id);
+    const prompt = [
+      'Relatório da fase, calculado pelo app:',
+      JSON.stringify(report.report),
+      report.user_comments ? `O que ele escreveu: ${report.user_comments}` : '',
+      'Contexto do treino:',
+      context,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const booked = await bookCall(
+      admin,
+      'ai_usage',
+      { user_id: user.id, function: 'phase-review', model: modelFor('review') },
+      {
+        column: 'cost_usd',
+        amount: ceilingCost([SYSTEM, JSON.stringify(SCHEMA), prompt].join('\n'), MAX_OUTPUT),
+        ceiling: monthlyBudget(),
+      },
+    );
+
+    if ('refused' in booked) {
+      return booked.refused === 'budget'
+        ? await failWith(
+            'teto do mês',
+            { error: 'o teto de gasto do mês com a IA foi atingido' },
+            429,
+          )
+        : await failWith('saldo não conferido', BALANCE_UNKNOWN, 503);
+    }
+
+    booking = booked.id;
 
     const response = await anthropic.messages.create({
       model: modelFor('review'),
-      max_tokens: 4000,
+      max_tokens: MAX_OUTPUT,
       system: SYSTEM,
       output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [
-        {
-          role: 'user',
-          content: [
-            'Relatório da fase, calculado pelo app:',
-            JSON.stringify(report.report),
-            report.user_comments ? `O que ele escreveu: ${report.user_comments}` : '',
-            'Contexto do treino:',
-            context,
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
-        },
-      ],
+      messages: [{ role: 'user', content: prompt }],
     });
+    answered = true;
 
     const text = response.content
       .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
@@ -176,10 +213,7 @@ Deno.serve(async (request) => {
       .eq('user_id', user.id)
       .eq('program_id', programId);
 
-    await admin.from('ai_usage').insert({
-      user_id: user.id,
-      function: 'phase-review',
-      model: modelFor('review'),
+    await settleUsage(admin, 'ai_usage', booking, {
       input_tokens: usage.inputTokens,
       output_tokens: usage.outputTokens,
       cache_read_tokens: usage.cacheReadTokens,
@@ -190,6 +224,10 @@ Deno.serve(async (request) => {
     return json({ summary, review });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'falhou';
+
+    if (booking && !answered && refusedByApi(error)) {
+      await releaseUsage(admin, 'ai_usage', booking);
+    }
 
     await admin
       .from('phase_reviews')
