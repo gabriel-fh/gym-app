@@ -188,6 +188,44 @@ describe('buildToday', () => {
     expect(wednesday.weekWorkouts.find((entry) => entry.id === 'a')?.upcoming).toBe('2026-12-07');
   });
 
+  it('writes the rest of the week the date falls in', () => {
+    const target = {
+      sets: 3,
+      reps_min: 8,
+      reps_max: 8,
+      seconds_min: null,
+      seconds_max: null,
+      rir_target: null,
+      rest_seconds: 90,
+    };
+    const weekly: TodayPlan = {
+      ...plan,
+      workouts: [
+        {
+          ...workout('a', 'A'),
+          exercises: [{ id: 'a-1', name: 'Barra', imageUrl: null, prescription: '', target }],
+        },
+        workout('b', 'B'),
+      ],
+      weekOverrides: [
+        {
+          program_workout_exercise_id: 'a-1',
+          week_number: 3,
+          sets: null,
+          reps_min: null,
+          reps_max: null,
+          seconds_min: null,
+          seconds_max: null,
+          rir_target: null,
+          rest_seconds: 150,
+        },
+      ],
+    };
+
+    expect(workoutOn(weekly, 'a', '2026-11-30')?.exercises[0]?.restSeconds).toBe(90);
+    expect(workoutOn(weekly, 'a', '2026-12-07')?.exercises[0]?.restSeconds).toBe(150);
+  });
+
   it('keeps the written prescription of a plan saved before targets were kept', () => {
     expect(workoutOn(plan, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
       '5 séries · 3 reps',

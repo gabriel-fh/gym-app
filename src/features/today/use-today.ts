@@ -21,12 +21,12 @@ type Program = Pick<
 
 export type PlannedExercise = {
   id: string;
-  /** The movement in the catalog. Absent from plans saved before it was kept. */
-  exerciseId?: string;
   name: string;
   imageUrl: string | null;
   /** Already written the way the card shows it: "5 x 2" or "3 x 30 a 60 s". */
   prescription: string;
+  /** The rest of that day's week. Absent from plans saved before it was kept. */
+  restSeconds?: number | null;
 };
 
 type Workout = {
@@ -46,6 +46,8 @@ type TargetRow = {
   seconds_min: number | null;
   seconds_max: number | null;
   rir_target: number | null;
+  /** Absent from plans saved before it was kept. */
+  rest_seconds?: number | null;
 };
 
 type WeekOverrideRow = TargetRow & {
@@ -233,7 +235,7 @@ async function fetchPlan(): Promise<TodayPlan> {
     ? await supabase
         .from('program_workout_exercises')
         .select(
-          'id, program_workout_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, exercises(id, name, image_path)',
+          'id, program_workout_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, rest_seconds, exercises(id, name, image_path)',
         )
         .in('program_workout_id', workoutIds)
         .order('position', { ascending: true })
@@ -249,7 +251,7 @@ async function fetchPlan(): Promise<TodayPlan> {
     ? await supabase
         .from('program_week_overrides')
         .select(
-          'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target',
+          'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target, rest_seconds',
         )
         .in(
           'program_workout_exercise_id',
@@ -284,7 +286,6 @@ async function fetchPlan(): Promise<TodayPlan> {
         .filter((row) => row.program_workout_id === workout.id)
         .map((row) => ({
           id: row.id,
-          exerciseId: row.exercises?.id,
           name: row.exercises?.name ?? '',
           imageUrl:
             row.exercises && paths[row.exercises.id]
@@ -298,6 +299,7 @@ async function fetchPlan(): Promise<TodayPlan> {
             seconds_min: row.seconds_min,
             seconds_max: row.seconds_max,
             rir_target: row.rir_target,
+            rest_seconds: row.rest_seconds,
           },
         })),
     })),
@@ -352,6 +354,7 @@ function writtenFor(
         seconds_max: pick('seconds_max'),
         rir_target: pick('rir_target'),
       }),
+      restSeconds: change?.rest_seconds ?? target.rest_seconds ?? null,
     };
   });
 }

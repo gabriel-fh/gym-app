@@ -1,15 +1,7 @@
 import { BottomSheetModal, type BottomSheetModalProps } from '@gorhom/bottom-sheet';
-import { forwardRef, useCallback, useEffect, useRef, type ForwardedRef } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 
 import { markClosed, markOpen, sheetId } from './sheet-back';
-
-function assign<T>(ref: ForwardedRef<T>, value: T | null) {
-  if (typeof ref === 'function') {
-    ref(value);
-  } else if (ref) {
-    ref.current = value;
-  }
-}
 
 /**
  * The app's bottom sheet: Gorhom's modal, closed by Android's back. Closing goes through
@@ -21,22 +13,48 @@ export const Sheet = forwardRef<BottomSheetModal, BottomSheetModalProps>(functio
 ) {
   const inner = useRef<BottomSheetModal | null>(null);
   const id = useRef<number>(0);
+  // Gorhom's dismiss, called while the modal is still mounting, leaves it stuck closed
+  // for good. A back in that window is held and carried out once the sheet is up.
+  const shown = useRef(false);
+  const closeWhenShown = useRef(false);
 
   if (id.current === 0) {
     id.current = sheetId();
   }
 
-  const setRef = useCallback(
-    (value: BottomSheetModal | null) => {
-      inner.current = value;
-      assign(ref, value);
-    },
-    [ref],
-  );
-
   const opening = useCallback(() => {
-    markOpen(id.current, () => inner.current?.dismiss());
+    markOpen(id.current, () => {
+      if (shown.current) {
+        inner.current?.dismiss();
+      } else {
+        closeWhenShown.current = true;
+      }
+    });
   }, []);
+
+  // The sheet counts as open from the call to present: Gorhom mounts it a frame later,
+  // and a back pressed in that frame would otherwise leave the screen under it. Every
+  // other method goes straight to the modal.
+  useImperativeHandle(
+    ref,
+    () =>
+      new Proxy({} as BottomSheetModal, {
+        get(_, key) {
+          if (key === 'present') {
+            return (...args: Parameters<BottomSheetModal['present']>) => {
+              closeWhenShown.current = false;
+              opening();
+              inner.current?.present(...args);
+            };
+          }
+
+          const target = inner.current as unknown as Record<PropertyKey, unknown> | null;
+          const value = target?.[key];
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      }),
+    [opening],
+  );
 
   useEffect(() => {
     const current = id.current;
@@ -45,7 +63,7 @@ export const Sheet = forwardRef<BottomSheetModal, BottomSheetModalProps>(functio
 
   return (
     <BottomSheetModal
-      ref={setRef}
+      ref={inner}
       {...props}
       onAnimate={(fromIndex, toIndex, fromPosition, toPosition) => {
         // Taken at the start of the opening, so a back pressed mid-animation closes it.
@@ -56,11 +74,19 @@ export const Sheet = forwardRef<BottomSheetModal, BottomSheetModalProps>(functio
       }}
       onChange={(index, position, type) => {
         if (index >= 0) {
+          shown.current = true;
           opening();
+
+          if (closeWhenShown.current) {
+            closeWhenShown.current = false;
+            inner.current?.dismiss();
+          }
         }
         onChange?.(index, position, type);
       }}
       onDismiss={() => {
+        shown.current = false;
+        closeWhenShown.current = false;
         markClosed(id.current);
         onDismiss?.();
       }}

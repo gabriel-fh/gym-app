@@ -39,9 +39,9 @@ function Fact({ label, value }: { label: string; value: string }) {
  * line asks of it. Recording sets stays in the session, where the day is being run.
  */
 export default function MovementScreen() {
-  const { id, line, workout, date } = useLocalSearchParams<{
+  // The id is the line of the workout the movement was opened from.
+  const { id, workout, date } = useLocalSearchParams<{
     id: string;
-    line?: string;
     workout?: string;
     date?: string;
   }>();
@@ -50,7 +50,7 @@ export default function MovementScreen() {
   const { session } = useSession();
   const userId = session?.user.id;
 
-  const movement = useMovement(userId, id, line);
+  const movement = useMovement(userId, id);
   const plan = usePlan(userId);
 
   // The plan is on the phone already, so the name, the picture and the numbers of the
@@ -58,14 +58,18 @@ export default function MovementScreen() {
   const planned =
     plan.data && workout
       ? (workoutOn(plan.data, workout, date || localDateToday())?.exercises.find(
-          (entry) => entry.id === line,
+          (entry) => entry.id === id,
         ) ?? null)
       : null;
 
   const data = movement.data;
   const name = data?.name ?? planned?.name ?? '';
   const imageUrl = data?.imageUrl ?? planned?.imageUrl ?? null;
-  const rest = data?.line?.restSeconds ?? null;
+  // The plan's rest is the one of the date's week, the same the session would use.
+  const rest =
+    planned && planned.restSeconds !== undefined
+      ? planned.restSeconds
+      : (data?.restSeconds ?? null);
 
   const navHeight = insets.top + 52;
 
@@ -160,10 +164,10 @@ export default function MovementScreen() {
             </View>
           ) : null}
 
-          {data?.line?.notes ? (
+          {data?.notes ? (
             <View className="gap-2.5">
               <Label>{strings.movement.lineNotes}</Label>
-              <Body>{data.line.notes}</Body>
+              <Body>{data.notes}</Body>
             </View>
           ) : null}
 
