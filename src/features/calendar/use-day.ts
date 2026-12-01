@@ -248,8 +248,17 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
 export function withPendingSession(day: Day, queue?: Parameters<typeof pendingSessions>[2]): Day {
   const pending = sessionOfDay(pendingSessions(day.date, day.date, queue));
 
-  if (!pending || (day.session && day.session.id !== pending.id)) {
+  if (!pending) {
     return day;
+  }
+
+  // The same choice the month makes: the phone's session speaks for the day when it is
+  // the same row, or when it ranks above the server's (finished over cut over open).
+  if (day.session && day.session.id !== pending.id) {
+    const server = { id: day.session.id, status: day.session.status, started_at: '' };
+    if (sessionOfDay([server, pending])?.id !== pending.id) {
+      return day;
+    }
   }
 
   return {

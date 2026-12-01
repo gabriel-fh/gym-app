@@ -72,28 +72,48 @@ export function unsentFor(phase: Phase, queue: readonly SyncOperation[] = readQu
   return ownQueue(queue).filter((operation) => !operation.failed && feedsReport(operation, phase));
 }
 
+/** Where the server keeps a refused row's movement and session, once those left the phone. */
+export type Placement = {
+  movements: ReadonlyMap<string, string>;
+  sessions: ReadonlyMap<string, { program_id: string | null; local_date: string }>;
+};
+
+const NOWHERE: Placement = { movements: new Map(), sessions: new Map() };
+
 /**
- * Rows the server refused for good that are known to be of this phase. They will never
- * land, so a report written now would leave them out for good: the closing stops and
- * says so. A refused set is tied to the phase through its movement and session when
- * those are on the phone too; one whose session is already on the server cannot be
- * placed, and an old phase's refused set does not hold up every closing after it.
+ * Rows the server refused for good that belong to this phase. They will never land, so a
+ * report written now would leave them out for good: the closing stops and says so. A
+ * refused set is placed through its movement and session, read from the phone when they
+ * are still there and from the server when they were sent first, which is the usual
+ * order. An old phase's refused set does not hold up every closing after it.
  */
-export function refusedFor(phase: Phase, queue: readonly SyncOperation[] = readQueue()) {
+export function refusedFor(
+  phase: Phase,
+  queue: readonly SyncOperation[] = readQueue(),
+  placed: Placement = NOWHERE,
+) {
   const mine = ownQueue(queue);
   const find = (table: SyncOperation['table'], rowId: unknown) =>
     mine.find((operation) => operation.table === table && operation.rowId === rowId);
 
-  const sessionOf = (operation: SyncOperation): SyncOperation | undefined => {
-    if (operation.table === 'sessions') return operation;
-    if (operation.table === 'session_exercises') {
-      return find('sessions', operation.payload.session_id);
+  const sessionAt = (sessionId: unknown) => {
+    const queued = find('sessions', sessionId);
+    if (queued) {
+      return feedsReport(queued, phase);
     }
-    if (operation.table === 'set_logs') {
-      const movement = find('session_exercises', operation.payload.session_exercise_id);
-      return movement ? find('sessions', movement.payload.session_id) : undefined;
+
+    const stored = typeof sessionId === 'string' ? placed.sessions.get(sessionId) : undefined;
+    return stored ? stored.program_id === phase.id || within(phase, stored.local_date) : false;
+  };
+
+  const movementAt = (movementId: unknown) => {
+    const queued = find('session_exercises', movementId);
+    if (queued) {
+      return sessionAt(queued.payload.session_id);
     }
-    return undefined;
+
+    const session = typeof movementId === 'string' ? placed.movements.get(movementId) : undefined;
+    return session ? sessionAt(session) : false;
   };
 
   return mine.filter((operation) => {
@@ -101,13 +121,78 @@ export function refusedFor(phase: Phase, queue: readonly SyncOperation[] = readQ
       return false;
     }
 
-    if (operation.table === 'set_logs' || operation.table === 'session_exercises') {
-      const session = sessionOf(operation);
-      return session !== undefined && feedsReport(session, phase);
+    if (operation.table === 'set_logs') {
+      return movementAt(operation.payload.session_exercise_id);
+    }
+
+    if (operation.table === 'session_exercises') {
+      return sessionAt(operation.payload.session_id);
     }
 
     return true;
   });
+}
+
+/** Reads from the server the movements and sessions that refused rows hang off. */
+async function placeRefused(queue: readonly SyncOperation[] = readQueue()): Promise<Placement> {
+  const refused = ownQueue(queue).filter((operation) => operation.failed);
+  const queued = (table: SyncOperation['table']) =>
+    new Set(
+      ownQueue(queue)
+        .filter((operation) => operation.table === table)
+        .map((operation) => operation.rowId),
+    );
+  const queuedMovements = queued('session_exercises');
+  const queuedSessions = queued('sessions');
+
+  const movementIds = [
+    ...new Set(
+      refused
+        .filter((operation) => operation.table === 'set_logs')
+        .map((operation) => operation.payload.session_exercise_id)
+        .filter((id): id is string => typeof id === 'string' && !queuedMovements.has(id)),
+    ),
+  ];
+
+  const movements = new Map<string, string>();
+  for (const ids of chunks(movementIds)) {
+    const { data, error } = await supabase
+      .from('session_exercises')
+      .select('id, session_id')
+      .in('id', ids);
+    fail(error);
+    for (const row of data ?? []) {
+      movements.set(row.id, row.session_id);
+    }
+  }
+
+  const sessionIds = [
+    ...new Set(
+      [
+        ...movements.values(),
+        ...refused
+          .filter((operation) => operation.table === 'session_exercises')
+          .map((operation) => operation.payload.session_id),
+        ...ownQueue(queue)
+          .filter((operation) => operation.table === 'session_exercises')
+          .map((operation) => operation.payload.session_id),
+      ].filter((id): id is string => typeof id === 'string' && !queuedSessions.has(id)),
+    ),
+  ];
+
+  const sessions = new Map<string, { program_id: string | null; local_date: string }>();
+  for (const ids of chunks(sessionIds)) {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('id, program_id, local_date')
+      .in('id', ids);
+    fail(error);
+    for (const row of data ?? []) {
+      sessions.set(row.id, { program_id: row.program_id, local_date: row.local_date });
+    }
+  }
+
+  return { movements, sessions };
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -138,8 +223,11 @@ async function sendFirst(phase: Phase): Promise<void> {
     }
   }
 
-  if (refusedFor(phase).length > 0) {
-    throw new ClosingError('refused', 'the server refused rows of the phase');
+  const queue = readQueue();
+  if (ownQueue(queue).some((operation) => operation.failed)) {
+    if (refusedFor(phase, queue, await placeRefused(queue)).length > 0) {
+      throw new ClosingError('refused', 'the server refused rows of the phase');
+    }
   }
 }
 

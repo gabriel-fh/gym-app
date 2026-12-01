@@ -175,3 +175,64 @@ describe('a row of the phase the server refused', () => {
     expect(refusedFor(phase).map((operation) => operation.rowId)).toEqual(['r1']);
   });
 });
+
+describe('a refused set whose session was sent first', () => {
+  it('is placed through the server and stops the closing', () => {
+    enqueue('set_logs', 'l1', { user_id: 'me', session_exercise_id: 'e1' });
+    enqueue('set_logs', 'l2', { user_id: 'me', session_exercise_id: 'e2' });
+    markFailed(
+      readQueue().map((operation) => ({
+        table: operation.table,
+        rowId: operation.rowId,
+        revision: operation.revision,
+        owner: operation.owner,
+        message: 'no',
+        code: '23514',
+      })),
+    );
+
+    const placed = {
+      movements: new Map([
+        ['e1', 's1'],
+        ['e2', 's2'],
+      ]),
+      sessions: new Map([
+        ['s1', { program_id: 'p', local_date: '2026-12-01' }],
+        ['s2', { program_id: 'old', local_date: '2026-10-01' }],
+      ]),
+    };
+
+    expect(refusedFor(phase, readQueue(), placed).map((operation) => operation.rowId)).toEqual([
+      'l1',
+    ]);
+  });
+
+  it('reads the placement before closing and refuses to close', async () => {
+    enqueue('set_logs', 'l1', { user_id: 'me', session_exercise_id: 'e1' });
+    markFailed(
+      readQueue().map((operation) => ({
+        table: operation.table,
+        rowId: operation.rowId,
+        revision: operation.revision,
+        owner: operation.owner,
+        message: 'no',
+        code: '23514',
+      })),
+    );
+    from
+      .mockReset()
+      .mockImplementation((table: string) =>
+        chain(
+          table === 'session_exercises'
+            ? { data: [{ id: 'e1', session_id: 's1' }], error: null }
+            : table === 'sessions'
+              ? { data: [{ id: 's1', program_id: 'p', local_date: '2026-12-01' }], error: null }
+              : { data: [], error: null },
+        ),
+      );
+    rpc.mockReset();
+
+    await expect(closePhase(phase, '')).rejects.toMatchObject({ reason: 'refused' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

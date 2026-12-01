@@ -142,3 +142,30 @@ describe('the calendar with the phone on top', () => {
     expect(sheet.session).toMatchObject({ id, status: 'completed' });
   });
 });
+
+describe('the sheet and the month choose the same session', () => {
+  it('lets a finished session on the phone speak over an open one on the server', () => {
+    const id = logPastWorkout(past);
+    const sheet = withPendingSession({
+      date: '2026-11-25',
+      programId: 'p',
+      kind: 'workout',
+      title: null,
+      notes: null,
+      workout: null,
+      assessmentKind: null,
+      weightKg: null,
+      habits: [],
+      session: {
+        id: 'open',
+        status: 'in_progress',
+        setsDone: 3,
+        minutes: null,
+        effort: null,
+        notes: null,
+      },
+    });
+
+    expect(sheet.session?.id).toBe(id);
+  });
+});
