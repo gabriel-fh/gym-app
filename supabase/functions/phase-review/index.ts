@@ -8,6 +8,7 @@ import {
   monthlyBudget,
   priceOf,
   spentThisMonth,
+  BALANCE_UNKNOWN,
 } from '../_shared/claude.ts';
 import { trainingContext } from '../_shared/context.ts';
 
@@ -98,14 +99,20 @@ Deno.serve(async (request) => {
 
   const budget = monthlyBudget();
 
-  if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
-    return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
+  try {
+    if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
+      return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
+    }
+  } catch {
+    return json(BALANCE_UNKNOWN, 503);
   }
 
-  await admin.from('phase_reviews').upsert(
-    { user_id: user.id, program_id: programId, status: 'running', error: null },
-    { onConflict: 'user_id,program_id' },
-  );
+  await admin
+    .from('phase_reviews')
+    .upsert(
+      { user_id: user.id, program_id: programId, status: 'running', error: null },
+      { onConflict: 'user_id,program_id' },
+    );
 
   let anthropic;
 

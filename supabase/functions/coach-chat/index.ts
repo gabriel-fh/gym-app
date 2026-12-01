@@ -8,11 +8,19 @@ import {
   monthlyBudget,
   priceOf,
   spentThisMonth,
+  BALANCE_UNKNOWN,
 } from '../_shared/claude.ts';
-import { trainingContext } from '../_shared/context.ts';
+import { dayFrom, trainingContext } from '../_shared/context.ts';
 
 /** Messages a day. A personal app with one user needs a ceiling, not a quota system. */
 const DAILY_LIMIT = 40;
+/** The longest question taken. A dictated paragraph fits; a pasted log does not. */
+const MAX_MESSAGE = 4000;
+/**
+ * Marks the end of the text and the start of an error in the stream. A record separator
+ * never appears in a written answer, so the app can tell a failure from the coach's words.
+ */
+const FAILURE = '\u001e';
 
 /** What the coach is, in the app's own voice. */
 const SYSTEM = `Você é o coach de calistenia do Gabriel dentro do app dele.
@@ -52,12 +60,21 @@ Deno.serve(async (request) => {
     return json({ error: 'sem credencial' }, 401);
   }
 
-  const body = (await request.json().catch(() => null)) as { message?: string } | null;
-  const message = body?.message?.trim();
+  const body = (await request.json().catch(() => null)) as {
+    message?: unknown;
+    localDate?: unknown;
+  } | null;
+  const message = typeof body?.message === 'string' ? body.message.trim() : '';
 
   if (!message) {
     return json({ error: 'mensagem vazia' }, 400);
   }
+
+  if (message.length > MAX_MESSAGE) {
+    return json({ error: 'mensagem longa demais' }, 413);
+  }
+
+  const today = dayFrom(body?.localDate);
 
   // The service role writes what the person is not allowed to write themselves: the
   // coach's own messages and the usage line.
@@ -69,12 +86,16 @@ Deno.serve(async (request) => {
   const since = new Date();
   since.setHours(0, 0, 0, 0);
 
-  const { count } = await admin
+  const { count, error: countError } = await admin
     .from('ai_usage')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
     .eq('function', 'coach-chat')
     .gte('created_at', since.toISOString());
+
+  if (countError) {
+    return json(BALANCE_UNKNOWN, 503);
+  }
 
   if ((count ?? 0) >= DAILY_LIMIT) {
     return json({ error: 'limite diário do coach atingido' }, 429);
@@ -82,12 +103,16 @@ Deno.serve(async (request) => {
 
   const budget = monthlyBudget();
 
-  if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
-    return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
+  try {
+    if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
+      return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
+    }
+  } catch {
+    return json(BALANCE_UNKNOWN, 503);
   }
 
   const [context, history] = await Promise.all([
-    trainingContext(db, user.id),
+    trainingContext(db, user.id, today),
     db
       .from('coach_messages')
       .select('role, content')
@@ -159,9 +184,10 @@ Deno.serve(async (request) => {
           cost_usd: usage.costUsd,
         });
       } catch (error) {
-        controller.enqueue(
-          encoder.encode(`\n[erro] ${error instanceof Error ? error.message : 'falhou'}`),
-        );
+        console.error('coach-chat', error instanceof Error ? error.message : error);
+        // The words already sent stay on the screen as a draft; the marker says they are
+        // not an answer, and nothing of them is stored as one.
+        controller.enqueue(encoder.encode(`${FAILURE}${JSON.stringify({ error: 'falhou' })}`));
       } finally {
         controller.close();
       }

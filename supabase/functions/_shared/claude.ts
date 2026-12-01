@@ -82,21 +82,30 @@ export function monthlyBudget(): number {
 
 /**
  * What the month has cost so far. The ceiling is on the money, not on the number of
- * calls: um mês de perguntas curtas não é o mesmo que um mês de relatórios.
+ * calls: um mês de perguntas curtas não é o mesmo que um mês de relatórios. A read that
+ * fails throws: a balance that could not be read is not a balance of zero, and the paid
+ * call waits instead of going out unchecked.
  */
 export async function spentThisMonth(admin: SupabaseClient, userId: string): Promise<number> {
   const since = new Date();
   since.setDate(1);
   since.setHours(0, 0, 0, 0);
 
-  const { data } = await admin
+  const { data, error } = await admin
     .from('ai_usage')
     .select('cost_usd')
     .eq('user_id', userId)
     .gte('created_at', since.toISOString());
 
+  if (error) {
+    throw new Error(error.message);
+  }
+
   return (data ?? []).reduce((total, row) => total + Number(row.cost_usd), 0);
 }
+
+/** What a paid function answers when it could not read what has been spent. */
+export const BALANCE_UNKNOWN = { error: 'não deu para conferir o gasto do mês. Tente de novo.' };
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

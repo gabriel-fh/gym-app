@@ -39,11 +39,16 @@ async function spentThisMonth(
   since.setDate(1);
   since.setHours(0, 0, 0, 0);
 
-  const { data } = await admin
+  const { data, error } = await admin
     .from('tts_usage')
     .select('chars')
     .eq('user_id', userId)
     .gte('created_at', since.toISOString());
+
+  // An unread balance is not zero: the voice waits instead of going out unchecked.
+  if (error) {
+    throw new Error(error.message);
+  }
 
   return (data ?? []).reduce((total, row) => total + Number(row.chars), 0);
 }
@@ -96,7 +101,16 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  const spent = await spentThisMonth(admin, user.id);
+  let spent: number;
+
+  try {
+    spent = await spentThisMonth(admin, user.id);
+  } catch {
+    return json(
+      { error: 'não deu para conferir o limite de voz. Tente de novo.', code: 'balance' },
+      503,
+    );
+  }
 
   if (spent + text.length > monthlyChars()) {
     return json({ error: 'o limite de voz do mês acabou', code: 'budget' }, 429);
@@ -108,19 +122,16 @@ Deno.serve(async (request) => {
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">` +
     `<voice name="${voice}">${escapeXml(text)}</voice></speak>`;
 
-  const answer = await fetch(
-    `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`,
-    {
-      method: 'POST',
-      headers: {
-        'Ocp-Apim-Subscription-Key': key,
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-        'User-Agent': 'gym-app',
-      },
-      body: ssml,
+  const answer = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': key,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      'User-Agent': 'gym-app',
     },
-  );
+    body: ssml,
+  });
 
   if (!answer.ok) {
     const detail = await answer.text().catch(() => '');
