@@ -20,7 +20,7 @@ import {
 } from '@/features/exercises/replace-image';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { queueIssue } from '@/features/issues/persist';
-import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
+import { closesExercise, DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
 import { RestPanel } from '@/features/session/rest-panel';
@@ -141,6 +141,8 @@ export default function ExerciseScreen() {
   // While this exercise rests, the panel at the foot holds the count; the row above goes
   // back to what the phase asks for, so the screen never shows the number twice.
   const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
+  // Every set asked for is in: one more is still allowed, but as an extra, said plainly.
+  const planDone = exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets;
   const setLabel = exercise.target.sets
     ? strings.session.setOf
         .replace('%s', String(upcoming.setNumber))
@@ -154,11 +156,18 @@ export default function ExerciseScreen() {
     }
     setLastPress(now);
 
+    const closing = closesExercise(exercise);
     void store.completeSet({
       exerciseId: exercise.id,
       value,
       addedLoadKg: load > 0 ? load : null,
     });
+
+    // The last set asked for closes the exercise: back to the list, where the rest goes on,
+    // even when the exercise was opened from a rest notification on top of another screen.
+    if (closing) {
+      router.dismissTo('/session');
+    }
   };
 
   const swapImage = async () => {
@@ -478,13 +487,19 @@ export default function ExerciseScreen() {
           />
         ) : (
           <>
-            <Caption className="text-center">
-              {setLabel}
-              {exercise.perSide
-                ? ` · ${upcoming.side === 'left' ? strings.session.left : strings.session.right}`
-                : ''}
-              {` · ${strings.session.target.toLowerCase()} ${describeTarget(exercise)}`}
-            </Caption>
+            {planDone ? (
+              <Body className="text-center">
+                {strings.session.planDone.replace('%s', String(exercise.target.sets))}
+              </Body>
+            ) : (
+              <Caption className="text-center">
+                {setLabel}
+                {exercise.perSide
+                  ? ` · ${upcoming.side === 'left' ? strings.session.left : strings.session.right}`
+                  : ''}
+                {` · ${strings.session.target.toLowerCase()} ${describeTarget(exercise)}`}
+              </Caption>
+            )}
 
             <ValueStepper
               value={value}
@@ -495,8 +510,17 @@ export default function ExerciseScreen() {
             />
 
             <Button
-              label={strings.session.logSet}
-              icon="check-bold"
+              label={
+                !planDone
+                  ? strings.session.logSet
+                  : !exercise.perSide
+                    ? strings.session.extraSet
+                    : upcoming.side === 'right'
+                      ? strings.session.extraSetRight
+                      : strings.session.extraSetLeft
+              }
+              icon={planDone ? 'plus' : 'check-bold'}
+              variant={planDone ? 'secondary' : undefined}
               onPress={log}
               testID="log-set"
             />

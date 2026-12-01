@@ -4,6 +4,7 @@ import {
   editSet,
   isSessionComplete,
   logSet,
+  closesExercise,
   nextSet,
   plannedLog,
   progress,
@@ -110,6 +111,29 @@ describe('nextSet', () => {
 
     expect(closesTheSet(find(draft, 'se-a'))).toBe(false);
     expect(closesTheSet(find(press(draft, 'se-a', 1), 'se-a'))).toBe(true);
+  });
+});
+
+describe('closesExercise', () => {
+  it('is true for the last set the phase asks for, and only then', () => {
+    const draft = draftOf([row('a', 1)]);
+    expect(closesExercise(find(press(draft, 'se-a', 1), 'se-a'))).toBe(false);
+    expect(closesExercise(find(press(draft, 'se-a', 2), 'se-a'))).toBe(true);
+    expect(closesExercise(find(press(draft, 'se-a', 3), 'se-a'))).toBe(false);
+  });
+
+  it('closes nothing on an extra set after an undo opened the exercise again', () => {
+    const extra = press(draftOf([row('a', 1)]), 'se-a', 4);
+    const undone = undoLastSet(extra, 'se-a');
+
+    expect(find(undone, 'se-a').status).toBe('pending');
+    expect(closesExercise(find(undone, 'se-a'))).toBe(false);
+  });
+
+  it('waits for the second side of the last set', () => {
+    const draft = draftOf([row('a', 1, { sets: 1 }, { per_side: true })]);
+    expect(closesExercise(find(draft, 'se-a'))).toBe(false);
+    expect(closesExercise(find(press(draft, 'se-a', 1), 'se-a'))).toBe(true);
   });
 });
 
