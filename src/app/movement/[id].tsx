@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { restShown } from '@/features/exercises/rest-shown';
 import { useMovement } from '@/features/exercises/use-movement';
 import { usePlan, workoutOn } from '@/features/today/use-today';
 import { formatClock } from '@/lib/duration';
@@ -65,11 +66,7 @@ export default function MovementScreen() {
   const data = movement.data;
   const name = data?.name ?? planned?.name ?? '';
   const imageUrl = data?.imageUrl ?? planned?.imageUrl ?? null;
-  // The plan's rest is the one of the date's week, the same the session would use.
-  const rest =
-    planned && planned.restSeconds !== undefined
-      ? planned.restSeconds
-      : (data?.restSeconds ?? null);
+  const rest = restShown(planned, data?.restSeconds);
 
   const navHeight = insets.top + 52;
 
