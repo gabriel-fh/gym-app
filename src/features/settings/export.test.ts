@@ -1,13 +1,19 @@
 import { clearQueue, enqueue, setQueueOwner } from '@/lib/sync-queue';
 
-import { buildExport } from './export';
+import { buildExport, ExportInterrupted } from './export';
 
 jest.mock('expo-file-system', () => ({}));
 jest.mock('expo-sharing', () => ({}));
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
 
-function rowsOf(count: number, extra: Record<string, unknown> = {}) {
-  return Array.from({ length: count }, (_, index) => ({ id: `r${index}`, ...extra }));
+function rowsOf(count: number) {
+  return Array.from({ length: count }, (_, index) => ({ id: String(index).padStart(5, '0') }));
+}
+
+/** A table read by key, the way the server answers `id > after order by id limit 1000`. */
+function byKey(rows: { id: string }[]) {
+  return (after: string | null) =>
+    rows.filter((row) => after === null || row.id > after).slice(0, 1000);
 }
 
 beforeEach(() => {
@@ -16,19 +22,20 @@ beforeEach(() => {
 });
 
 describe('buildExport', () => {
-  it('reads past the thousand rows the server hands out at a time', async () => {
-    const asked: [string, number, number][] = [];
-    const sets = rowsOf(2300);
+  it('reads past the thousand rows the server hands out at a time, by key', async () => {
+    const cursors: (string | null)[] = [];
+    const sets = byKey(rowsOf(2300));
 
-    const file = await buildExport(undefined, async (table, _column, from, to) => {
-      asked.push([table, from, to]);
-      return table === 'set_logs' ? sets.slice(from, to + 1) : [];
+    const file = await buildExport(undefined, async (table, _column, after) => {
+      if (table !== 'set_logs') {
+        return [];
+      }
+      cursors.push(after);
+      return sets(after);
     });
 
     expect(file.data.set_logs).toHaveLength(2300);
-    expect(asked.filter(([table]) => table === 'set_logs').map(([, from]) => from)).toEqual([
-      0, 1000, 2000,
-    ]);
+    expect(cursors).toEqual([null, '00999', '01999']);
   });
 
   it('keeps undone sets apart from the ones that count', async () => {
@@ -45,18 +52,43 @@ describe('buildExport', () => {
     expect(file.undone.set_logs).toEqual([{ id: 'undone', deleted_at: '2026-12-01T10:00:00Z' }]);
   });
 
-  it('carries what the phone has not sent yet', async () => {
+  it('carries what the phone had not sent when it began, even if it goes out meanwhile', async () => {
     enqueue('body_metrics', '2026-12-01', { weight_kg: 80 }, null);
+
+    const file = await buildExport(undefined, async () => {
+      // The flush delivers the weighing while the tables are read.
+      clearQueue();
+      return [];
+    });
+
+    expect(file.account).toBe('me');
+    expect(file.pending).toEqual([
+      expect.objectContaining({ table: 'body_metrics', rowId: '2026-12-01' }),
+    ]);
+  });
+
+  it('leaves out writes of another account and writes of no known account', async () => {
+    setQueueOwner(null);
+    enqueue('body_metrics', '2026-11-01', { weight_kg: 70 }, null);
+    setQueueOwner('other');
+    enqueue('body_metrics', '2026-11-02', { weight_kg: 71 }, null);
+    setQueueOwner('me');
+    enqueue('body_metrics', '2026-11-03', { weight_kg: 72 }, null);
 
     const file = await buildExport(undefined, async () => []);
 
-    expect(file.pending).toEqual([
-      expect.objectContaining({
-        table: 'body_metrics',
-        rowId: '2026-12-01',
-        payload: { weight_kg: 80 },
+    expect(file.pending.map((operation) => operation.rowId)).toEqual(['2026-11-03']);
+  });
+
+  it('stops when the account changes on the way', async () => {
+    await expect(
+      buildExport(undefined, async (table) => {
+        if (table === 'sessions') {
+          setQueueOwner('other');
+        }
+        return [];
       }),
-    ]);
+    ).rejects.toBeInstanceOf(ExportInterrupted);
   });
 
   it('fails the whole file when a table cannot be read', async () => {
@@ -74,7 +106,7 @@ describe('buildExport', () => {
     const seen: number[] = [];
     await buildExport(
       (rows) => seen.push(rows),
-      async (table, _column, from) => (table === 'sessions' && from === 0 ? rowsOf(3) : []),
+      async (table, _column, after) => (table === 'sessions' && after === null ? rowsOf(3) : []),
     );
 
     expect(seen.at(-1)).toBe(3);

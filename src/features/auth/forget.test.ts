@@ -17,11 +17,13 @@ describe('forgetAccount', () => {
     queryClient.setQueryData(['today', 'a'], { plan: 1 });
     appStorage.set(profileKey('a'), '{"id":"a"}');
     appStorage.set(profileKey('b'), '{"id":"b"}');
+    appStorage.set('query.cache', '{"clientState":{}}');
 
     forgetAccount('a');
 
     expect(queryClient.getQueryData(['today', 'a'])).toBeUndefined();
     expect(appStorage.getString(profileKey('a'))).toBeUndefined();
+    expect(appStorage.getString('query.cache')).toBeUndefined();
     expect(appStorage.getString(profileKey('b'))).toBe('{"id":"b"}');
     expect(readQueue()).toHaveLength(1);
     expect(readQueue()[0].owner).toBe('a');

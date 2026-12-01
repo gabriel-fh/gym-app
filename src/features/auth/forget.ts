@@ -1,4 +1,4 @@
-import { queryClient } from '@/lib/query-client';
+import { dropSavedCache, queryClient } from '@/lib/query-client';
 import { appStorage } from '@/lib/storage';
 
 export function profileKey(userId: string): string {
@@ -13,6 +13,7 @@ export function profileKey(userId: string): string {
  */
 export function forgetAccount(userId: string | null | undefined): void {
   queryClient.clear();
+  dropSavedCache();
 
   if (userId) {
     appStorage.remove(profileKey(userId));

@@ -1,7 +1,8 @@
 // Loads a phase contract into the account given on the command line, Phase 1 unless a
 // file is named. A seed enters as 'scheduled' because it is a phase I already agreed to.
-// Run `npm test` first: it checks every file in supabase/seed against the contract.
+// The file is checked against the contract before anything is sent.
 // Run: npm run db:seed -- gabriel.f.hermenegildo@gmail.com [supabase/seed/phase-N.json]
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -15,6 +16,19 @@ const file = process.argv[3] ?? path.join('supabase', 'seed', 'phase-1.json');
 
 if (!email) {
   process.stderr.write('Usage: npm run db:seed -- <email of the account> [contract file]\n');
+  process.exit(1);
+}
+
+// The server's import checks less than src/lib/program-contract.ts, so the contract,
+// run through its test, decides first.
+const check = spawnSync('npx', ['jest', 'src/lib/seed-files.test.ts'], {
+  env: { ...process.env, SEED_FILE: path.resolve(process.cwd(), file) },
+  shell: true,
+  stdio: 'inherit',
+});
+
+if (check.status !== 0) {
+  process.stderr.write(`${file} does not fit the contract; nothing was imported.\n`);
   process.exit(1);
 }
 

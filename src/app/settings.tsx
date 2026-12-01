@@ -116,7 +116,7 @@ export default function SettingsScreen() {
 
     try {
       const result = await exportData(setExported);
-      await shareExport(result.path);
+      await shareExport(result);
       Alert.alert(
         strings.settings.export,
         strings.settings.exportDone.replace('%s', String(result.rows)),

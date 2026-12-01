@@ -91,6 +91,22 @@ describe('program contract', () => {
     expect(JSON.stringify(result.error?.issues)).toContain('has no items');
   });
 
+  it('rejects a weekly assessment day with nothing to measure', () => {
+    const broken = structuredClone(phaseOne) as Record<string, unknown>;
+    (broken.assessment as { items: unknown[] }).items = [];
+    (broken.schedule as { overrides: unknown[] }).overrides = [];
+    const weekly = (broken.schedule as { weekly: { kind: string; workout?: string }[] }).weekly;
+    const rest = weekly.find((entry) => entry.kind === 'rest');
+    if (rest) {
+      rest.kind = 'assessment';
+    }
+
+    const result = programContractSchema.safeParse(broken);
+
+    expect(rest).toBeDefined();
+    expect(JSON.stringify(result.error?.issues)).toContain('has no items');
+  });
+
   it('rejects a workout no day of the schedule points at', () => {
     const broken = structuredClone(phaseOne) as Record<string, unknown>;
     const weekly = (broken.schedule as { weekly: { kind: string; workout?: string }[] }).weekly;

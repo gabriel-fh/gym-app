@@ -260,15 +260,22 @@ export const programContractSchema = z
         });
       }
 
-      // An assessment day with nothing to measure opens an empty screen.
-      if (
-        entry.assessment &&
-        (!contract.assessment?.[entry.assessment] || !contract.assessment.items.length)
-      ) {
+      if (entry.assessment && !contract.assessment?.[entry.assessment]) {
         ctx.addIssue({
           code: 'custom',
           path: ['schedule', 'overrides', index, 'assessment'],
-          message: `the ${entry.assessment} assessment is not described or has no items`,
+          message: `the ${entry.assessment} assessment is not described`,
+        });
+      }
+    });
+
+    // An assessment day with nothing to measure opens an empty screen, weekly or not.
+    [...contract.schedule.weekly, ...contract.schedule.overrides].forEach((entry) => {
+      if (entry.kind === 'assessment' && !contract.assessment?.items.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['assessment', 'items'],
+          message: 'an assessment day is scheduled but the assessment has no items',
         });
       }
     });
