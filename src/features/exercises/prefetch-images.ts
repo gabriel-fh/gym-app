@@ -1,14 +1,15 @@
 import * as FileSystem from 'expo-file-system';
 import { Image } from 'expo-image';
 
-import { cacheKeyOfPath, requestSignedUrl } from './exercise-image';
+import { cacheKeyOfPath, imageEpoch, requestSignedUrl, trackImageWork } from './exercise-image';
 
 /** The pictures of one or two workouts: enough for the gym, not the whole catalog. */
 export const PREFETCH_LIMIT = 16;
 
-const started = new Set<string>();
+/** Paths on disk or on their way there; a failed one leaves, to be tried another time. */
+const handled = new Set<string>();
 
-async function prefetchOne(path: string): Promise<void> {
+async function prefetchOne(path: string, owner: number): Promise<void> {
   const key = cacheKeyOfPath(path);
 
   if (await Image.getCachePathAsync(key)) {
@@ -17,8 +18,8 @@ async function prefetchOne(path: string): Promise<void> {
 
   const url = await requestSignedUrl(path);
 
-  if (!url) {
-    return;
+  if (!url || owner !== imageEpoch()) {
+    throw new Error('not signed');
   }
 
   // Prefetching by URL would store the file under the URL, which changes every time it
@@ -27,6 +28,12 @@ async function prefetchOne(path: string): Promise<void> {
 
   try {
     await FileSystem.File.downloadFileAsync(url, file, { idempotent: true });
+
+    // The account may have been left while the file came down: it is not written then.
+    if (owner !== imageEpoch()) {
+      return;
+    }
+
     await Image.writeToCacheAsync(file.uri, key);
   } finally {
     if (file.exists) {
@@ -37,16 +44,22 @@ async function prefetchOne(path: string): Promise<void> {
 
 /**
  * Puts the pictures of the workouts ahead on disk while there is signal, so the gym's
- * missing one is not missing them. Each path is tried once per launch; a failure is left
- * to the screen, which signs and loads the picture itself.
+ * missing one is not missing them. A picture that could not be fetched is tried again
+ * the next time this is called, after the signal comes back for instance.
  */
 export function prefetchExerciseImages(paths: readonly (string | null | undefined)[]): void {
+  const owner = imageEpoch();
   const wanted = Array.from(
-    new Set(paths.filter((path): path is string => Boolean(path) && !started.has(path as string))),
+    new Set(paths.filter((path): path is string => Boolean(path) && !handled.has(path as string))),
   ).slice(0, PREFETCH_LIMIT);
 
   for (const path of wanted) {
-    started.add(path);
-    void prefetchOne(path).catch(() => undefined);
+    handled.add(path);
+    void trackImageWork(prefetchOne(path, owner)).catch(() => handled.delete(path));
   }
+}
+
+/** On leaving the account the next one starts with nothing counted as fetched. */
+export function forgetPrefetched() {
+  handled.clear();
 }

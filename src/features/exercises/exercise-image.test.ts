@@ -5,7 +5,15 @@ jest.mock('./media', () => ({
   signExerciseImages: (...args: unknown[]) => mockSign(...args),
 }));
 
-import { forgetSignedUrls, requestSignedUrl, signedUrlOf } from './exercise-image';
+jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({}) }));
+
+import {
+  forgetSignedUrls,
+  requestSignedUrl,
+  resetExerciseImages,
+  signedUrlOf,
+  trackImageWork,
+} from './exercise-image';
 
 describe('signing exercise pictures', () => {
   beforeEach(() => {
@@ -56,6 +64,37 @@ describe('signing exercise pictures', () => {
     jest.runAllTimers();
 
     await expect(renewed).resolves.toBe('new');
+  });
+
+  it('drops a signature that answers after the account was left', async () => {
+    let answer: (urls: Record<string, string>) => void = () => undefined;
+    mockSign.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const late = requestSignedUrl('user/a/photo.jpg');
+    jest.runAllTimers();
+
+    void resetExerciseImages();
+    answer({ 'user/a/photo.jpg': 'url-of-a' });
+
+    await expect(late).resolves.toBeNull();
+    expect(signedUrlOf('user/a/photo.jpg')).toBeNull();
+  });
+
+  it('waits for disk work of the account it leaves', async () => {
+    let finish: () => void = () => undefined;
+    void trackImageWork(new Promise<void>((resolve) => (finish = resolve)));
+    let settled = false;
+    void resetExerciseImages().then(() => (settled = true));
+
+    for (let turn = 0; turn < 5; turn += 1) {
+      await Promise.resolve();
+    }
+    expect(settled).toBe(false);
+
+    finish();
+    for (let turn = 0; turn < 5; turn += 1) {
+      await Promise.resolve();
+    }
+    expect(settled).toBe(true);
   });
 
   it('answers nothing without signal', async () => {

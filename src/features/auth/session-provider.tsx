@@ -13,6 +13,8 @@ import type { ReactNode } from 'react';
 import { z } from 'zod';
 
 import { forgetAccount, profileKey } from '@/features/auth/forget';
+import { resetExerciseImages } from '@/features/exercises/exercise-image';
+import { forgetPrefetched } from '@/features/exercises/prefetch-images';
 import { useSessionStore } from '@/features/session/store';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { storedSession, supabase } from '@/lib/supabase';
@@ -188,12 +190,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refreshProfile: () => loadProfile(session?.user.id),
       signOut: async () => {
         const leaving = session?.user.id;
+        // Image work of this account stops counting first, so nothing it still has in
+        // flight writes to the disk after the disk is emptied.
+        const settled = resetExerciseImages();
+        forgetPrefetched();
         await supabase.auth.signOut();
         forgetAccount(leaving);
         // The disk cache keys pictures by path, my own photos included: the next account
         // on this phone must not be shown them, even without signal.
-        void Image.clearDiskCache().catch(() => undefined);
-        void Image.clearMemoryCache().catch(() => undefined);
+        void settled
+          .then(() => Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]))
+          .catch(() => undefined);
       },
     }),
     [session, profile, loading, loadProfile],
