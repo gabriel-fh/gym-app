@@ -7,12 +7,11 @@ import {
   modelFor,
   monthlyBudget,
   priceOf,
-  spentThisMonth,
   BALANCE_UNKNOWN,
-  BOOKING_FAILED,
+  bookCall,
+  ceilingCost,
+  refusedByApi,
   releaseUsage,
-  reserveFor,
-  reserveUsage,
   settleUsage,
 } from '../_shared/claude.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
@@ -21,6 +20,8 @@ import { dayFrom, trainingContext } from '../_shared/context.ts';
 const DAILY_LIMIT = 40;
 /** The longest question taken. A dictated paragraph fits; a pasted log does not. */
 const MAX_MESSAGE = 4000;
+/** The longest answer, thinking included. It also prices the booking. */
+const MAX_OUTPUT = 2000;
 /**
  * Marks the end of the text and the start of an error in the stream. A record separator
  * never appears in a written answer, so the app can tell a failure from the coach's words.
@@ -92,34 +93,6 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  const since = new Date();
-  since.setHours(0, 0, 0, 0);
-
-  const { count, error: countError } = await admin
-    .from('ai_usage')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .eq('function', 'coach-chat')
-    .gte('created_at', since.toISOString());
-
-  if (countError) {
-    return json(BALANCE_UNKNOWN, 503);
-  }
-
-  if ((count ?? 0) >= DAILY_LIMIT) {
-    return json({ error: 'limite diário do coach atingido' }, 429);
-  }
-
-  const budget = monthlyBudget();
-
-  try {
-    if (budget > 0 && (await spentThisMonth(admin, user.id)) >= budget) {
-      return json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429);
-    }
-  } catch {
-    return json(BALANCE_UNKNOWN, 503);
-  }
-
   const [context, history] = await Promise.all([
     trainingContext(db, user.id, today),
     db
@@ -133,13 +106,6 @@ Deno.serve(async (request) => {
     .reverse()
     .map((row) => ({ role: row.role as 'user' | 'assistant', content: row.content }));
 
-  await admin.from('coach_messages').insert({
-    id: crypto.randomUUID(),
-    user_id: user.id,
-    role: 'user',
-    content: message,
-  });
-
   let anthropic;
 
   try {
@@ -148,16 +114,35 @@ Deno.serve(async (request) => {
     return json({ error: 'o coach ainda não tem chave configurada' }, 503);
   }
 
-  const booking = await reserveUsage(admin, 'ai_usage', {
-    user_id: user.id,
-    function: 'coach-chat',
-    model: modelFor('coach'),
-    cost_usd: reserveFor('coach'),
-  });
+  const booking = await bookCall(
+    admin,
+    'ai_usage',
+    { user_id: user.id, function: 'coach-chat', model: modelFor('coach') },
+    {
+      column: 'cost_usd',
+      amount: ceilingCost(
+        [SYSTEM, context, ...turns.map((turn) => turn.content), message].join('\n'),
+        MAX_OUTPUT,
+      ),
+      ceiling: monthlyBudget(),
+      daily: { name: 'coach-chat', limit: DAILY_LIMIT },
+    },
+  );
 
-  if (!booking) {
-    return json(BOOKING_FAILED, 503);
+  if ('refused' in booking) {
+    return booking.refused === 'budget'
+      ? json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429)
+      : booking.refused === 'daily'
+        ? json({ error: 'limite diário do coach atingido' }, 429)
+        : json(BALANCE_UNKNOWN, 503);
   }
+
+  await admin.from('coach_messages').insert({
+    id: crypto.randomUUID(),
+    user_id: user.id,
+    role: 'user',
+    content: message,
+  });
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -166,10 +151,9 @@ Deno.serve(async (request) => {
       let sent = false;
 
       try {
-        sent = true;
         const run = anthropic.messages.stream({
           model: modelFor('coach'),
-          max_tokens: 2000,
+          max_tokens: MAX_OUTPUT,
           system: [
             { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
             { type: 'text', text: `O treino dele, hoje:\n${context}` },
@@ -179,6 +163,7 @@ Deno.serve(async (request) => {
         });
 
         for await (const event of run) {
+          sent = true;
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
             answer += event.delta.text;
             controller.enqueue(encoder.encode(event.delta.text));
@@ -195,7 +180,7 @@ Deno.serve(async (request) => {
           content: answer,
         });
 
-        await settleUsage(admin, 'ai_usage', booking, {
+        await settleUsage(admin, 'ai_usage', booking.id, {
           input_tokens: usage.inputTokens,
           output_tokens: usage.outputTokens,
           cache_read_tokens: usage.cacheReadTokens,
@@ -204,10 +189,10 @@ Deno.serve(async (request) => {
         });
       } catch (error) {
         console.error('coach-chat', error instanceof Error ? error.message : error);
-        // A call that never left costs nothing; one that failed midway keeps its booking,
-        // since part of it may be billed.
-        if (!sent) {
-          await releaseUsage(admin, 'ai_usage', booking);
+        // Refused by the API before the first event, the call was not billed; any other
+        // failure keeps its booking, since part of it may be.
+        if (!sent && refusedByApi(error)) {
+          await releaseUsage(admin, 'ai_usage', booking.id);
         }
         // The words already sent stay on the screen as a draft; the marker says they are
         // not an answer, and nothing of them is stored as one.

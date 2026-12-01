@@ -1,13 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import {
-  BOOKING_FAILED,
-  CORS,
-  json,
-  releaseUsage,
-  reserveUsage,
-  sumThisMonth,
-} from '../_shared/claude.ts';
+import { CORS, bookCall, json, releaseUsage } from '../_shared/claude.ts';
 
 /**
  * Characters a month. Azure's free tier gives 500k and the free account never bills on
@@ -85,34 +78,24 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  let spent: number;
-
-  try {
-    spent = await sumThisMonth(admin, 'tts_usage', 'chars', user.id);
-  } catch {
-    return json(
-      { error: 'não deu para conferir o limite de voz. Tente de novo.', code: 'balance' },
-      503,
-    );
-  }
-
-  if (spent + text.length > monthlyChars()) {
-    return json({ error: 'o limite de voz do mês acabou', code: 'budget' }, 429);
-  }
-
   const voice = voiceName();
 
-  // Booked before the voice is asked: the characters are known up front, so the booking
-  // is the real number, and a call that is not booked is not made.
-  const booking = await reserveUsage(admin, 'tts_usage', {
-    user_id: user.id,
-    message_id: messageId,
-    voice,
-    chars: text.length,
-  });
+  // Booked before the voice is asked, then the month is read with it in: the characters
+  // are known up front, so the booking is the real number.
+  const booked = await bookCall(
+    admin,
+    'tts_usage',
+    { user_id: user.id, message_id: messageId, voice },
+    { column: 'chars', amount: text.length, ceiling: monthlyChars() },
+  );
 
-  if (!booking) {
-    return json({ ...BOOKING_FAILED, code: 'balance' }, 503);
+  if ('refused' in booked) {
+    return booked.refused === 'budget'
+      ? json({ error: 'o limite de voz do mês acabou', code: 'budget' }, 429)
+      : json(
+          { error: 'não deu para conferir o limite de voz. Tente de novo.', code: 'balance' },
+          503,
+        );
   }
 
   const ssml =
@@ -133,7 +116,7 @@ Deno.serve(async (request) => {
   if (!answer.ok) {
     const detail = await answer.text().catch(() => '');
     console.error('azure tts', answer.status, detail.slice(0, 300));
-    await releaseUsage(admin, 'tts_usage', booking);
+    await releaseUsage(admin, 'tts_usage', booked.id);
 
     return json({ error: 'a voz não respondeu', code: 'upstream' }, 502);
   }

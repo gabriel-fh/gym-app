@@ -38,6 +38,14 @@ export function client(): Anthropic {
   return new Anthropic({ apiKey });
 }
 
+/**
+ * True when the API itself turned the call down with a status, which it does not bill. A
+ * lost connection says nothing about whether the call ran, so it keeps its booking.
+ */
+export function refusedByApi(error: unknown): boolean {
+  return error instanceof Anthropic.APIError && typeof error.status === 'number';
+}
+
 type RawUsage = {
   input_tokens?: number | null;
   output_tokens?: number | null;
@@ -78,16 +86,6 @@ export const CORS = {
 export function monthlyBudget(): number {
   const raw = Number(Deno.env.get('AI_MONTHLY_BUDGET_USD') ?? '10');
   return Number.isFinite(raw) ? raw : 10;
-}
-
-/**
- * What the month has cost so far. The ceiling is on the money, not on the number of
- * calls: um mês de perguntas curtas não é o mesmo que um mês de relatórios. A read that
- * fails throws: a balance that could not be read is not a balance of zero, and the paid
- * call waits instead of going out unchecked.
- */
-export async function spentThisMonth(admin: SupabaseClient, userId: string): Promise<number> {
-  return await sumThisMonth(admin, 'ai_usage', 'cost_usd', userId);
 }
 
 /** The most rows one answer of the API carries (`max_rows` in supabase/config.toml). */
@@ -132,38 +130,93 @@ export async function sumThisMonth(
 }
 
 /**
- * What a call is booked at before it goes out, in dollars. Above what one answer costs at
- * the token ceiling the function sets, so a booking that is never settled only makes the
- * month look dearer than it was, never cheaper.
+ * The most a call can cost, in dollars, priced before it goes out. Every token is at
+ * least one byte of what is sent, so the bytes bound the input, read at the dearest input
+ * price; `max_tokens` bounds the output, thinking included.
  */
-export function reserveFor(kind: 'coach' | 'review'): number {
-  const name = kind === 'coach' ? 'COACH_RESERVE_USD' : 'REVIEW_RESERVE_USD';
-  const raw = Number(Deno.env.get(name) ?? (kind === 'coach' ? '0.15' : '0.5'));
-  return Number.isFinite(raw) && raw > 0 ? raw : kind === 'coach' ? 0.15 : 0.5;
+export function ceilingCost(sent: string, maxOutput: number): number {
+  const bytes = new TextEncoder().encode(sent).length;
+  return (bytes * PRICE.cacheWrite + maxOutput * PRICE.output) / 1_000_000;
 }
 
+export type Booking = { id: string } | { refused: 'budget' | 'daily' | 'unknown' };
+
+type BookingRules = {
+  column: 'cost_usd' | 'chars';
+  amount: number;
+  /** Zero or less turns the monthly ceiling off. */
+  ceiling: number;
+  daily?: { name: string; limit: number };
+};
+
 /**
- * Books a paid call before it is made, under an id fixed here, so trying the write again
- * can never count the call twice. No booking, no call: the balance would not see it.
+ * Books a paid call before it is made, then reads the month with the booking already in
+ * it. Two calls at once each see their own booking, so they cannot both pass a ceiling
+ * only one fits under: at worst both are turned away. The id is fixed here, so trying
+ * the write again never counts the call twice.
  */
-export async function reserveUsage(
+export async function bookCall(
   admin: SupabaseClient,
   table: 'ai_usage' | 'tts_usage',
   row: Record<string, unknown>,
-): Promise<string | null> {
+  rules: BookingRules,
+): Promise<Booking> {
   const id = crypto.randomUUID();
+  let booked = false;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 2 && !booked; attempt += 1) {
     const { error } = await admin
       .from(table)
-      .upsert({ ...row, id }, { onConflict: 'id', ignoreDuplicates: true });
-    if (!error) {
-      return id;
+      .upsert(
+        { ...row, [rules.column]: rules.amount, id },
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
+    if (error) {
+      console.error(`usage not booked in ${table}`, error.message);
+    } else {
+      booked = true;
     }
-    console.error(`usage not booked in ${table}`, error.message);
   }
 
-  return null;
+  if (!booked) {
+    return { refused: 'unknown' };
+  }
+
+  try {
+    if (rules.ceiling > 0) {
+      const total = await sumThisMonth(admin, table, rules.column, String(row.user_id));
+      if (total > rules.ceiling) {
+        await releaseUsage(admin, table, id);
+        return { refused: 'budget' };
+      }
+    }
+
+    if (rules.daily) {
+      const since = new Date();
+      since.setHours(0, 0, 0, 0);
+
+      const { count, error } = await admin
+        .from(table)
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', String(row.user_id))
+        .eq('function', rules.daily.name)
+        .gte('created_at', since.toISOString());
+
+      if (error) {
+        throw new Error(error.message);
+      }
+      if ((count ?? 0) > rules.daily.limit) {
+        await releaseUsage(admin, table, id);
+        return { refused: 'daily' };
+      }
+    }
+  } catch (error) {
+    console.error(`balance not read in ${table}`, error instanceof Error ? error.message : error);
+    await releaseUsage(admin, table, id);
+    return { refused: 'unknown' };
+  }
+
+  return { id };
 }
 
 /**
@@ -196,11 +249,6 @@ export async function releaseUsage(
     console.error(`usage not released in ${table}`, error.message);
   }
 }
-
-/** What a paid function answers when it could not book the call. */
-export const BOOKING_FAILED = {
-  error: 'não deu para registrar o uso antes de chamar. Tente de novo.',
-};
 
 /** What a paid function answers when it could not read what has been spent. */
 export const BALANCE_UNKNOWN = { error: 'não deu para conferir o gasto do mês. Tente de novo.' };
