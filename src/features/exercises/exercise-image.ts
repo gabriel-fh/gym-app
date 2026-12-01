@@ -8,18 +8,31 @@ const SIGNED_SECONDS = 60 * 60;
 const RENEW_MARGIN_MS = 5 * 60 * 1000;
 
 const signed = new Map<string, { url: string; until: number }>();
-let batch: Map<string, ((url: string | null) => void)[]> | null = null;
+
+type Batch = {
+  waiting: Map<string, ((url: string | null) => void)[]>;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+let batch: Batch | null = null;
 
 /**
  * Which account's work this is. Leaving the account moves it on, so a signature or a
  * download that answers late belongs to nobody and is dropped.
  */
 let epoch = 0;
+/** While an account is being left, no image work starts: it would belong to nobody. */
+let paused = false;
 const working = new Set<Promise<unknown>>();
 
 /** What image work running now belongs to. */
 export function imageEpoch(): number {
   return epoch;
+}
+
+/** Whether image work may start now. */
+export function imagesPaused(): boolean {
+  return paused;
 }
 
 /** Image work that writes to the disk cache, so leaving the account can wait for it. */
@@ -29,21 +42,33 @@ export function trackImageWork<T>(work: Promise<T>): Promise<T> {
   return work;
 }
 
-/** Long enough for a picture halfway down, short enough that leaving never hangs. */
-const SETTLE_MS = 10_000;
+function answerAll(waiting: Batch['waiting'], url: string | null) {
+  waiting.forEach((callbacks) => callbacks.forEach((callback) => callback(url)));
+}
 
 /**
- * Called on leaving the account: forgets every URL signed for it, drops whatever still
- * answers for it, and resolves once the downloads it started have stopped writing, so
- * the disk cache can then be emptied for good.
+ * Called as the account is left: stops new image work, forgets every URL signed for it,
+ * answers nothing to what was still waiting, and resolves once every download it started
+ * has stopped writing, however long that takes. The disk is emptied after that too, so a
+ * write that was already under way does not survive the leaving.
  */
 export function resetExerciseImages(): Promise<void> {
   epoch += 1;
+  paused = true;
   signed.clear();
-  batch = null;
-  const running = Promise.allSettled(Array.from(working)).then(() => undefined);
-  const cap = new Promise<void>((resolve) => setTimeout(resolve, SETTLE_MS));
-  return Promise.race([running, cap]);
+
+  if (batch) {
+    clearTimeout(batch.timer);
+    answerAll(batch.waiting, null);
+    batch = null;
+  }
+
+  return Promise.allSettled(Array.from(working)).then(() => undefined);
+}
+
+/** Lets image work start again, once the account is gone. */
+export function resumeExerciseImages() {
+  paused = false;
 }
 
 const base = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -58,27 +83,25 @@ export function cacheKeyOfPath(path: string): string {
   return `${EXERCISE_BUCKET}/${path}`;
 }
 
-function flush() {
-  const waiting = batch;
-  batch = null;
-
-  if (!waiting) {
+function flush(own: Batch) {
+  if (batch !== own) {
     return;
   }
 
-  const paths = Array.from(waiting.keys());
+  batch = null;
+  const paths = Array.from(own.waiting.keys());
   const owner = epoch;
 
   signExerciseImages(paths, SIGNED_SECONDS)
     .then((urls) => {
       if (owner !== epoch) {
-        waiting.forEach((callbacks) => callbacks.forEach((callback) => callback(null)));
+        answerAll(own.waiting, null);
         return;
       }
 
       const until = Date.now() + SIGNED_SECONDS * 1000 - RENEW_MARGIN_MS;
 
-      for (const [path, callbacks] of waiting) {
+      for (const [path, callbacks] of own.waiting) {
         const url = urls[path] ?? null;
         if (url) {
           signed.set(path, { url, until });
@@ -86,9 +109,7 @@ function flush() {
         callbacks.forEach((callback) => callback(url));
       }
     })
-    .catch(() => {
-      waiting.forEach((callbacks) => callbacks.forEach((callback) => callback(null)));
-    });
+    .catch(() => answerAll(own.waiting, null));
 }
 
 /** A URL signed earlier and still good, if there is one. */
@@ -102,6 +123,10 @@ export function signedUrlOf(path: string, now: number = Date.now()): string | nu
  * one request, because a workout shows a dozen of them at once.
  */
 export function requestSignedUrl(path: string, renew = false): Promise<string | null> {
+  if (paused) {
+    return Promise.resolve(null);
+  }
+
   const cached = renew ? null : signedUrlOf(path);
 
   if (cached) {
@@ -114,19 +139,23 @@ export function requestSignedUrl(path: string, renew = false): Promise<string | 
 
   return new Promise((resolve) => {
     if (!batch) {
-      batch = new Map();
-      setTimeout(flush, 0);
+      const created: Batch = { waiting: new Map(), timer: setTimeout(() => flush(created), 0) };
+      batch = created;
     }
 
-    batch.set(path, [...(batch.get(path) ?? []), resolve]);
+    batch.waiting.set(path, [...(batch.waiting.get(path) ?? []), resolve]);
   });
 }
 
 /** For tests. */
 export function forgetSignedUrls() {
   signed.clear();
+  if (batch) {
+    clearTimeout(batch.timer);
+  }
   batch = null;
   working.clear();
+  paused = false;
 }
 
 type Shown = {
@@ -149,10 +178,20 @@ type ImageState = {
   failed: boolean;
   /** Signed again after an error already, in this round. */
   renewed: boolean;
+  /**
+   * Each return of the signal opens a new round; an answer to a request of an earlier
+   * round (one sent without signal, say) arrives too late to count.
+   */
+  round: number;
 };
 
 function fresh(path: string | null): ImageState {
-  return { path, url: path ? signedUrlOf(path) : null, failed: false, renewed: false };
+  return { path, url: path ? signedUrlOf(path) : null, failed: false, renewed: false, round: 0 };
+}
+
+/** The same picture, in the same round, as when the request went out. */
+function sameAsked(state: ImageState, key: string, round: number): boolean {
+  return state.path === key && state.round === round;
 }
 
 export function useExerciseImage(
@@ -171,15 +210,21 @@ export function useExerciseImage(
     setState(fresh(key));
   }
 
-  // A picture given up on without signal gets a new round once the signal is back.
+  // The signal coming back opens a new round, and a picture given up on gets one more go.
   if (online !== wasOnline) {
     setWasOnline(online);
-    if (online && state.failed) {
-      setState((previous) => ({ ...previous, failed: false, renewed: false }));
+    if (online) {
+      setState((previous) => ({
+        ...previous,
+        failed: false,
+        renewed: false,
+        round: previous.round + 1,
+      }));
     }
   }
 
   const current = state.path === key ? state : null;
+  const round = current?.round ?? 0;
 
   useEffect(() => {
     if (!key || !online || signedUrlOf(key)) {
@@ -190,14 +235,14 @@ export function useExerciseImage(
 
     void requestSignedUrl(key).then((url) => {
       if (live && url) {
-        setState((previous) => (previous.path === key ? { ...previous, url } : previous));
+        setState((previous) => (sameAsked(previous, key, round) ? { ...previous, url } : previous));
       }
     });
 
     return () => {
       live = false;
     };
-  }, [key, online]);
+  }, [key, online, round]);
 
   if (!key) {
     if (!legacyUrl || state.failed) {
@@ -222,15 +267,21 @@ export function useExerciseImage(
   return {
     source: { uri: current.url ?? unsignedUrl(key), cacheKey: cacheKeyOfPath(key) },
     onError: () => {
+      const asked = current.round;
+
       if (current.renewed) {
-        setState((previous) => (previous.path === key ? { ...previous, failed: true } : previous));
+        setState((previous) =>
+          sameAsked(previous, key, asked) ? { ...previous, failed: true } : previous,
+        );
         return;
       }
 
-      setState((previous) => (previous.path === key ? { ...previous, renewed: true } : previous));
+      setState((previous) =>
+        sameAsked(previous, key, asked) ? { ...previous, renewed: true } : previous,
+      );
       void requestSignedUrl(key, true).then((url) => {
         setState((previous) =>
-          previous.path !== key
+          !sameAsked(previous, key, asked)
             ? previous
             : url
               ? { ...previous, url }

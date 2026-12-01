@@ -11,6 +11,7 @@ import {
   forgetSignedUrls,
   requestSignedUrl,
   resetExerciseImages,
+  resumeExerciseImages,
   signedUrlOf,
   trackImageWork,
 } from './exercise-image';
@@ -77,6 +78,30 @@ describe('signing exercise pictures', () => {
 
     await expect(late).resolves.toBeNull();
     expect(signedUrlOf('user/a/photo.jpg')).toBeNull();
+  });
+
+  it('answers nothing to what was still waiting to be sent when the account is left', async () => {
+    mockSign.mockResolvedValue({ a: 'url-a' });
+    const waiting = requestSignedUrl('a');
+
+    void resetExerciseImages();
+    jest.runAllTimers();
+
+    await expect(waiting).resolves.toBeNull();
+    expect(mockSign).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing while the account is being left', async () => {
+    void resetExerciseImages();
+
+    await expect(requestSignedUrl('a')).resolves.toBeNull();
+    expect(mockSign).not.toHaveBeenCalled();
+
+    resumeExerciseImages();
+    mockSign.mockResolvedValue({ a: 'url-a' });
+    const after = requestSignedUrl('a');
+    jest.runAllTimers();
+    await expect(after).resolves.toBe('url-a');
   });
 
   it('waits for disk work of the account it leaves', async () => {

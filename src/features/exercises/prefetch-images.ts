@@ -1,7 +1,13 @@
 import * as FileSystem from 'expo-file-system';
 import { Image } from 'expo-image';
 
-import { cacheKeyOfPath, imageEpoch, requestSignedUrl, trackImageWork } from './exercise-image';
+import {
+  cacheKeyOfPath,
+  imageEpoch,
+  imagesPaused,
+  requestSignedUrl,
+  trackImageWork,
+} from './exercise-image';
 
 /** The pictures of one or two workouts: enough for the gym, not the whole catalog. */
 export const PREFETCH_LIMIT = 16;
@@ -48,6 +54,11 @@ async function prefetchOne(path: string, owner: number): Promise<void> {
  * the next time this is called, after the signal comes back for instance.
  */
 export function prefetchExerciseImages(paths: readonly (string | null | undefined)[]): void {
+  // Nothing starts while an account is being left.
+  if (imagesPaused()) {
+    return;
+  }
+
   const owner = imageEpoch();
   const wanted = Array.from(
     new Set(paths.filter((path): path is string => Boolean(path) && !handled.has(path as string))),
