@@ -12,6 +12,10 @@ export type Movement = {
   equipment: string[];
   videoUrl: string | null;
   imageUrl: string | null;
+  // Both are absent from a movement an older build saved in the query cache.
+  animationUrl?: string | null;
+  /** Who drew or shot each picture, as their licences ask; none for a photo of mine. */
+  credits?: { kind: 'animation' | 'image'; text: string; url: string | null }[];
   /** The base rest of the line; the plan holds the one of each week. */
   restSeconds: number | null;
   tempo: string | null;
@@ -33,7 +37,7 @@ export function useMovement(userId: string | undefined, lineId: string) {
       const line = await supabase
         .from('program_workout_exercises')
         .select(
-          'rest_seconds, tempo, notes, exercises(id, name, description, cues, equipment, video_url, image_path)',
+          'rest_seconds, tempo, notes, exercises(id, name, description, cues, equipment, video_url, image_path, image_credit, image_source_url, animation_path, animation_credit, animation_source_url)',
         )
         .eq('id', lineId)
         .single();
@@ -63,7 +67,25 @@ export function useMovement(userId: string | undefined, lineId: string) {
       }
 
       const path = paths[exercise.id] ?? null;
-      const signed = path ? await signExerciseImages([path]) : {};
+      const signed = await signExerciseImages([path, exercise.animation_path]);
+      const mine = path !== exercise.image_path;
+      const credits: NonNullable<Movement['credits']> = [];
+
+      if (exercise.animation_path && exercise.animation_credit) {
+        credits.push({
+          kind: 'animation',
+          text: exercise.animation_credit,
+          url: exercise.animation_source_url,
+        });
+      }
+
+      if (path && !mine && exercise.image_credit) {
+        credits.push({
+          kind: 'image',
+          text: exercise.image_credit,
+          url: exercise.image_source_url,
+        });
+      }
 
       return {
         exerciseId: exercise.id,
@@ -73,6 +95,8 @@ export function useMovement(userId: string | undefined, lineId: string) {
         equipment: exercise.equipment,
         videoUrl: exercise.video_url,
         imageUrl: path ? (signed[path] ?? null) : null,
+        animationUrl: exercise.animation_path ? (signed[exercise.animation_path] ?? null) : null,
+        credits,
         restSeconds: line.data.rest_seconds,
         tempo: line.data.tempo,
         notes: line.data.notes,

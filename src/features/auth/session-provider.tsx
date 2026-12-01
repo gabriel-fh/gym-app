@@ -1,4 +1,5 @@
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
+import { Image } from 'expo-image';
 import {
   createContext,
   useCallback,
@@ -189,6 +190,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const leaving = session?.user.id;
         await supabase.auth.signOut();
         forgetAccount(leaving);
+        // The disk cache keys pictures by path, my own photos included: the next account
+        // on this phone must not be shown them, even without signal.
+        void Image.clearDiskCache().catch(() => undefined);
+        void Image.clearMemoryCache().catch(() => undefined);
       },
     }),
     [session, profile, loading, loadProfile],

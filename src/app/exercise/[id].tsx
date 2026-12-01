@@ -11,7 +11,8 @@ import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
-import { SESSION_URL_SECONDS, signExerciseImages } from '@/features/exercises/media';
+import { imageSource, SESSION_URL_SECONDS, signExerciseImages } from '@/features/exercises/media';
+import { MovementMedia } from '@/features/exercises/movement-media';
 import {
   hasOwnImage,
   replaceExerciseImage,
@@ -252,7 +253,7 @@ export default function ExerciseScreen() {
     <View style={{ height: navHeight }} className="overflow-hidden">
       {exercise.imageUrl ? (
         <Image
-          source={{ uri: exercise.imageUrl }}
+          source={imageSource(exercise.imageUrl)}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           blurRadius={30}
@@ -273,18 +274,15 @@ export default function ExerciseScreen() {
   return (
     <View className="flex-1 bg-background">
       <AnimatedScrollView
-        headerImage={exercise.imageUrl ? { uri: exercise.imageUrl } : undefined}
         headerMaxHeight={HEADER_IMAGE_HEIGHT}
         topBarHeight={navHeight}
         HeaderComponent={
-          exercise.imageUrl ? undefined : (
-            <View
-              style={{ height: HEADER_IMAGE_HEIGHT }}
-              className="w-full items-center justify-center bg-surface-muted"
-            >
-              <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
-            </View>
-          )
+          <MovementMedia
+            animationUrl={null}
+            imageUrl={exercise.imageUrl}
+            height={HEADER_IMAGE_HEIGHT}
+            label={exercise.name}
+          />
         }
         HeaderNavbarComponent={
           <View style={{ paddingTop: insets.top + 6 }} className="px-5">

@@ -639,6 +639,9 @@ export const strings = {
     lineNotes: 'Observação da ficha',
     myNote: 'Sua nota',
     video: 'Ver vídeo',
+    credits: 'Créditos',
+    animationBy: 'Animação',
+    imageBy: 'Imagem',
     missing: 'Este exercício não está no aparelho. Abra com internet uma vez para guardar.',
   },
   soon: {

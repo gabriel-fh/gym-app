@@ -13,6 +13,31 @@ const SIGNED_URL_SECONDS = 60 * 60;
  */
 export const SESSION_URL_SECONDS = 60 * 60 * 12;
 
+const SIGNED_PREFIX = `/storage/v1/object/sign/${EXERCISE_BUCKET}/`;
+
+/**
+ * A signed URL carries a new token every time it is asked for, and the image cache keys
+ * on the URL, so every screen downloaded every picture again. The file's path is what
+ * stays: new files get new paths, and a picture of mine carries my account in its path.
+ */
+export function cacheKeyFor(url: string): string | undefined {
+  const at = url.indexOf(SIGNED_PREFIX);
+
+  if (at < 0) {
+    return undefined;
+  }
+
+  const start = at + SIGNED_PREFIX.length;
+  const end = url.indexOf('?', start);
+  return `${EXERCISE_BUCKET}/${decodeURIComponent(url.slice(start, end < 0 ? undefined : end))}`;
+}
+
+/** What expo-image needs to read an exercise picture from its disk cache. */
+export function imageSource(url: string): { uri: string; cacheKey?: string } {
+  const cacheKey = cacheKeyFor(url);
+  return cacheKey ? { uri: url, cacheKey } : { uri: url };
+}
+
 /**
  * The bucket is private, so every still needs a signed URL. They are asked for in one
  * batch, because a workout shows a dozen of them at once.

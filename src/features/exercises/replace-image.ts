@@ -39,7 +39,9 @@ export async function replaceExerciseImage(
 
   const asset = picked.assets[0];
   const extension = asset.mimeType === 'image/png' ? 'png' : 'jpg';
-  const path = `user/${userId}/${exerciseId}.${extension}`;
+  // A new path every time: pictures are cached by path, so overwriting the old file
+  // would leave every phone showing it. The old file stays; the row no longer names it.
+  const path = `user/${userId}/${exerciseId}-${Date.now().toString(36)}.${extension}`;
 
   try {
     const response = await fetch(asset.uri);
@@ -47,7 +49,6 @@ export async function replaceExerciseImage(
 
     const { error } = await supabase.storage.from(EXERCISE_BUCKET).upload(path, bytes, {
       contentType: asset.mimeType ?? 'image/jpeg',
-      upsert: true,
     });
 
     if (error) {
