@@ -90,7 +90,8 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   exercise_notes: 'user_id,exercise_id',
   // One picture per movement, the same key as the note beside it.
   exercise_images: 'user_id,exercise_id',
-  day_changes: 'id',
+  // One change per day, so a skip from two phones lands on one row.
+  day_changes: 'user_id,local_date',
   profiles: 'id',
 };
 
@@ -223,6 +224,20 @@ function revisionsOf(table: SyncTable, operations: readonly SyncOperation[]) {
 /** A write that lands while a flush runs is sent by one more round right after it. */
 let again = false;
 
+type LandedListener = (tables: readonly SyncTable[]) => void;
+const landedListeners = new Set<LandedListener>();
+
+/**
+ * Called with the tables whose rows the server just took. A row the server holds leaves
+ * the phone's queue, so a screen that laid the queue over a saved read has to read again.
+ */
+export function onLanded(listener: LandedListener): () => void {
+  landedListeners.add(listener);
+  return () => {
+    landedListeners.delete(listener);
+  };
+}
+
 export const useSync = create<SyncState>((set, get) => ({
   pending: 0,
   failed: 0,
@@ -250,6 +265,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
     set({ flushing: true });
     again = false;
+    const landed = new Set<SyncTable>();
 
     // The flush belongs to the account that started it. Once another signs in, the
     // client speaks with the new credentials, and a refusal of my rows under them says
@@ -268,6 +284,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
         if (!whole.error) {
           settle(group.table, group.operations, whole);
+          landed.add(group.table);
           set({ lastError: null });
           continue;
         }
@@ -298,6 +315,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
           if (!one.error) {
             settle(group.table, [operation], one);
+            landed.add(group.table);
             continue;
           }
 
@@ -341,6 +359,12 @@ export const useSync = create<SyncState>((set, get) => ({
         again = true;
       }
       set({ flushing: false, pending: pendingCount(), failed: failedCount() });
+
+      if (landed.size > 0) {
+        for (const listener of landedListeners) {
+          listener([...landed]);
+        }
+      }
     }
 
     if (again) {

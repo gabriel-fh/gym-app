@@ -73,7 +73,10 @@ describe('buildToday', () => {
     const monday = buildToday(plan, '2026-11-30');
     const tuesday = buildToday(plan, '2026-12-01');
 
-    expect(monday.item?.workout?.code).toBe('A');
+    // Monday was trained, so it offers nothing more and points to Tuesday.
+    expect(monday.doneToday).toBe(true);
+    expect(monday.item?.workout).toBeNull();
+    expect(monday.next?.workout.code).toBe('B');
     expect(tuesday.item?.workout?.code).toBe('B');
     expect(tuesday.weekNumber).toBe(2);
   });
@@ -133,7 +136,7 @@ describe('buildToday', () => {
     expect(wednesday.item?.kind).toBe('rest');
     expect(wednesday.next?.date).toBe('2026-12-07');
     expect(wednesday.next?.workout.code).toBe('A');
-    expect(buildToday(plan, '2026-11-30').next).toBeNull();
+    expect(buildToday(plan, '2026-11-30').next?.date).toBe('2026-12-01');
   });
 
   it('shows the first workout before the phase starts', () => {
@@ -253,5 +256,63 @@ describe('buildToday', () => {
     expect(workoutOn(plan, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
       '5 séries · 3 reps',
     );
+  });
+
+  describe('with the queue', () => {
+    const queued: TodayPlan = {
+      ...plan,
+      programs: [{ ...plan.programs[0], queue_from: '2026-11-30' }],
+      doneDates: [{ programId: 'p', localDate: '2026-11-30' }],
+      finished: [
+        {
+          id: 's1',
+          programId: 'p',
+          localDate: '2026-11-30',
+          workoutId: 'a',
+          occurrenceDate: '2026-11-30',
+        },
+      ],
+      skips: [],
+    };
+
+    it('offers a missed workout on the next workout day, with its own week', () => {
+      // Tuesday's B (week 2) was missed; the following Monday (week 3) offers it.
+      const monday = buildToday(queued, '2026-12-07');
+
+      expect(monday.item?.workout?.code).toBe('B');
+      expect(monday.item?.workout?.occurrence).toEqual({ date: '2026-12-01', weekNumber: 2 });
+      expect(monday.behind.map((row) => row.code)).toEqual(['B']);
+      expect(monday.week.find((day) => day.date === '2026-12-07')?.code).toBe('B');
+    });
+
+    it('lets a skipped workout leave the queue', () => {
+      const monday = buildToday(
+        { ...queued, skips: [{ programId: 'p', date: '2026-12-01' }] },
+        '2026-12-07',
+      );
+
+      expect(monday.item?.workout?.occurrence.date).toBe('2026-12-07');
+      expect(monday.behind).toEqual([]);
+    });
+
+    it('carries nothing from before the queue started', () => {
+      const tuesday = buildToday(
+        {
+          ...queued,
+          programs: [{ ...queued.programs[0], queue_from: '2026-12-01' }],
+          finished: [],
+        },
+        '2026-12-01',
+      );
+
+      expect(tuesday.item?.workout?.occurrence.date).toBe('2026-12-01');
+      expect(tuesday.behind).toEqual([]);
+    });
+
+    it('lists the days the reminders ring on, today left out once trained', () => {
+      const monday = buildToday(queued, '2026-11-30');
+
+      expect(monday.workoutDates.slice(0, 2)).toEqual(['2026-12-01', '2026-12-07']);
+    });
   });
 });

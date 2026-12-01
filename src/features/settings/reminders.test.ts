@@ -39,6 +39,24 @@ describe('nextReminders', () => {
     expect(dates[0].getMinutes()).toBe(30);
   });
 
+  it('toca nos dias que a fila oferece treino, quando eles vêm', () => {
+    const dates = nextReminders({
+      now,
+      hour: 18,
+      minute: 30,
+      weekdays: [1, 3, 5],
+      dates: ['2026-11-24', '2026-11-26'],
+      quiet: QUIET,
+      days: 7,
+    });
+
+    expect(dates.map((date) => date.getDate())).toEqual([24, 26]);
+  });
+
+  it('não agenda nada quando a fila não oferece dia', () => {
+    expect(nextReminders({ now, hour: 18, minute: 30, dates: [], quiet: QUIET })).toEqual([]);
+  });
+
   it('não agenda no passado do próprio dia', () => {
     const dates = nextReminders({
       now: new Date(2026, 10, 23, 19, 0, 0),

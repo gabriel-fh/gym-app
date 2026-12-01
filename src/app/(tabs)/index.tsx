@@ -3,7 +3,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
@@ -16,6 +16,7 @@ import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typograph
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
 import { weeksWord } from '@/features/phase/label';
+import { skipWorkout } from '@/features/phase/skip';
 import { useProposed } from '@/features/phase/use-proposed';
 import {
   loadSessionDraft,
@@ -99,6 +100,11 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
   );
 }
 
+/** "terça-feira, 01/12": the day a carried workout was planned for. */
+function plannedDay(date: string): string {
+  return format(fromLocalDate(date), "EEEE', 'dd/MM", { locale: ptBR });
+}
+
 /** "amanhã", or the weekday and date when it is further out. */
 function whenNext(date: string, today: string): string {
   if (date === addDays(today, 1)) {
@@ -121,6 +127,8 @@ export default function TodayScreen() {
   const sessionReady = useSessionStore((state) => state.ready);
   const finishSession = useSessionStore((state) => state.finish);
   const [starting, setStarting] = useState(false);
+  // A skip waits in the phone's queue, which the plan is read with on every render.
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
 
   const data = today.data;
   const workout = data?.item?.workout ?? null;
@@ -178,6 +186,35 @@ export default function TodayScreen() {
   const open = draft && data ? draft.localDate === data.localDate : false;
   const stale = draft && data ? draft.localDate !== data.localDate : false;
 
+  const skip = () => {
+    const occurrence = workout?.occurrence;
+    if (!session || !data?.program || !workout || !occurrence) {
+      return;
+    }
+
+    const programId = data.program.id;
+    Alert.alert(
+      strings.today.skipTitle.replace('%s', workout.code),
+      strings.today.skipBody.replace('%s', format(fromLocalDate(occurrence.date), 'dd/MM')),
+      [
+        { text: strings.common.cancel, style: 'cancel' },
+        {
+          text: strings.today.skipConfirm,
+          style: 'destructive',
+          onPress: () => {
+            skipWorkout({ userId: session.user.id, programId, date: occurrence.date });
+            refresh();
+          },
+        },
+      ],
+    );
+  };
+
+  const carried =
+    workout && data && workout.occurrence.date < data.localDate ? workout.occurrence.date : null;
+  const behindAfter =
+    data && workout ? data.behind.filter((row) => row.date !== workout.occurrence.date).length : 0;
+
   const begin = async (programWorkoutId: string) => {
     // Until the account is confirmed, the workout saved on the phone is not loaded yet.
     if (!session || !data?.program || !sessionReady) {
@@ -221,7 +258,9 @@ export default function TodayScreen() {
         workoutCode: workout?.code ?? null,
         workoutName: workout?.name ?? null,
         localDate: data.localDate,
-        weekNumber: data.weekNumber,
+        // A carried workout keeps the week of the day it was planned for.
+        weekNumber: workout?.occurrence.weekNumber ?? data.weekNumber,
+        occurrenceDate: workout?.occurrence.date ?? null,
       });
 
       // Refused when a workout turned up while this one was being built: that one is
@@ -355,8 +394,21 @@ export default function TodayScreen() {
                     <View className="flex-1 gap-0.5">
                       <Headline numberOfLines={2}>{workout.name}</Headline>
                       <Caption>{meta(workout.estimatedMinutes, workout.exercises.length)}</Caption>
+                      {carried ? (
+                        <Caption className="text-text">
+                          {strings.today.carried.replace('%s', plannedDay(carried))}
+                        </Caption>
+                      ) : null}
                     </View>
                   </View>
+
+                  {behindAfter > 0 ? (
+                    <Caption>
+                      {behindAfter === 1
+                        ? strings.today.behindOne
+                        : strings.today.behindMany.replace('%s', String(behindAfter))}
+                    </Caption>
+                  ) : null}
 
                   <View className="gap-4">
                     {workout.exercises.slice(0, 3).map((exercise) => (
@@ -382,6 +434,15 @@ export default function TodayScreen() {
                       loading={starting || !sessionReady}
                       onPress={() => void begin(workout.id)}
                     />
+                    {open ? null : (
+                      <Button
+                        label={strings.today.skip}
+                        variant="ghost"
+                        size="md"
+                        fullWidth
+                        onPress={skip}
+                      />
+                    )}
                   </View>
                 </>
               ) : !data.inPhase ? (
@@ -403,15 +464,33 @@ export default function TodayScreen() {
                             format(fromLocalDate(data.program.starts_on), 'dd/MM'),
                           )}
                     </Caption>
+                    {data.started && data.left > 0 ? (
+                      <Caption className="text-text">
+                        {data.left === 1
+                          ? strings.today.leftOne
+                          : strings.today.leftMany.replace('%s', String(data.left))}
+                      </Caption>
+                    ) : null}
                   </View>
                 </Pressable>
               ) : (
                 <>
                   <View className="flex-row items-center gap-4">
-                    <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} />
+                    <IconBadge
+                      name={data.doneToday ? 'check' : KIND_ICON[data.item?.kind ?? 'rest']}
+                      size={46}
+                    />
                     <View className="flex-1 gap-0.5">
-                      <Headline>{data.item?.title ?? strings.today.restDay}</Headline>
-                      {data.item?.notes ? <Caption>{data.item.notes}</Caption> : null}
+                      <Headline>
+                        {data.doneToday
+                          ? strings.today.doneTitle
+                          : (data.item?.title ?? strings.today.restDay)}
+                      </Headline>
+                      {data.doneToday ? (
+                        <Caption>{strings.today.doneBody}</Caption>
+                      ) : data.item?.notes ? (
+                        <Caption>{data.item.notes}</Caption>
+                      ) : null}
                     </View>
                   </View>
 
@@ -423,7 +502,9 @@ export default function TodayScreen() {
                         '%s',
                         `${data.next.workout.code}, ${data.next.workout.name}`,
                       )}
-                      onPress={() => data.next && openWorkout(data.next.workout.id, data.next.date)}
+                      onPress={() =>
+                        data.next && openWorkout(data.next.workout.id, data.next.occurrenceDate)
+                      }
                       className="gap-3 rounded-md bg-surface-muted p-4 active:opacity-70"
                     >
                       <Caption>

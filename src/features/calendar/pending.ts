@@ -10,6 +10,9 @@ export type PendingSession = {
   finished_at: string | null;
   effort: number | null;
   notes: string | null;
+  program_id: string | null;
+  program_workout_id: string | null;
+  occurrence_date: LocalDate | null;
 };
 
 const text = (value: unknown) => (typeof value === 'string' ? value : null);
@@ -51,6 +54,9 @@ export function pendingSessions(
         finished_at: text(row.finished_at),
         effort: typeof row.effort === 'number' ? row.effort : null,
         notes: text(row.notes),
+        program_id: text(row.program_id),
+        program_workout_id: text(row.program_workout_id),
+        occurrence_date: text(row.occurrence_date),
       },
     ];
   });

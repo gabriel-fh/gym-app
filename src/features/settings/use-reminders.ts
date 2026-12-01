@@ -8,6 +8,8 @@ import {
 } from '@/lib/notifications';
 import { strings } from '@/strings';
 
+import type { LocalDate } from '@/lib/local-date';
+
 import { nextReminders } from './reminders';
 import type { UserSettings } from './settings';
 
@@ -15,8 +17,8 @@ import type { UserSettings } from './settings';
  * Keeps the week of reminders in step with the phase and with the settings. They are
  * rewritten rather than added to: scheduling the same evening twice would ring twice.
  */
-export function useWorkoutReminders(settings: UserSettings, weekdays: readonly number[]): void {
-  const key = weekdays.join(',');
+export function useWorkoutReminders(settings: UserSettings, dates: readonly LocalDate[]): void {
+  const key = dates.join(',');
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +38,7 @@ export function useWorkoutReminders(settings: UserSettings, weekdays: readonly n
         now: new Date(),
         hour: settings.reminderHour,
         minute: settings.reminderMinute,
-        weekdays: key.length > 0 ? key.split(',').map(Number) : [],
+        dates: key.length > 0 ? key.split(',') : [],
         quiet: { fromHour: settings.quietFromHour, toHour: settings.quietToHour },
       });
 

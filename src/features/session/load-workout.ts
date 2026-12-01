@@ -238,6 +238,8 @@ type Options = {
   workoutName: string | null;
   localDate: string;
   weekNumber: number | null;
+  /** The occurrence of the queue it is started for. */
+  occurrenceDate: string | null;
 };
 
 export async function loadSessionDraft(options: Options): Promise<SessionDraft> {
@@ -253,6 +255,7 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     workoutName: options.workoutName,
     localDate: options.localDate,
     weekNumber: options.weekNumber,
+    occurrenceDate: options.occurrenceDate,
     startedAt: new Date().toISOString(),
     warmup: prescription.warmup,
     exerciseIds: rows.map(() => randomUUID()),

@@ -27,6 +27,7 @@ export function queueSession(draft: SessionDraft, finished?: { status: FinishSta
     kind: draft.kind,
     local_date: draft.localDate,
     week_number: draft.weekNumber,
+    occurrence_date: draft.occurrenceDate ?? null,
     started_at: draft.startedAt,
     status: finished?.status ?? 'in_progress',
     finished_at: finished ? new Date().toISOString() : null,
