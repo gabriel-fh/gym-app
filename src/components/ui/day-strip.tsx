@@ -1,6 +1,9 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text, View } from 'react-native';
 
 import { dayOfMonth, isoWeekday, type LocalDate } from '@/lib/local-date';
+import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
 import { Caption } from './typography';
@@ -10,6 +13,18 @@ export type DayState = 'done' | 'today' | 'planned' | 'rest' | 'missed';
 export type DayCell = {
   date: LocalDate;
   state: DayState;
+  /** The letter of the workout the day asks for, so the strip says what each day is. */
+  code: string | null;
+  /** Trained. Today keeps its own fill, so this is what says today is already done. */
+  done?: boolean;
+};
+
+const SPOKEN: Record<DayState, string> = {
+  done: strings.today.dayDone,
+  today: strings.today.dayToday,
+  planned: '',
+  rest: strings.today.dayRest,
+  missed: strings.today.dayMissed,
 };
 
 type Props = {
@@ -50,6 +65,8 @@ const WEIGHT: Record<DayState, string> = {
  * whose fill says whether it was trained, is today, is still ahead or is a rest day.
  */
 export function DayStrip({ days }: Props) {
+  const colors = useThemeColors();
+
   return (
     <View className="flex-row justify-between">
       {days.slice(0, 7).map((day) => {
@@ -60,7 +77,14 @@ export function DayStrip({ days }: Props) {
             <Caption>{WEEKDAY_INITIAL[weekday - 1]}</Caption>
 
             <View
-              accessibilityLabel={`Dia ${dayOfMonth(day.date)}`}
+              accessibilityLabel={[
+                strings.today.dayLabel.replace('%s', String(dayOfMonth(day.date))),
+                day.code ? strings.today.dayWorkout.replace('%s', day.code) : null,
+                SPOKEN[day.state] || null,
+                day.state === 'today' && day.done ? strings.today.dayDone : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               className={`h-10 w-10 items-center justify-center rounded-full ${CELL[day.state]}`}
             >
               <Text
@@ -70,6 +94,18 @@ export function DayStrip({ days }: Props) {
                 {dayOfMonth(day.date)}
               </Text>
             </View>
+
+            {/* Same height on every day, letter or not, so the row never steps. */}
+            {day.state === 'today' && day.done ? (
+              <MaterialCommunityIcons name="check-bold" size={16} color={colors.text} />
+            ) : (
+              <Caption
+                style={{ fontVariant: ['tabular-nums'] }}
+                className={day.state === 'missed' ? 'text-text' : ''}
+              >
+                {day.code ?? ' '}
+              </Caption>
+            )}
           </View>
         );
       })}

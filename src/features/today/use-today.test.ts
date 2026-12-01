@@ -1,4 +1,4 @@
-import { buildToday, type TodayPlan } from './use-today';
+import { buildToday, workoutOn, type TodayPlan } from './use-today';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -26,9 +26,30 @@ const plan: TodayPlan = {
     },
   ],
   schedule: [
-    { program_id: 'p', weekday: 1, kind: 'workout', title: null, notes: null, program_workout_id: 'a' },
-    { program_id: 'p', weekday: 2, kind: 'workout', title: null, notes: null, program_workout_id: 'b' },
-    { program_id: 'p', weekday: 3, kind: 'rest', title: null, notes: null, program_workout_id: null },
+    {
+      program_id: 'p',
+      weekday: 1,
+      kind: 'workout',
+      title: null,
+      notes: null,
+      program_workout_id: 'a',
+    },
+    {
+      program_id: 'p',
+      weekday: 2,
+      kind: 'workout',
+      title: null,
+      notes: null,
+      program_workout_id: 'b',
+    },
+    {
+      program_id: 'p',
+      weekday: 3,
+      kind: 'rest',
+      title: null,
+      notes: null,
+      program_workout_id: null,
+    },
   ],
   overrides: [
     {
@@ -75,5 +96,101 @@ describe('buildToday', () => {
     expect(after.inPhase).toBe(false);
     expect(after.item).toBeNull();
     expect(after.program?.id).toBe('p');
+  });
+
+  it('runs the week from the weekday the phase started on', () => {
+    const sunday = buildToday(
+      { ...plan, programs: [{ ...plan.programs[0], starts_on: '2026-11-25' }] },
+      '2026-11-29',
+    );
+
+    expect(sunday.week.map((day) => day.date)).toEqual([
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+      '2026-11-30',
+      '2026-12-01',
+    ]);
+  });
+
+  it('marks the days trained and counts only the ones the week asked for', () => {
+    const withExtra: TodayPlan = {
+      ...plan,
+      doneDates: [...plan.doneDates, { programId: 'p', localDate: '2026-12-02' }],
+    };
+    const today = buildToday(withExtra, '2026-12-03');
+
+    expect(today.week.find((day) => day.date === '2026-12-02')?.done).toBe(true);
+    expect(today.weekPlanned).toBe(2);
+    expect(today.weekDone).toBe(1);
+  });
+
+  it('shows the next workout on a day that asks for none', () => {
+    const wednesday = buildToday(plan, '2026-12-02');
+
+    expect(wednesday.item?.kind).toBe('rest');
+    expect(wednesday.next?.date).toBe('2026-12-07');
+    expect(wednesday.next?.workout.code).toBe('A');
+    expect(buildToday(plan, '2026-11-30').next).toBeNull();
+  });
+
+  it('shows the first workout before the phase starts', () => {
+    const before = buildToday(plan, '2026-11-20');
+
+    expect(before.next?.date).toBe('2026-11-23');
+    expect(before.week[0]?.date).toBe('2026-11-23');
+  });
+
+  it('writes a workout with the week of the day it falls on', () => {
+    const target = {
+      sets: 4,
+      reps_min: 5,
+      reps_max: 5,
+      seconds_min: null,
+      seconds_max: null,
+      rir_target: null,
+    };
+    const weekly: TodayPlan = {
+      ...plan,
+      workouts: [
+        {
+          ...workout('a', 'A'),
+          exercises: [{ id: 'a-1', name: 'Barra', imageUrl: null, prescription: '', target }],
+        },
+        workout('b', 'B'),
+      ],
+      weekOverrides: [
+        {
+          program_workout_exercise_id: 'a-1',
+          week_number: 3,
+          sets: 2,
+          reps_min: null,
+          reps_max: null,
+          seconds_min: null,
+          seconds_max: null,
+          rir_target: null,
+        },
+      ],
+    };
+
+    expect(workoutOn(weekly, 'a', '2026-11-30')?.exercises[0]?.prescription).toBe(
+      '4 séries · 5 reps',
+    );
+    expect(workoutOn(weekly, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
+      '2 séries · 5 reps',
+    );
+
+    // Wednesday's rest points at Monday the 7th, in week 3.
+    const wednesday = buildToday(weekly, '2026-12-02');
+    expect(wednesday.next?.workout.exercises[0]?.prescription).toBe('2 séries · 5 reps');
+    expect(wednesday.weekWorkouts.find((entry) => entry.id === 'a')?.upcoming).toBe('2026-12-07');
+  });
+
+  it('keeps the written prescription of a plan saved before targets were kept', () => {
+    expect(workoutOn(plan, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
+      '5 séries · 3 reps',
+    );
   });
 });
