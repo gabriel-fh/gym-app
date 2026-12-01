@@ -9,7 +9,10 @@ import {
   priceOf,
   spentThisMonth,
   BALANCE_UNKNOWN,
-  recordUsage,
+  BOOKING_FAILED,
+  reserveFor,
+  reserveUsage,
+  settleUsage,
 } from '../_shared/claude.ts';
 import { trainingContext } from '../_shared/context.ts';
 
@@ -129,6 +132,23 @@ Deno.serve(async (request) => {
     return json({ error: 'a avaliação ainda não tem chave configurada' }, 503);
   }
 
+  const booking = await reserveUsage(admin, 'ai_usage', {
+    user_id: user.id,
+    function: 'phase-review',
+    model: modelFor('review'),
+    cost_usd: reserveFor('review'),
+  });
+
+  if (!booking) {
+    await admin
+      .from('phase_reviews')
+      .update({ status: 'error', error: 'uso não registrado' })
+      .eq('user_id', user.id)
+      .eq('program_id', programId);
+
+    return json(BOOKING_FAILED, 503);
+  }
+
   try {
     const context = await trainingContext(db, user.id);
 
@@ -184,10 +204,7 @@ Deno.serve(async (request) => {
       .eq('user_id', user.id)
       .eq('program_id', programId);
 
-    await recordUsage(admin, 'ai_usage', {
-      user_id: user.id,
-      function: 'phase-review',
-      model: modelFor('review'),
+    await settleUsage(admin, 'ai_usage', booking, {
       input_tokens: usage.inputTokens,
       output_tokens: usage.outputTokens,
       cache_read_tokens: usage.cacheReadTokens,

@@ -9,7 +9,11 @@ import {
   priceOf,
   spentThisMonth,
   BALANCE_UNKNOWN,
-  recordUsage,
+  BOOKING_FAILED,
+  releaseUsage,
+  reserveFor,
+  reserveUsage,
+  settleUsage,
 } from '../_shared/claude.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
 
@@ -144,12 +148,25 @@ Deno.serve(async (request) => {
     return json({ error: 'o coach ainda não tem chave configurada' }, 503);
   }
 
+  const booking = await reserveUsage(admin, 'ai_usage', {
+    user_id: user.id,
+    function: 'coach-chat',
+    model: modelFor('coach'),
+    cost_usd: reserveFor('coach'),
+  });
+
+  if (!booking) {
+    return json(BOOKING_FAILED, 503);
+  }
+
   const stream = new ReadableStream({
     async start(controller) {
       const encoder = new TextEncoder();
       let answer = '';
+      let sent = false;
 
       try {
+        sent = true;
         const run = anthropic.messages.stream({
           model: modelFor('coach'),
           max_tokens: 2000,
@@ -178,10 +195,7 @@ Deno.serve(async (request) => {
           content: answer,
         });
 
-        await recordUsage(admin, 'ai_usage', {
-          user_id: user.id,
-          function: 'coach-chat',
-          model: modelFor('coach'),
+        await settleUsage(admin, 'ai_usage', booking, {
           input_tokens: usage.inputTokens,
           output_tokens: usage.outputTokens,
           cache_read_tokens: usage.cacheReadTokens,
@@ -190,6 +204,11 @@ Deno.serve(async (request) => {
         });
       } catch (error) {
         console.error('coach-chat', error instanceof Error ? error.message : error);
+        // A call that never left costs nothing; one that failed midway keeps its booking,
+        // since part of it may be billed.
+        if (!sent) {
+          await releaseUsage(admin, 'ai_usage', booking);
+        }
         // The words already sent stay on the screen as a draft; the marker says they are
         // not an answer, and nothing of them is stored as one.
         controller.enqueue(

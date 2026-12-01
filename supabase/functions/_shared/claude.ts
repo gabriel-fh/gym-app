@@ -132,25 +132,75 @@ export async function sumThisMonth(
 }
 
 /**
- * Writes what a paid call used. A line that does not land makes the next balance read
- * low, so it is tried again once and a second failure is logged where it can be found.
+ * What a call is booked at before it goes out, in dollars. Above what one answer costs at
+ * the token ceiling the function sets, so a booking that is never settled only makes the
+ * month look dearer than it was, never cheaper.
  */
-export async function recordUsage(
+export function reserveFor(kind: 'coach' | 'review'): number {
+  const name = kind === 'coach' ? 'COACH_RESERVE_USD' : 'REVIEW_RESERVE_USD';
+  const raw = Number(Deno.env.get(name) ?? (kind === 'coach' ? '0.15' : '0.5'));
+  return Number.isFinite(raw) && raw > 0 ? raw : kind === 'coach' ? 0.15 : 0.5;
+}
+
+/**
+ * Books a paid call before it is made, under an id fixed here, so trying the write again
+ * can never count the call twice. No booking, no call: the balance would not see it.
+ */
+export async function reserveUsage(
   admin: SupabaseClient,
   table: 'ai_usage' | 'tts_usage',
   row: Record<string, unknown>,
-): Promise<boolean> {
+): Promise<string | null> {
+  const id = crypto.randomUUID();
+
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const { error } = await admin.from(table).insert(row);
+    const { error } = await admin
+      .from(table)
+      .upsert({ ...row, id }, { onConflict: 'id', ignoreDuplicates: true });
     if (!error) {
-      return true;
+      return id;
     }
-    if (attempt === 1) {
-      console.error(`usage not recorded in ${table}`, error.message);
-    }
+    console.error(`usage not booked in ${table}`, error.message);
   }
-  return false;
+
+  return null;
 }
+
+/**
+ * Replaces a booking with what the call really used. When this fails the booking stays,
+ * and it is the larger number, so the ceiling still holds.
+ */
+export async function settleUsage(
+  admin: SupabaseClient,
+  table: 'ai_usage' | 'tts_usage',
+  id: string,
+  values: Record<string, unknown>,
+): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { error } = await admin.from(table).update(values).eq('id', id);
+    if (!error) {
+      return;
+    }
+    console.error(`usage not settled in ${table}`, error.message);
+  }
+}
+
+/** Takes back a booking for a call that was never made. A failure leaves the larger number. */
+export async function releaseUsage(
+  admin: SupabaseClient,
+  table: 'ai_usage' | 'tts_usage',
+  id: string,
+): Promise<void> {
+  const { error } = await admin.from(table).delete().eq('id', id);
+  if (error) {
+    console.error(`usage not released in ${table}`, error.message);
+  }
+}
+
+/** What a paid function answers when it could not book the call. */
+export const BOOKING_FAILED = {
+  error: 'não deu para registrar o uso antes de chamar. Tente de novo.',
+};
 
 /** What a paid function answers when it could not read what has been spent. */
 export const BALANCE_UNKNOWN = { error: 'não deu para conferir o gasto do mês. Tente de novo.' };

@@ -1,6 +1,13 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import { CORS, json, recordUsage, sumThisMonth } from '../_shared/claude.ts';
+import {
+  BOOKING_FAILED,
+  CORS,
+  json,
+  releaseUsage,
+  reserveUsage,
+  sumThisMonth,
+} from '../_shared/claude.ts';
 
 /**
  * Characters a month. Azure's free tier gives 500k and the free account never bills on
@@ -95,6 +102,19 @@ Deno.serve(async (request) => {
 
   const voice = voiceName();
 
+  // Booked before the voice is asked: the characters are known up front, so the booking
+  // is the real number, and a call that is not booked is not made.
+  const booking = await reserveUsage(admin, 'tts_usage', {
+    user_id: user.id,
+    message_id: messageId,
+    voice,
+    chars: text.length,
+  });
+
+  if (!booking) {
+    return json({ ...BOOKING_FAILED, code: 'balance' }, 503);
+  }
+
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">` +
     `<voice name="${voice}">${escapeXml(text)}</voice></speak>`;
@@ -113,18 +133,12 @@ Deno.serve(async (request) => {
   if (!answer.ok) {
     const detail = await answer.text().catch(() => '');
     console.error('azure tts', answer.status, detail.slice(0, 300));
+    await releaseUsage(admin, 'tts_usage', booking);
 
     return json({ error: 'a voz não respondeu', code: 'upstream' }, 502);
   }
 
   const audio = await answer.arrayBuffer();
-
-  await recordUsage(admin, 'tts_usage', {
-    user_id: user.id,
-    message_id: messageId,
-    voice,
-    chars: text.length,
-  });
 
   return new Response(audio, {
     headers: { ...CORS, 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },

@@ -19,6 +19,9 @@ export const MAX_QUESTION = 4000;
  */
 export function streamReader(onChunk: (text: string) => void) {
   let failed = false;
+  // The end of the last read when it could be the start of the old marker, split by the
+  // network: held back until the next read says whether it is text.
+  let held = '';
 
   return {
     push(chunk: string) {
@@ -26,25 +29,40 @@ export function streamReader(onChunk: (text: string) => void) {
         return;
       }
 
-      const marks = [chunk.indexOf(FAILURE), chunk.indexOf(OLD_FAILURE)].filter(
+      const text = held + chunk;
+      held = '';
+
+      const marks = [text.indexOf(FAILURE), text.indexOf(OLD_FAILURE)].filter(
         (index) => index !== -1,
       );
-      if (marks.length === 0) {
-        onChunk(chunk);
+      if (marks.length > 0) {
+        const at = Math.min(...marks);
+        failed = true;
+        if (at > 0) {
+          onChunk(text.slice(0, at));
+        }
         return;
       }
 
-      const at = Math.min(...marks);
+      let keep = Math.min(OLD_FAILURE.length - 1, text.length);
+      while (keep > 0 && !OLD_FAILURE.startsWith(text.slice(text.length - keep))) {
+        keep -= 1;
+      }
 
-      failed = true;
-      if (at > 0) {
-        onChunk(chunk.slice(0, at));
+      held = text.slice(text.length - keep);
+      const shown = text.slice(0, text.length - keep);
+      if (shown) {
+        onChunk(shown);
       }
     },
     /** Throws when the stream ended in a failure, so the answer is never taken as whole. */
     end() {
       if (failed) {
         throw new Error(strings.coach.failed);
+      }
+      if (held) {
+        onChunk(held);
+        held = '';
       }
     },
   };
