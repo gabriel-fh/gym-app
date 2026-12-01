@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, {
@@ -15,7 +16,7 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { MAX_QUESTION, askCoach } from '@/features/coach/ask';
-import { startNewThread, useCurrentThread } from '@/features/coach/current-thread';
+import { isNewThread, startNewThread, useCurrentThread } from '@/features/coach/current-thread';
 import { ThreadsSheet } from '@/features/coach/threads-sheet';
 import { useCoach, useCoachThreads } from '@/features/coach/use-coach';
 import { useDictation } from '@/features/coach/use-dictation';
@@ -74,18 +75,29 @@ export default function CoachScreen() {
   const userId = session?.user.id;
   const threadId = useCurrentThread();
   const history = useCoach(userId, threadId);
-  const threads = useCoachThreads(userId);
-  const thread = threads.data?.find((entry) => entry.id === threadId) ?? null;
+  const { threads } = useCoachThreads(userId);
+  const thread = threads.find((entry) => entry.id === threadId) ?? null;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const list = useRef<BottomSheetModal>(null);
+  // Set while older messages are added above, so the view stays where it was instead of
+  // jumping to the end.
+  const readingBack = useRef(false);
+  // The question that got no answer, with its send id: sent again unchanged to the same
+  // conversation, it is the same send, and an answer stored meanwhile is not paid twice.
+  const retry = useRef<{ question: string; threadId: string; sendId: string } | null>(null);
 
   const [text, setText] = useState('');
+  // The question on its way and the answer as it arrives, shown at once and only where
+  // they were asked. The stored turns take their place once the question's id is there.
+  const [pending, setPending] = useState<{
+    question: string;
+    sendId: string;
+    threadId: string;
+    userId: string | undefined;
+  } | null>(null);
   const [answer, setAnswer] = useState('');
-  // The question on its way, shown at once instead of after the answer is stored, and
-  // how many turns were stored when it left: past that count the stored ones show.
-  const [pending, setPending] = useState<{ question: string; stored: number } | null>(null);
   const [asking, setAsking] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ text: string; threadId: string } | null>(null);
 
   const dictation = useDictation({ write: setText });
   const reading = useReading();
@@ -103,7 +115,7 @@ export default function CoachScreen() {
     opacity: 0.2 + pulse.get() * 0.25,
   }));
 
-  const messages = history.data ?? [];
+  const messages = history.messages;
   const empty = text.trim().length === 0;
 
   const send = async () => {
@@ -115,40 +127,60 @@ export default function CoachScreen() {
 
     // Said here, with the question still in the field to cut, not after it is gone.
     if (question.length > MAX_QUESTION) {
-      setFailure(strings.coach.tooLong);
+      setFailure({ text: strings.coach.tooLong, threadId });
       return;
     }
 
+    // The answer belongs to the conversation it was asked in, even if another opens meanwhile.
+    const asked = threadId;
+    const again = retry.current;
+    const sendId =
+      again && again.question === question && again.threadId === asked
+        ? again.sendId
+        : randomUUID();
+    retry.current = { question, threadId: asked, sendId };
+
     setText('');
-    setPending({ question, stored: messages.length });
+    setPending({ question, sendId, threadId: asked, userId });
     setFailure(null);
     setAnswer('');
     setAsking(true);
 
-    // The answer belongs to the conversation it was asked in, even if another opens meanwhile.
-    const asked = threadId;
-
     try {
-      await askCoach(question, asked, (chunk) => setAnswer((current) => current + chunk));
+      await askCoach(
+        question,
+        { threadId: asked, sendId, newThread: isNewThread(asked) },
+        (chunk) => setAnswer((current) => current + chunk),
+      );
+      retry.current = null;
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : strings.coach.failed);
+      setFailure({
+        text: error instanceof Error ? error.message : strings.coach.failed,
+        threadId: asked,
+      });
+      setPending(null);
+      setAnswer('');
       // A question that got no answer comes back to the field, unless something new was
       // typed meanwhile.
       setText((current) => (current.trim() ? current : question));
     } finally {
-      // What was shown while it arrived stays until the stored turns replace it.
+      setAsking(false);
+      // A failed read leaves what was shown in place until a later one brings the turns.
       await Promise.all([
         client.invalidateQueries({ queryKey: ['coach', userId, asked] }),
         client.invalidateQueries({ queryKey: ['coach-threads', userId] }),
-      ]);
-      setAsking(false);
-      setAnswer('');
-      setPending(null);
+      ]).catch(() => undefined);
     }
   };
 
+  const here = pending !== null && pending.threadId === threadId && pending.userId === userId;
+  const arrived = here && messages.some((message) => message.id === pending.sendId);
+  const provisional = here && !arrived;
+  const failed = failure && failure.threadId === threadId ? failure.text : null;
+
   const field = (
     <View className="gap-1.5">
+      {failed ? <Caption className="text-danger">{failed}</Caption> : null}
       {dictation.listening ? <Caption>{strings.coach.dictating}</Caption> : null}
       {dictation.error ? <Caption className="text-danger">{dictation.error}</Caption> : null}
 
@@ -221,8 +253,7 @@ export default function CoachScreen() {
     </View>
   );
 
-  const blank = messages.length === 0 && !asking;
-  const arrived = pending !== null && messages.length > pending.stored;
+  const blank = messages.length === 0 && !provisional;
 
   const actions = (
     <View className="flex-row items-center gap-1">
@@ -271,8 +302,28 @@ export default function CoachScreen() {
           className="flex-1"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
-          onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => {
+            if (readingBack.current) {
+              readingBack.current = false;
+              return;
+            }
+            scroller.current?.scrollToEnd({ animated: true });
+          }}
         >
+          {history.query.hasNextPage ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                readingBack.current = true;
+                void history.query.fetchNextPage();
+              }}
+              disabled={history.query.isFetchingNextPage}
+              className="min-h-11 items-center justify-center active:opacity-60"
+            >
+              <Caption>{strings.coach.older}</Caption>
+            </Pressable>
+          ) : null}
+
           {messages.map((message) => (
             <Turn
               key={message.id}
@@ -288,10 +339,9 @@ export default function CoachScreen() {
           ))}
 
           {/* Until the stored turns arrive; once they do, they are the ones shown. */}
-          {pending && !arrived ? <Turn role="user" content={pending.question} /> : null}
-          {answer && !arrived ? <Turn role="assistant" content={answer} /> : null}
-          {asking && !answer ? <Caption>{strings.coach.thinking}</Caption> : null}
-          {failure ? <Caption className="text-danger">{failure}</Caption> : null}
+          {provisional ? <Turn role="user" content={pending.question} /> : null}
+          {provisional && answer ? <Turn role="assistant" content={answer} /> : null}
+          {asking && here && !answer ? <Caption>{strings.coach.thinking}</Caption> : null}
         </ScrollView>
       )}
 

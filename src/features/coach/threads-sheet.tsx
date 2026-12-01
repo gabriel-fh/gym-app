@@ -18,7 +18,7 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius } from '@/theme/tokens';
 
-import { openThread, startNewThread, useCurrentThread } from './current-thread';
+import { currentThread, openThread, startNewThread, useCurrentThread } from './current-thread';
 import { deleteCoachThread, useCoachThreads, type CoachThread } from './use-coach';
 
 function when(at: string): string {
@@ -83,7 +83,7 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
   const userId = session?.user.id;
   const colors = useThemeColors();
   const client = useQueryClient();
-  const threads = useCoachThreads(userId);
+  const { query, threads } = useCoachThreads(userId);
   const current = useCurrentThread();
   const [failed, setFailed] = useState(false);
 
@@ -106,7 +106,8 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
           setFailed(false);
           deleteCoachThread(thread.id)
             .then(() => {
-              if (thread.id === current) {
+              // Read now, not when the delete was asked: another may have opened meanwhile.
+              if (thread.id === currentThread()) {
                 startNewThread();
               }
               client.removeQueries({ queryKey: ['coach', userId, thread.id] });
@@ -118,7 +119,7 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
     ]);
   };
 
-  const list = threads.data ?? [];
+  const list = threads;
 
   return (
     <Sheet
@@ -136,7 +137,7 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
 
           {failed ? <Caption className="text-danger">{strings.coach.deleteFailed}</Caption> : null}
 
-          {list.length === 0 && !threads.isLoading ? (
+          {list.length === 0 && !query.isLoading ? (
             <Caption>{strings.coach.noThreads}</Caption>
           ) : null}
 
@@ -154,6 +155,17 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
               />
             ))}
           </View>
+
+          {query.hasNextPage ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void query.fetchNextPage()}
+              disabled={query.isFetchingNextPage}
+              className="min-h-11 items-center justify-center active:opacity-60"
+            >
+              <Caption>{strings.coach.moreThreads}</Caption>
+            </Pressable>
+          ) : null}
         </View>
       </BottomSheetScrollView>
     </Sheet>

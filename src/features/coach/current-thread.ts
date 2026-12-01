@@ -7,10 +7,29 @@ import { useSyncExternalStore } from 'react';
  */
 let current: string | null = null;
 const listeners = new Set<() => void>();
+// Ids made here, for conversations the server does not have yet. Only a send to one of
+// these may create it; any other id the server does not know was deleted.
+const fresh = new Set<string>();
+
+function make(): string {
+  const id = randomUUID();
+  fresh.add(id);
+  return id;
+}
 
 function read(): string {
-  current ??= randomUUID();
+  current ??= make();
   return current;
+}
+
+/** The conversation open right now, read outside render (a callback that ends later). */
+export function currentThread(): string {
+  return read();
+}
+
+/** Whether this conversation was started on this phone, so its first send may make it. */
+export function isNewThread(threadId: string): boolean {
+  return fresh.has(threadId);
 }
 
 function subscribe(listener: () => void) {
@@ -27,7 +46,7 @@ export function openThread(threadId: string) {
 
 /** A blank conversation, made on the server with its first question. */
 export function startNewThread() {
-  openThread(randomUUID());
+  openThread(make());
 }
 
 export function useCurrentThread(): string {

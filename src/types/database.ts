@@ -218,6 +218,7 @@ export type Database = {
           content: string;
           created_at: string;
           id: string;
+          reply_to: string | null;
           role: Database['public']['Enums']['coach_role'];
           thread_id: string;
           updated_at: string;
@@ -228,6 +229,7 @@ export type Database = {
           content: string;
           created_at?: string;
           id: string;
+          reply_to?: string | null;
           role: Database['public']['Enums']['coach_role'];
           thread_id: string;
           updated_at?: string;
@@ -237,12 +239,20 @@ export type Database = {
           content?: string;
           created_at?: string;
           id?: string;
+          reply_to?: string | null;
           role?: Database['public']['Enums']['coach_role'];
           thread_id?: string;
           updated_at?: string;
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'coach_messages_reply_to_fkey';
+            columns: ['reply_to'];
+            isOneToOne: false;
+            referencedRelation: 'coach_messages';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'coach_messages_thread_owner_fkey';
             columns: ['thread_id', 'user_id'];
@@ -281,7 +291,7 @@ export type Database = {
         Row: {
           created_at: string;
           id: string;
-          last_message_at: string;
+          last_message_at: string | null;
           legacy: boolean;
           title: string;
           updated_at: string;
@@ -291,7 +301,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           id: string;
-          last_message_at?: string;
+          last_message_at?: string | null;
           legacy?: boolean;
           title: string;
           updated_at?: string;
@@ -300,7 +310,7 @@ export type Database = {
         Update: {
           created_at?: string;
           id?: string;
-          last_message_at?: string;
+          last_message_at?: string | null;
           legacy?: boolean;
           title?: string;
           updated_at?: string;

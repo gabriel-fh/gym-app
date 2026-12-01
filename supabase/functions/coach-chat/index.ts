@@ -15,7 +15,7 @@ import {
   settleUsage,
 } from '../_shared/claude.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
-import { threadIdFrom, threadTitle } from '../_shared/threads.ts';
+import { idFrom, sendState, threadTitle } from '../_shared/threads.ts';
 
 /** Messages a day. A personal app with one user needs a ceiling, not a quota system. */
 const DAILY_LIMIT = 40;
@@ -72,6 +72,8 @@ Deno.serve(async (request) => {
     localDate?: unknown;
     stream?: unknown;
     thread_id?: unknown;
+    send_id?: unknown;
+    new_thread?: unknown;
   } | null;
   // An app that reads the failure marker says so; an older one gets the failure the way
   // it has always read it, as a line of text, so neither shows the other's format raw.
@@ -87,31 +89,42 @@ Deno.serve(async (request) => {
   }
 
   const today = dayFrom(body?.localDate);
-  const named = threadIdFrom(body?.thread_id);
+  const named = idFrom(body?.thread_id);
+  const sendGiven = idFrom(body?.send_id);
 
   if (named === 'invalid') {
     return json({ error: 'conversa inválida' }, 400);
   }
 
-  // The conversation is settled before anything is spent. One the app names is read
-  // through the person's own access, so another account's is never found; a new one is
-  // made the same way, named after its first question. An app that names none writes
-  // to the legacy conversation, which the database picks.
+  if (sendGiven === 'invalid') {
+    return json({ error: 'envio inválido' }, 400);
+  }
+
+  // The app keeps one send id for a question until it is answered, so trying again after
+  // a lost connection is the same send. An older app sends none, and gets one per request.
+  const sendId = sendGiven ?? crypto.randomUUID();
+
+  // The conversation is settled before anything is spent, read through the person's own
+  // access so another account's is never found. Only a request that says the conversation
+  // is new may make it: a late send to one deleted meanwhile is turned away instead of
+  // bringing it back. One made here shows in the list only once a question lands in it.
+  // An app that names none writes to the legacy conversation, which the database picks.
   let threadId: string | null = null;
-  let madeHere = false;
 
   if (named) {
     const found = await db.from('coach_threads').select('id').eq('id', named).maybeSingle();
 
     if (!found.data) {
+      if (body?.new_thread !== true) {
+        return json({ error: 'esta conversa foi apagada' }, 404);
+      }
+
       const made = await db
         .from('coach_threads')
         .insert({ id: named, user_id: user.id, title: threadTitle(message) });
 
-      madeHere = !made.error;
-
       if (made.error) {
-        // Made meanwhile by a second send of the same question, or the id is someone else's.
+        // Made meanwhile by a second send, or the id is someone else's.
         const again = await db.from('coach_threads').select('id').eq('id', named).maybeSingle();
         if (!again.data) {
           return json({ error: 'conversa não encontrada' }, 404);
@@ -132,12 +145,39 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
-  // A conversation made for a question that was not taken would sit empty in the list.
-  const dropMade = async () => {
-    if (madeHere && threadId) {
-      await db.from('coach_threads').delete().eq('id', threadId);
-    }
-  };
+  const [question, reply] = await Promise.all([
+    db.from('coach_messages').select('created_at').eq('id', sendId).maybeSingle(),
+    db.from('coach_messages').select('content').eq('reply_to', sendId).maybeSingle(),
+  ]);
+
+  const state = sendState(
+    question.data ? { createdAt: question.data.created_at } : null,
+    Boolean(reply.data),
+    Date.now(),
+  );
+
+  if (state === 'answered') {
+    // Answered and paid for already: the same words again, at no cost.
+    return new Response(reply.data?.content ?? '', {
+      headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
+
+  if (state === 'running') {
+    return json({ error: 'essa pergunta ainda está sendo respondida' }, 409);
+  }
+
+  if (state === 'abandoned') {
+    await admin.from('coach_messages').delete().eq('id', sendId).eq('user_id', user.id);
+  }
+
+  let anthropic;
+
+  try {
+    anthropic = client();
+  } catch {
+    return json({ error: 'o coach ainda não tem chave configurada' }, 503);
+  }
 
   const [context, history] = await Promise.all([
     trainingContext(db, user.id, today),
@@ -155,14 +195,28 @@ Deno.serve(async (request) => {
     .reverse()
     .map((row) => ({ role: row.role as 'user' | 'assistant', content: row.content }));
 
-  let anthropic;
+  // The question is stored before the booking, under the send id: a second request for
+  // the same send fails here instead of paying again, and a conversation deleted meanwhile
+  // is found out before anything is spent.
+  const claimed = await admin.from('coach_messages').insert({
+    id: sendId,
+    user_id: user.id,
+    role: 'user',
+    content: message,
+    ...(threadId ? { thread_id: threadId } : {}),
+  });
 
-  try {
-    anthropic = client();
-  } catch {
-    await dropMade();
-    return json({ error: 'o coach ainda não tem chave configurada' }, 503);
+  if (claimed.error) {
+    return claimed.error.code === '23505'
+      ? json({ error: 'essa pergunta ainda está sendo respondida' }, 409)
+      : claimed.error.code === '23503'
+        ? json({ error: 'esta conversa foi apagada' }, 404)
+        : json({ error: 'não deu para guardar a pergunta' }, 500);
   }
+
+  // A question that got no answer leaves the history as it was, so sending it again is
+  // a clean second try.
+  const takeBack = () => admin.from('coach_messages').delete().eq('id', sendId);
 
   const booking = await bookCall(
     admin,
@@ -180,7 +234,7 @@ Deno.serve(async (request) => {
   );
 
   if ('refused' in booking) {
-    await dropMade();
+    await takeBack();
     return booking.refused === 'budget'
       ? json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429)
       : booking.refused === 'daily'
@@ -188,17 +242,26 @@ Deno.serve(async (request) => {
         : json(BALANCE_UNKNOWN, 503);
   }
 
-  await admin.from('coach_messages').insert({
-    id: crypto.randomUUID(),
-    user_id: user.id,
-    role: 'user',
-    content: message,
-    ...(threadId ? { thread_id: threadId } : {}),
-  });
+  // Set once the app stops reading. The answer is still read to the end and stored, since
+  // it is being paid for, and a repeat of the send then gets it.
+  let gone = false;
 
   const stream = new ReadableStream({
     async start(controller) {
       const encoder = new TextEncoder();
+      const push = (text: string) => {
+        if (gone) {
+          return;
+        }
+        try {
+          controller.enqueue(encoder.encode(text));
+        } catch {
+          gone = true;
+        }
+      };
+      const fail = (note: string) =>
+        push(marked ? `${FAILURE}${JSON.stringify({ error: note })}` : `\n[erro] ${note}`);
+
       let answer = '';
       let sent = false;
 
@@ -218,20 +281,12 @@ Deno.serve(async (request) => {
           sent = true;
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
             answer += event.delta.text;
-            controller.enqueue(encoder.encode(event.delta.text));
+            push(event.delta.text);
           }
         }
 
         const final = await run.finalMessage();
         const usage = priceOf(final.usage);
-
-        await admin.from('coach_messages').insert({
-          id: crypto.randomUUID(),
-          user_id: user.id,
-          role: 'assistant',
-          content: answer,
-          ...(threadId ? { thread_id: threadId } : {}),
-        });
 
         await settleUsage(admin, 'ai_usage', booking.id, {
           input_tokens: usage.inputTokens,
@@ -240,6 +295,23 @@ Deno.serve(async (request) => {
           cache_write_tokens: usage.cacheWriteTokens,
           cost_usd: usage.costUsd,
         });
+
+        const stored = await admin.from('coach_messages').insert({
+          id: crypto.randomUUID(),
+          user_id: user.id,
+          role: 'assistant',
+          content: answer,
+          reply_to: sendId,
+          ...(threadId ? { thread_id: threadId } : {}),
+        });
+
+        if (stored.error) {
+          // Shown but not kept, so it is not an answer: the app keeps the question to send
+          // again, and the history shows neither.
+          console.error('coach-chat store', stored.error.message);
+          await takeBack();
+          fail('a resposta não foi salva');
+        }
       } catch (error) {
         console.error('coach-chat', error instanceof Error ? error.message : error);
         // Refused by the API before the first event, the call was not billed; any other
@@ -247,16 +319,22 @@ Deno.serve(async (request) => {
         if (!sent && refusedByApi(error)) {
           await releaseUsage(admin, 'ai_usage', booking.id);
         }
+        await takeBack();
         // The words already sent stay on the screen as a draft; the marker says they are
         // not an answer, and nothing of them is stored as one.
-        controller.enqueue(
-          encoder.encode(
-            marked ? `${FAILURE}${JSON.stringify({ error: 'falhou' })}` : '\n[erro] falhou',
-          ),
-        );
+        fail('falhou');
       } finally {
-        controller.close();
+        if (!gone) {
+          try {
+            controller.close();
+          } catch {
+            // Already closed by the app leaving.
+          }
+        }
       }
+    },
+    cancel() {
+      gone = true;
     },
   });
 

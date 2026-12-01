@@ -7,8 +7,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The longest name a conversation gets from its first question. */
 export const TITLE_MAX = 60;
 
-/** The conversation a request names, or null when it names none (an older app). */
-export function threadIdFrom(value: unknown): string | null | 'invalid' {
+/** An id a request names (a conversation, a send), or null when it names none (an older app). */
+export function idFrom(value: unknown): string | null | 'invalid' {
   if (value === undefined || value === null) {
     return null;
   }
@@ -26,4 +26,30 @@ export function threadTitle(message: string): string {
   const cut = flat.slice(0, TITLE_MAX);
   const space = cut.lastIndexOf(' ');
   return `${(space > TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}...`;
+}
+
+/**
+ * How long a question can wait for its answer before it counts as abandoned: past the
+ * longest an edge function runs, so it cannot still be answering.
+ */
+export const ABANDONED_MS = 5 * 60_000;
+
+export type SendState = 'new' | 'answered' | 'running' | 'abandoned';
+
+/**
+ * What a send id has come to. A repeat of an answered send gets the stored answer, one
+ * still answering is turned away, and one whose run died is taken again.
+ */
+export function sendState(
+  question: { createdAt: string } | null,
+  answered: boolean,
+  now: number,
+): SendState {
+  if (!question) {
+    return 'new';
+  }
+  if (answered) {
+    return 'answered';
+  }
+  return now - new Date(question.createdAt).getTime() > ABANDONED_MS ? 'abandoned' : 'running';
 }

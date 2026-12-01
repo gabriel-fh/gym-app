@@ -364,6 +364,8 @@ export const strings = {
     deleteBody: 'As mensagens dela saem do app. O treino e as outras conversas ficam.',
     delete: 'Apagar',
     deleteFailed: 'Não deu para apagar a conversa. Tente de novo.',
+    older: 'Mensagens anteriores',
+    moreThreads: 'Mais conversas',
     stopSpeaking: 'Parar de ouvir',
   },
   review: {

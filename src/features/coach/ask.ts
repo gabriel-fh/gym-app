@@ -73,9 +73,17 @@ export function streamReader(onChunk: (text: string) => void) {
  * the whole body until the request ends, which would mean watching a spinner for ten
  * seconds; `expo/fetch` hands over the stream.
  */
+export type Send = {
+  threadId: string;
+  /** Kept for the same question until it is answered, so a retry is not paid twice. */
+  sendId: string;
+  /** The conversation was started here and may not exist on the server yet. */
+  newThread: boolean;
+};
+
 export async function askCoach(
   message: string,
-  threadId: string,
+  send: Send,
   onChunk: (text: string) => void,
 ): Promise<void> {
   const { data } = await supabase.auth.getSession();
@@ -95,7 +103,14 @@ export async function askCoach(
     },
     // The day on the phone, so "today" for the coach is the day I am living, not the
     // server's.
-    body: JSON.stringify({ message, localDate: localDateToday(), stream: 2, thread_id: threadId }),
+    body: JSON.stringify({
+      message,
+      localDate: localDateToday(),
+      stream: 2,
+      thread_id: send.threadId,
+      send_id: send.sendId,
+      new_thread: send.newThread,
+    }),
   });
 
   if (!response.ok) {
