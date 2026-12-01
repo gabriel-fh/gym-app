@@ -35,7 +35,9 @@ export function client(): Anthropic {
     throw new Error('missing ANTHROPIC_API_KEY');
   }
 
-  return new Anthropic({ apiKey });
+  // No retries inside the SDK: a retried call can leave an earlier attempt billed with no
+  // trace, and the booking is only given back when the one attempt was refused outright.
+  return new Anthropic({ apiKey, maxRetries: 0 });
 }
 
 /**
@@ -106,15 +108,22 @@ export async function sumThisMonth(
   since.setHours(0, 0, 0, 0);
 
   let total = 0;
+  // Each page starts after the last id read, not at a position: a booking taken back
+  // meanwhile would shift positions and skip a row that still counts.
+  let after: string | null = null;
 
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await admin
+  for (;;) {
+    let query = admin
       .from(table)
       .select(`id, ${column}`)
       .eq('user_id', userId)
-      .gte('created_at', since.toISOString())
-      .order('id', { ascending: true })
-      .range(from, from + PAGE - 1);
+      .gte('created_at', since.toISOString());
+
+    if (after) {
+      query = query.gt('id', after);
+    }
+
+    const { data, error } = await query.order('id', { ascending: true }).limit(PAGE);
 
     if (error) {
       throw new Error(error.message);
@@ -126,6 +135,7 @@ export async function sumThisMonth(
     if (rows.length < PAGE) {
       return total;
     }
+    after = String(rows[rows.length - 1].id);
   }
 }
 
