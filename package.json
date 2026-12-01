@@ -93,7 +93,8 @@
     "db:types": "supabase gen types typescript --remote zhmkabeapfjiltvdaecj > src/types/database.ts",
     "db:seed": "node --env-file-if-exists=.env scripts/seed-phase-1.mjs",
     "test:rls": "node --env-file-if-exists=.env --test \"supabase/tests/**/*.test.mjs\"",
-    "db:media": "node scripts/ingest-exercise-media.mjs"
+    "db:media": "node scripts/ingest-exercise-media.mjs",
+    "db:media:build": "node scripts/build-exercise-media.mjs"
   },
   "private": true
 }

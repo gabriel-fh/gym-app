@@ -46,6 +46,7 @@ export type Database = {
           output_tokens: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           cache_read_tokens?: number;
           cache_write_tokens?: number;
@@ -85,7 +86,9 @@ export type Database = {
           updated_at: string;
           user_id: string;
           value: number | null;
+          version: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -98,6 +101,7 @@ export type Database = {
           updated_at?: string;
           user_id: string;
           value?: number | null;
+          version?: number;
         };
         Update: {
           created_at?: string;
@@ -111,6 +115,7 @@ export type Database = {
           updated_at?: string;
           user_id?: string;
           value?: number | null;
+          version?: number;
         };
         Relationships: [
           {
@@ -129,14 +134,17 @@ export type Database = {
           local_date: string;
           updated_at: string;
           user_id: string;
+          version: number;
           weight_kg: number | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
           local_date: string;
           updated_at?: string;
           user_id: string;
+          version?: number;
           weight_kg?: number | null;
         };
         Update: {
@@ -145,6 +153,7 @@ export type Database = {
           local_date?: string;
           updated_at?: string;
           user_id?: string;
+          version?: number;
           weight_kg?: number | null;
         };
         Relationships: [];
@@ -167,22 +176,23 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           app_version?: string | null;
-          captured_at?: string;
+          captured_at: string;
           channel?: string | null;
           created_at?: string;
           device?: string | null;
           fixed_note?: string | null;
-          id?: string;
-          route?: string;
+          id: string;
+          route: string;
           runtime_version?: string | null;
           status?: Database['public']['Enums']['bug_status'];
           status_changed_at?: string;
-          text?: string;
+          text: string;
           update_id?: string | null;
           updated_at?: string;
-          user_id?: string;
+          user_id: string;
         };
         Update: {
           app_version?: string | null;
@@ -212,6 +222,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           content: string;
           created_at?: string;
@@ -238,6 +249,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           summarized_through?: string | null;
@@ -266,6 +278,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id: string;
@@ -306,6 +319,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           exercise_id: string;
@@ -338,6 +352,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           exercise_id: string;
@@ -364,11 +379,15 @@ export type Database = {
       };
       exercises: {
         Row: {
+          animation_credit: string | null;
+          animation_path: string | null;
+          animation_source_url: string | null;
           created_at: string;
           cues: string[];
           description: string | null;
           equipment: string[];
           id: string;
+          image_credit: string | null;
           image_path: string | null;
           image_source_url: string | null;
           media_match: Database['public']['Enums']['media_match'] | null;
@@ -383,12 +402,17 @@ export type Database = {
           video_kind: Database['public']['Enums']['video_kind'] | null;
           video_url: string | null;
         };
+        ComputedFields: never;
         Insert: {
+          animation_credit?: string | null;
+          animation_path?: string | null;
+          animation_source_url?: string | null;
           created_at?: string;
           cues?: string[];
           description?: string | null;
           equipment?: string[];
           id?: string;
+          image_credit?: string | null;
           image_path?: string | null;
           image_source_url?: string | null;
           media_match?: Database['public']['Enums']['media_match'] | null;
@@ -404,11 +428,15 @@ export type Database = {
           video_url?: string | null;
         };
         Update: {
+          animation_credit?: string | null;
+          animation_path?: string | null;
+          animation_source_url?: string | null;
           created_at?: string;
           cues?: string[];
           description?: string | null;
           equipment?: string[];
           id?: string;
+          image_credit?: string | null;
           image_path?: string | null;
           image_source_url?: string | null;
           media_match?: Database['public']['Enums']['media_match'] | null;
@@ -434,7 +462,9 @@ export type Database = {
           local_date: string;
           updated_at: string;
           user_id: string;
+          version: number;
         };
+        ComputedFields: never;
         Insert: {
           count?: number;
           created_at?: string;
@@ -443,6 +473,7 @@ export type Database = {
           local_date: string;
           updated_at?: string;
           user_id: string;
+          version?: number;
         };
         Update: {
           count?: number;
@@ -452,6 +483,7 @@ export type Database = {
           local_date?: string;
           updated_at?: string;
           user_id?: string;
+          version?: number;
         };
         Relationships: [
           {
@@ -478,6 +510,7 @@ export type Database = {
           video_kind: Database['public']['Enums']['video_kind'] | null;
           video_url: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -531,6 +564,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           body_area?: string | null;
           created_at?: string;
@@ -593,6 +627,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id: string;
@@ -626,16 +661,17 @@ export type Database = {
           created_at: string;
           id: string;
           program_id: string;
-          report: Json;
+          report: NonNullable<Json>;
           updated_at: string;
           user_comments: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
           program_id: string;
-          report: Json;
+          report: NonNullable<Json>;
           updated_at?: string;
           user_comments?: string | null;
           user_id: string;
@@ -644,7 +680,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           program_id?: string;
-          report?: Json;
+          report?: NonNullable<Json>;
           updated_at?: string;
           user_comments?: string | null;
           user_id?: string;
@@ -671,6 +707,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           coach_summary?: string | null;
           created_at?: string;
@@ -719,9 +756,10 @@ export type Database = {
           height_cm: number | null;
           id: string;
           onboarded_at: string | null;
-          settings: Json;
+          settings: NonNullable<Json>;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           display_name?: string | null;
@@ -730,7 +768,7 @@ export type Database = {
           height_cm?: number | null;
           id: string;
           onboarded_at?: string | null;
-          settings?: Json;
+          settings?: NonNullable<Json>;
           updated_at?: string;
         };
         Update: {
@@ -741,7 +779,7 @@ export type Database = {
           height_cm?: number | null;
           id?: string;
           onboarded_at?: string | null;
-          settings?: Json;
+          settings?: NonNullable<Json>;
           updated_at?: string;
         };
         Relationships: [];
@@ -759,6 +797,7 @@ export type Database = {
           unit: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           exercise_id?: string | null;
@@ -811,6 +850,7 @@ export type Database = {
           rules: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           due_on: string;
@@ -853,6 +893,7 @@ export type Database = {
           updated_at: string;
           weekday: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -905,6 +946,7 @@ export type Database = {
           title: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           assessment?: Database['public']['Enums']['assessment_kind'] | null;
           created_at?: string;
@@ -964,6 +1006,7 @@ export type Database = {
           updated_at: string;
           week_number: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -1026,6 +1069,7 @@ export type Database = {
           tempo: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           exercise_id: string;
@@ -1088,8 +1132,9 @@ export type Database = {
           position: number;
           program_id: string;
           updated_at: string;
-          warmup: Json;
+          warmup: NonNullable<Json>;
         };
+        ComputedFields: never;
         Insert: {
           code: string;
           created_at?: string;
@@ -1100,7 +1145,7 @@ export type Database = {
           position: number;
           program_id: string;
           updated_at?: string;
-          warmup?: Json;
+          warmup?: NonNullable<Json>;
         };
         Update: {
           code?: string;
@@ -1112,7 +1157,7 @@ export type Database = {
           position?: number;
           program_id?: string;
           updated_at?: string;
-          warmup?: Json;
+          warmup?: NonNullable<Json>;
         };
         Relationships: [
           {
@@ -1132,7 +1177,7 @@ export type Database = {
           created_at: string;
           ends_on: string;
           goal: string | null;
-          goals: Json;
+          goals: NonNullable<Json>;
           id: string;
           name: string;
           phase_number: number;
@@ -1144,6 +1189,7 @@ export type Database = {
           week_offset: number;
           weeks: number;
         };
+        ComputedFields: never;
         Insert: {
           accepted_at?: string | null;
           coach_notes?: string | null;
@@ -1151,7 +1197,7 @@ export type Database = {
           created_at?: string;
           ends_on: string;
           goal?: string | null;
-          goals?: Json;
+          goals?: NonNullable<Json>;
           id?: string;
           name: string;
           phase_number: number;
@@ -1170,7 +1216,7 @@ export type Database = {
           created_at?: string;
           ends_on?: string;
           goal?: string | null;
-          goals?: Json;
+          goals?: NonNullable<Json>;
           id?: string;
           name?: string;
           phase_number?: number;
@@ -1196,6 +1242,7 @@ export type Database = {
           status: Database['public']['Enums']['session_exercise_status'];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           exercise_id: string;
@@ -1261,6 +1308,7 @@ export type Database = {
           user_id: string;
           week_number: number | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           effort?: number | null;
@@ -1330,6 +1378,7 @@ export type Database = {
           side: Database['public']['Enums']['body_side'] | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           added_load_kg?: number | null;
           completed_at?: string;
@@ -1370,31 +1419,81 @@ export type Database = {
           },
         ];
       };
+      tts_usage: {
+        Row: {
+          chars: number;
+          created_at: string;
+          id: string;
+          message_id: string;
+          user_id: string;
+          voice: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chars?: number;
+          created_at?: string;
+          id?: string;
+          message_id: string;
+          user_id: string;
+          voice: string;
+        };
+        Update: {
+          chars?: number;
+          created_at?: string;
+          id?: string;
+          message_id?: string;
+          user_id?: string;
+          voice?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      close_phase: {
-        Args:
-          | { comments: string; program_id: string; report: Json }
-          | { comments: string; data_version: string; program_id: string; report: Json };
-        Returns: {
-          created_at: string;
-          id: string;
-          program_id: string;
-          report: Json;
-          updated_at: string;
-          user_comments: string | null;
-          user_id: string;
-        };
-        SetofOptions: {
-          from: '*';
-          to: 'phase_reports';
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
+      close_phase:
+        | {
+            Args: { comments: string; program_id: string; report: Json };
+            Returns: {
+              created_at: string;
+              id: string;
+              program_id: string;
+              report: NonNullable<Json>;
+              updated_at: string;
+              user_comments: string | null;
+              user_id: string;
+            };
+            SetofOptions: {
+              from: '*';
+              to: 'phase_reports';
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          }
+        | {
+            Args: {
+              comments: string;
+              data_version: string;
+              program_id: string;
+              report: Json;
+            };
+            Returns: {
+              created_at: string;
+              id: string;
+              program_id: string;
+              report: NonNullable<Json>;
+              updated_at: string;
+              user_comments: string | null;
+              user_id: string;
+            };
+            SetofOptions: {
+              from: '*';
+              to: 'phase_reports';
+              isOneToOne: true;
+              isSetofReturn: false;
+            };
+          };
       edit_bug: {
         Args: { p_id: string; p_text: string };
         Returns: {
@@ -1425,14 +1524,7 @@ export type Database = {
         Args: { payload: Json; target_user: string };
         Returns: string;
       };
-      phase_data_version: {
-        Args: { program_id: string };
-        Returns: string;
-      };
-      sync_keyed: {
-        Args: { p_table: string; p_rows: Json };
-        Returns: Json;
-      };
+      phase_data_version: { Args: { program_id: string }; Returns: string };
       reopen_bug: {
         Args: { p_id: string; p_seen_status_changed_at: string };
         Returns: {
@@ -1508,7 +1600,7 @@ export type Database = {
           created_at: string;
           ends_on: string;
           goal: string | null;
-          goals: Json;
+          goals: NonNullable<Json>;
           id: string;
           name: string;
           phase_number: number;
@@ -1536,7 +1628,7 @@ export type Database = {
           created_at: string;
           ends_on: string;
           goal: string | null;
-          goals: Json;
+          goals: NonNullable<Json>;
           id: string;
           name: string;
           phase_number: number;
@@ -1555,6 +1647,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      sync_keyed: { Args: { p_rows: Json; p_table: string }; Returns: Json };
     };
     Enums: {
       assessment_kind: 'initial' | 'final';

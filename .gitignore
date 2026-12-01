@@ -60,3 +60,6 @@ keys/
 certs/
 
 .claude/settings.local.json
+
+# Local output of npm run db:media:build -- --dry
+.media-preview/
