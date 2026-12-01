@@ -35,10 +35,42 @@ export function unskipWorkout(target: Target): void {
   write(target, true);
 }
 
-type PendingSkip = { programId: string; date: LocalDate; cancelled: boolean };
+/** One decision about an occurrence: skipped, or the skip taken back, and when it was made. */
+export type SkipDecision = {
+  programId: string;
+  date: LocalDate;
+  cancelled: boolean;
+  decidedAt: string | null;
+};
+
+/**
+ * The skips in force: the read's decisions, each replaced by the phone's unless the read
+ * already holds a later one. A write that landed late, or one still waiting, never brings
+ * back a decision another phone has since overturned.
+ */
+export function skipsInForce(
+  read: readonly SkipDecision[],
+  phone: readonly SkipDecision[],
+): { programId: string; date: LocalDate }[] {
+  const decided = new Map(read.map((row) => [`${row.programId}:${row.date}`, row]));
+
+  for (const row of phone) {
+    const key = `${row.programId}:${row.date}`;
+    const known = decided.get(key);
+    const older =
+      known?.decidedAt != null && row.decidedAt != null && row.decidedAt < known.decidedAt;
+    if (!older) {
+      decided.set(key, row);
+    }
+  }
+
+  return [...decided.values()]
+    .filter((row) => !row.cancelled)
+    .map((row) => ({ programId: row.programId, date: row.date }));
+}
 
 /** Skips written on this phone that a read may not hold yet, the last word for each occurrence. */
-export function pendingSkips(queue: readonly SyncOperation[] = readQueue()): PendingSkip[] {
+export function pendingSkips(queue: readonly SyncOperation[] = readQueue()): SkipDecision[] {
   const found = ownQueue(queue).flatMap((operation) => {
     const row = operation.payload;
 
@@ -53,7 +85,12 @@ export function pendingSkips(queue: readonly SyncOperation[] = readQueue()): Pen
     }
 
     return [
-      { programId: row.program_id, date: row.local_date, cancelled: row.cancelled_at != null },
+      {
+        programId: row.program_id,
+        date: row.local_date,
+        cancelled: row.cancelled_at != null,
+        decidedAt: typeof row.decided_at === 'string' ? row.decided_at : null,
+      },
     ];
   });
 
@@ -61,20 +98,15 @@ export function pendingSkips(queue: readonly SyncOperation[] = readQueue()): Pen
   return [...new Map(found.map((row) => [`${row.programId}:${row.date}`, row])).values()];
 }
 
-export function withPendingSkips(plan: TodayPlan, pending: readonly PendingSkip[]): TodayPlan {
+export function withPendingSkips(plan: TodayPlan, pending: readonly SkipDecision[]): TodayPlan {
   if (pending.length === 0) {
     return plan;
   }
 
-  const touched = new Set(pending.map((row) => `${row.programId}:${row.date}`));
+  // An older saved plan kept only the skips in force, with no time on them.
+  const read =
+    plan.decisions ??
+    (plan.skips ?? []).map((row) => ({ ...row, cancelled: false, decidedAt: null }));
 
-  return {
-    ...plan,
-    skips: [
-      ...(plan.skips ?? []).filter((row) => !touched.has(`${row.programId}:${row.date}`)),
-      ...pending
-        .filter((row) => !row.cancelled)
-        .map((row) => ({ programId: row.programId, date: row.date })),
-    ],
-  };
+  return { ...plan, skips: skipsInForce(read, pending) };
 }

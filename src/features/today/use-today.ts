@@ -3,7 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { ownImagePaths } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
 import { occurrencesOf, queueOf, type Queue } from '@/features/phase/queue';
-import { pendingSkips, withPendingSkips } from '@/features/phase/skip';
+import {
+  pendingSkips,
+  withPendingSkips,
+  skipsInForce,
+  type SkipDecision,
+} from '@/features/phase/skip';
 import { entryOn, phaseForToday } from '@/features/phase/schedule';
 import { pendingSessions } from '@/features/calendar/pending';
 import { calendarWeek, daysBetween, phaseWeek, type LocalDate } from '@/lib/local-date';
@@ -183,6 +188,8 @@ export type TodayPlan = {
   finished?: FinishedRow[];
   /** Occurrences skipped on purpose. Absent from older plans. */
   skips?: { programId: string; date: LocalDate }[];
+  /** Every skip and undo the read holds, with when it was decided. Absent from older plans. */
+  decisions?: SkipDecision[];
   /** What each week of the phase changes, the same rows a session is built from. */
   weekOverrides?: WeekOverrideRow[];
   /** When the read began, in milliseconds. Writes that landed later are not in it. */
@@ -265,10 +272,9 @@ async function fetchPlan(): Promise<TodayPlan> {
       .in('status', ['completed', 'partial']),
     supabase
       .from('day_changes')
-      .select('program_id, local_date')
+      .select('program_id, local_date, cancelled_at, decided_at')
       .in('program_id', ids)
-      .eq('kind', 'skipped')
-      .is('cancelled_at', null),
+      .eq('kind', 'skipped'),
     ownImagePaths(),
   ]);
 
@@ -360,9 +366,7 @@ async function fetchPlan(): Promise<TodayPlan> {
           ]
         : [],
     ),
-    skips: (skips.data ?? []).flatMap((row) =>
-      row.program_id ? [{ programId: row.program_id, date: row.local_date }] : [],
-    ),
+    ...decisionsOf(skips.data ?? []),
     readAt,
   };
 }
@@ -684,6 +688,31 @@ export function pendingFinished(queue: readonly SyncOperation[]): FinishedRow[] 
         ]
       : [],
   );
+}
+
+/** The skip rows as read: the ones in force, and every decision for laying the phone's over. */
+export function decisionsOf(
+  rows: readonly {
+    program_id: string | null;
+    local_date: LocalDate;
+    cancelled_at: string | null;
+    decided_at: string | null;
+  }[],
+): { skips: { programId: string; date: LocalDate }[]; decisions: SkipDecision[] } {
+  const decisions = rows.flatMap((row) =>
+    row.program_id
+      ? [
+          {
+            programId: row.program_id,
+            date: row.local_date,
+            cancelled: row.cancelled_at !== null,
+            decidedAt: row.decided_at,
+          },
+        ]
+      : [],
+  );
+
+  return { skips: skipsInForce(decisions, []), decisions };
 }
 
 /** The plan with what this phone did and has not sent yet: finished workouts and skips. */

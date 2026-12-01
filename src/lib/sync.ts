@@ -195,7 +195,7 @@ export function settle(
   result: UpsertResult,
 ): void {
   if (!result.answers) {
-    acknowledge(revisionsOf(table, operations), result.applied);
+    acknowledge(revisionsOf(table, operations), { sent: operations, applied: result.applied });
     return;
   }
 
@@ -233,7 +233,7 @@ export function settle(
     }
   }
 
-  acknowledge(revisionsOf(table, done));
+  acknowledge(revisionsOf(table, done), { sent: done });
   markConflicts(turnedDown);
 }
 

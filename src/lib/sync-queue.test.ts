@@ -168,12 +168,31 @@ describe('what landed after a read', () => {
   it('does not keep a write the server kept its own row over', () => {
     const before = Date.now() - 1;
     enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: 'x' });
-    const [sent] = readQueue();
+    const sent = readQueue();
 
-    acknowledge([{ table: 'day_changes', rowId: sent.rowId, revision: sent.revision }], new Set());
+    acknowledge(
+      sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
+      { sent, applied: new Set() },
+    );
 
     expect(readQueue()).toHaveLength(0);
     expect(landedSince(before)).toHaveLength(0);
+  });
+
+  it('keeps the revision that landed even when a newer one waits in the queue', () => {
+    const before = Date.now() - 1;
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: null });
+    const sent = readQueue();
+    // Taken back while the skip was on its way.
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: 'x' });
+
+    acknowledge(
+      sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
+      { sent },
+    );
+
+    expect(readQueue()[0].payload.cancelled_at).toBe('x');
+    expect(landedSince(before).map((entry) => entry.payload.cancelled_at)).toEqual([null]);
   });
 
   it('does not keep tables the schedule does not read', () => {

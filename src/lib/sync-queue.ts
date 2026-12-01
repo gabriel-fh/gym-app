@@ -372,8 +372,12 @@ export function failedCount(): number {
  */
 export function acknowledge(
   done: readonly Revision[],
-  /** The rows the server changed, when it said; one it kept as it was did not land. */
-  applied?: ReadonlySet<string>,
+  landed?: {
+    /** What was sent, as sent: a revision written over since is no longer in the queue. */
+    sent: readonly SyncOperation[];
+    /** The rows the server changed, when it said; one it kept as it was did not land. */
+    applied?: ReadonlySet<string>;
+  },
 ): void {
   if (done.length === 0) {
     return;
@@ -381,10 +385,13 @@ export function acknowledge(
 
   const accepted = new Set(done.map(revisionKey));
   const queue = readQueue();
+  const source = landed?.sent ?? queue;
 
   keepLanded(
-    queue.filter(
-      (queued) => accepted.has(revisionKey(queued)) && (!applied || applied.has(queued.rowId)),
+    source.filter(
+      (operation) =>
+        accepted.has(revisionKey(operation)) &&
+        (!landed?.applied || landed.applied.has(operation.rowId)),
     ),
   );
   writeQueue(queue.filter((queued) => !accepted.has(revisionKey(queued))));

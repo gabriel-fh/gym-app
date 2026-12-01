@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { entryOn, type ScheduleEntry } from '@/features/phase/schedule';
-import { pendingSkips } from '@/features/phase/skip';
+import { pendingSkips, skipsInForce, type SkipDecision } from '@/features/phase/skip';
 import { tallyOf } from '@/features/phase/tally';
-import { pendingFinished, type FinishedRow } from '@/features/today/use-today';
+import { decisionsOf, pendingFinished, type FinishedRow } from '@/features/today/use-today';
 import { type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { writesSince, type SyncOperation } from '@/lib/sync-queue';
@@ -37,7 +37,7 @@ type Basis = {
   weekly: (ScheduleEntry & { weekday: number })[];
   overrides: (ScheduleEntry & { on_date: LocalDate })[];
   finished: FinishedRow[];
-  skips: LocalDate[];
+  skips: SkipDecision[];
   readAt: number;
 };
 
@@ -74,11 +74,10 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
   const pending = pendingFinished(writes).filter((row) => row.programId === program.id);
   const ids = new Set(pending.map((row) => row.id));
   const finished = [...basis.finished.filter((row) => !ids.has(row.id)), ...pending];
-  const touched = pendingSkips(writes).filter((row) => row.programId === program.id);
-  const skips = [
-    ...basis.skips.filter((date) => !touched.some((row) => row.date === date)),
-    ...touched.filter((row) => !row.cancelled).map((row) => row.date),
-  ];
+  const skips = skipsInForce(
+    basis.skips,
+    pendingSkips(writes).filter((row) => row.programId === program.id),
+  ).map((row) => row.date);
 
   // The same rule Hoje, the calendar and the closing read: an exception on a date wins.
   const owes = (date: LocalDate) =>
@@ -162,10 +161,9 @@ export function useProgress(userId: string | undefined) {
             .eq('program_id', program.id),
           supabase
             .from('day_changes')
-            .select('local_date')
+            .select('program_id, local_date, cancelled_at, decided_at')
             .eq('program_id', program.id)
-            .eq('kind', 'skipped')
-            .is('cancelled_at', null),
+            .eq('kind', 'skipped'),
           supabase
             .from('sessions')
             .select('id, local_date, program_workout_id, occurrence_date')
@@ -214,7 +212,7 @@ export function useProgress(userId: string | undefined) {
           workoutId: row.program_workout_id,
           occurrenceDate: row.occurrence_date,
         })),
-        skips: (skips.data ?? []).map((row) => row.local_date),
+        skips: decisionsOf(skips.data ?? []).decisions,
         readAt,
       };
       const sessionIds = (sessions.data ?? []).map((row) => row.id);
