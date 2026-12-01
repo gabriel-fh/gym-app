@@ -18,6 +18,8 @@ export type DayWorkout = {
 export type DaySession = {
   id: string;
   status: Enums<'session_status'>;
+  /** Breaks a tie between two sessions of the same standing. A day saved before it was kept has none. */
+  startedAt?: string;
   setsDone: number;
   minutes: number | null;
   effort: number | null;
@@ -180,17 +182,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
         }
       }
 
-      const minutes =
-        session.data?.finished_at && session.data.started_at
-          ? Math.max(
-              0,
-              Math.round(
-                (new Date(session.data.finished_at).getTime() -
-                  new Date(session.data.started_at).getTime()) /
-                  60_000,
-              ),
-            )
-          : null;
+      const minutes = minutesOf(session.data?.started_at, session.data?.finished_at);
 
       return {
         date: on,
@@ -230,6 +222,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           ? {
               id: session.data.id,
               status: session.data.status,
+              startedAt: session.data.started_at,
               setsDone,
               minutes,
               effort: session.data.effort,
@@ -254,22 +247,42 @@ export function withPendingSession(day: Day, queue?: Parameters<typeof pendingSe
 
   // The same choice the month makes: the phone's session speaks for the day when it is
   // the same row, or when it ranks above the server's (finished over cut over open).
-  if (day.session && day.session.id !== pending.id) {
-    const server = { id: day.session.id, status: day.session.status, started_at: '' };
+  const same = day.session?.id === pending.id;
+
+  if (day.session && !same) {
+    const server = {
+      id: day.session.id,
+      status: day.session.status,
+      started_at: day.session.startedAt ?? '',
+    };
     if (sessionOfDay([server, pending])?.id !== pending.id) {
       return day;
     }
   }
 
+  // The sets and the length are the server's only for the same session: another one's
+  // would be passed off as this one's.
   return {
     ...day,
     session: {
       id: pending.id,
       status: pending.status,
-      setsDone: day.session?.setsDone ?? 0,
-      minutes: day.session?.minutes ?? null,
+      startedAt: pending.started_at,
+      setsDone: same ? (day.session?.setsDone ?? 0) : 0,
+      minutes: same
+        ? (day.session?.minutes ?? null)
+        : minutesOf(pending.started_at, pending.finished_at),
       effort: pending.effort,
       notes: pending.notes,
     },
   };
+}
+
+function minutesOf(startedAt?: string | null, finishedAt?: string | null): number | null {
+  return finishedAt && startedAt
+    ? Math.max(
+        0,
+        Math.round((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 60_000),
+      )
+    : null;
 }

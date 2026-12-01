@@ -166,6 +166,34 @@ describe('the sheet and the month choose the same session', () => {
       },
     });
 
-    expect(sheet.session?.id).toBe(id);
+    expect(sheet.session).toMatchObject({ id, setsDone: 0, minutes: 0 });
+  });
+
+  it('keeps the server session when both are finished and it started later', () => {
+    logPastWorkout(past);
+    const later = {
+      id: 'later',
+      status: 'completed' as const,
+      startedAt: '2026-11-25T18:00:00.000Z',
+      setsDone: 12,
+      minutes: 50,
+      effort: null,
+      notes: null,
+    };
+
+    const sheet = withPendingSession({
+      date: '2026-11-25',
+      programId: 'p',
+      kind: 'workout',
+      title: null,
+      notes: null,
+      workout: null,
+      assessmentKind: null,
+      weightKg: null,
+      habits: [],
+      session: later,
+    });
+
+    expect(sheet.session).toEqual(later);
   });
 });
