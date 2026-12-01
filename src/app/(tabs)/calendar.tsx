@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useRef, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Screen } from '@/components/ui/screen';
@@ -15,6 +15,9 @@ import { MonthGrid } from '@/features/calendar/month-grid';
 import { logPastWorkout, queueHabit, queueWeight } from '@/features/calendar/persist';
 import { useDay } from '@/features/calendar/use-day';
 import { emptyMonth, useMonth } from '@/features/calendar/use-month';
+import { unskipWorkout } from '@/features/phase/skip';
+import { offeredCodes, queueDay } from '@/features/today/queue-view';
+import { livePlan, usePlan } from '@/features/today/use-today';
 import {
   addMonths,
   fromLocalDate,
@@ -32,10 +35,29 @@ export default function CalendarScreen() {
   const [anchor, setAnchor] = useState(() => startOfMonth(localDateToday()));
 
   const month = useMonth(session?.user.id, anchor);
-  const shown = month.data ?? emptyMonth(anchor);
+  const plan = usePlan(session?.user.id);
+  // A skip taken back waits in the phone's queue, which the plan is read with.
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
+  const today = localDateToday();
+  const live = plan.data ? livePlan(plan.data) : null;
+
+  // Ahead, a workout day shows what the queue offers it, which a missed workout moves.
+  const offered = live ? offeredCodes(live, today) : null;
+  const base = month.data ?? emptyMonth(anchor);
+  const shown = offered
+    ? {
+        ...base,
+        days: base.days.map((cell) =>
+          cell.date >= today && offered.has(cell.date) && cell.outcome === 'planned'
+            ? { ...cell, code: offered.get(cell.date) ?? cell.code }
+            : cell,
+        ),
+      }
+    : base;
 
   const [picked, setPicked] = useState<LocalDate | null>(null);
   const day = useDay(session?.user.id, picked);
+  const queued = live && picked ? queueDay(live, picked, today) : null;
   const sheet = useRef<BottomSheetModal | null>(null);
   const queries = useQueryClient();
 
@@ -49,6 +71,8 @@ export default function CalendarScreen() {
       programId: day.data?.programId ?? null,
       programWorkoutId: day.data?.workout?.id ?? null,
       date: picked,
+      // The workout the plan put on that day is the one it stands for in the queue.
+      occurrenceDate: day.data?.kind === 'workout' && day.data.workout ? picked : null,
     });
 
     void queries.invalidateQueries({ queryKey: ['month'] });
@@ -113,7 +137,14 @@ export default function CalendarScreen() {
         ref={sheet}
         date={picked}
         day={day.data}
+        queue={queued}
         onMarkDone={markDone}
+        onUndoSkip={() => {
+          if (session && picked && queued?.programId) {
+            unskipWorkout({ userId: session.user.id, programId: queued.programId, date: picked });
+            refresh();
+          }
+        }}
         onAssessment={(kind) => {
           // Push first: dismissing the modal in the same tick swallows the navigation.
           router.push({

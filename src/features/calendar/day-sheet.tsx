@@ -23,17 +23,27 @@ import { radius, typeScale } from '@/theme/tokens';
 
 import { HabitRow } from './habit-row';
 import { parseWeight } from './weight';
+import type { QueueDay } from '@/features/today/queue-view';
+
 import type { Day } from './use-day';
 
 type Props = {
   date: LocalDate | null;
   day: Day | undefined;
+  /** The day as the queue sees it; null until the plan is on the phone. */
+  queue: QueueDay | null;
   onMarkDone: () => void;
+  onUndoSkip: () => void;
   onHabit: (habitId: string, count: number, shown: number | null) => void;
   onWeight: (weightKg: number | null, shown: number | null) => void;
   onAssessment: (kind: 'initial' | 'final') => void;
   onDismiss: () => void;
 };
+
+/** "terça, 01/12". */
+function shortDay(date: LocalDate): string {
+  return format(fromLocalDate(date), "EEEE', 'dd/MM", { locale: ptBR });
+}
 
 function title(date: LocalDate): string {
   const written = format(fromLocalDate(date), "EEEE, d 'de' MMMM", { locale: ptBR });
@@ -184,7 +194,7 @@ function Weight({
  * never logged is still a workout that happened.
  */
 export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
-  { date, day, onMarkDone, onHabit, onWeight, onAssessment, onDismiss },
+  { date, day, queue, onMarkDone, onUndoSkip, onHabit, onWeight, onAssessment, onDismiss },
   ref,
 ) {
   const colors = useThemeColors();
@@ -206,7 +216,20 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
   // This morning's weighing belongs to today, so the field opens on today as well.
   const weighable = date !== null && date <= localDateToday();
   const owed = day?.kind === 'workout' && day.workout !== null;
-  const canMark = past && owed && !day?.session;
+  const own = queue?.own ?? null;
+  // Done later counts as done: marking the day too would log the same workout twice.
+  const canMark = past && owed && !day?.session && own?.state !== 'doneLater';
+  // Ahead, the day shows what the queue offers it, which may be a carried workout.
+  const offer = !past && day?.kind === 'workout' ? (queue?.offer ?? null) : null;
+  const shownWorkout = offer
+    ? {
+        code: offer.code,
+        name: offer.name,
+        exercises: offer.exercises,
+        estimatedMinutes: offer.estimatedMinutes,
+      }
+    : (day?.workout ?? null);
+  const carriedFrom = offer && date && offer.occurrenceDate < date ? offer.occurrenceDate : null;
 
   return (
     <Sheet
@@ -221,19 +244,22 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
         <View className="gap-5 px-5 pb-10 pt-2">
           <Headline>{date ? title(date) : ''}</Headline>
 
-          {day?.workout ? (
+          {shownWorkout ? (
             <View className="flex-row items-center gap-4">
-              <WorkoutBadge code={day.workout.code} size={44} today={day.session !== null} />
+              <WorkoutBadge code={shownWorkout.code} size={44} today={day?.session != null} />
 
               <View className="min-w-0 flex-1 gap-0.5">
                 <Body numberOfLines={2} className="font-medium">
-                  {day.workout.name}
+                  {shownWorkout.name}
                 </Body>
                 <Caption style={{ fontVariant: ['tabular-nums'] }}>
                   {strings.calendar.dayPlanned
-                    .replace('%s', String(day.workout.exercises))
-                    .replace('%s', formatMinutes(day.workout.estimatedMinutes ?? 0))}
+                    .replace('%s', String(shownWorkout.exercises))
+                    .replace('%s', formatMinutes(shownWorkout.estimatedMinutes ?? 0))}
                 </Caption>
+                {carriedFrom ? (
+                  <Caption>{strings.calendar.carried.replace('%s', shortDay(carriedFrom))}</Caption>
+                ) : null}
               </View>
             </View>
           ) : day?.kind ? (
@@ -256,6 +282,30 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
               </Caption>
               {day.session.notes ? <Body>{day.session.notes}</Body> : null}
             </View>
+          ) : null}
+
+          {!day?.session && own?.state === 'skipped' ? (
+            <View className="gap-3 rounded-md bg-surface-muted p-4">
+              <View className="gap-1">
+                <Label>{strings.calendar.skipped}</Label>
+                <Caption>{strings.calendar.skippedHint}</Caption>
+              </View>
+              <Button
+                label={strings.calendar.undoSkip}
+                icon="undo-variant"
+                variant="secondary"
+                size="md"
+                onPress={onUndoSkip}
+              />
+            </View>
+          ) : !day?.session && own?.state === 'waiting' ? (
+            <Caption>
+              {own.on
+                ? strings.calendar.waiting.replace('%s', shortDay(own.on))
+                : strings.calendar.waitingLate}
+            </Caption>
+          ) : !day?.session && own?.state === 'doneLater' ? (
+            <Caption>{strings.calendar.doneLater.replace('%s', shortDay(own.on))}</Caption>
           ) : null}
 
           {day?.assessmentKind ? (

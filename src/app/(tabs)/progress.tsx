@@ -172,6 +172,26 @@ export default function ProgressScreen() {
         />
       </View>
 
+      {/* Done on the day and done later are counted apart, so neither day counts twice. */}
+      {data && (data.recovered > 0 || data.behind > 0) ? (
+        <Caption style={{ fontVariant: ['tabular-nums'] }}>
+          {[
+            data.recovered === 1
+              ? strings.progress.recoveredOne
+              : data.recovered > 1
+                ? strings.progress.recoveredMany.replace('%s', String(data.recovered))
+                : null,
+            data.behind === 1
+              ? strings.progress.behindOne
+              : data.behind > 1
+                ? strings.progress.behindMany.replace('%s', String(data.behind))
+                : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Caption>
+      ) : null}
+
       {notStarted && data?.phase ? (
         <Caption>
           {strings.progress.phaseStarts.replace(

@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { entryOn } from '@/features/phase/schedule';
+import { tallyOf } from '@/features/phase/tally';
 import { localDateToday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 
@@ -31,9 +33,13 @@ export type Progress = {
   weights: { date: LocalDate; value: number }[];
   /** The rungs the phase set for one movement, and where the best set stands. */
   ladder: Ladder | null;
-  /** Workouts done in the phase, and workouts the phase asks for. */
+  /** Workouts done in the phase on their day, and workouts the phase asks for. */
   done: number;
   planned: number;
+  /** Workouts done on a later day than the one they were planned for. */
+  recovered: number;
+  /** Workouts whose day has passed and are still in the queue. */
+  behind: number;
 };
 
 const EMPTY: Progress = {
@@ -47,6 +53,8 @@ const EMPTY: Progress = {
   ladder: null,
   done: 0,
   planned: 0,
+  recovered: 0,
+  behind: 0,
 };
 
 /**
@@ -63,7 +71,7 @@ export function useProgress(userId: string | undefined) {
     queryFn: async () => {
       const { data: program } = await supabase
         .from('programs')
-        .select('id, name, starts_on, ends_on, weeks, goals')
+        .select('id, name, starts_on, ends_on, weeks, goals, queue_from')
         .in('status', ['scheduled', 'active'])
         .order('starts_on', { ascending: false })
         .limit(1)
@@ -73,30 +81,43 @@ export function useProgress(userId: string | undefined) {
         return EMPTY;
       }
 
-      const [schedule, sessions, body, workouts, items, measured] = await Promise.all([
-        supabase
-          .from('program_schedule')
-          .select('weekday, kind')
-          .eq('program_id', program.id)
-          .eq('kind', 'workout'),
-        supabase
-          .from('sessions')
-          .select('id, local_date')
-          .eq('program_id', program.id)
-          .in('status', ['completed', 'partial']),
-        supabase
-          .from('body_metrics')
-          .select('local_date, weight_kg')
-          .gte('local_date', program.starts_on)
-          .lte('local_date', program.ends_on)
-          .order('local_date', { ascending: true }),
-        supabase.from('program_workouts').select('id').eq('program_id', program.id),
-        supabase
-          .from('program_assessment_items')
-          .select('key, label, unit, exercise_id, exercises(slug)')
-          .eq('program_id', program.id),
-        supabase.from('assessment_results').select('item_key, value').eq('program_id', program.id),
-      ]);
+      const [schedule, overrides, skips, sessions, body, workouts, items, measured] =
+        await Promise.all([
+          supabase
+            .from('program_schedule')
+            .select('weekday, kind, title, notes, program_workout_id')
+            .eq('program_id', program.id),
+          supabase
+            .from('program_schedule_overrides')
+            .select('on_date, kind, title, notes, program_workout_id')
+            .eq('program_id', program.id),
+          supabase
+            .from('day_changes')
+            .select('local_date')
+            .eq('program_id', program.id)
+            .eq('kind', 'skipped')
+            .is('cancelled_at', null),
+          supabase
+            .from('sessions')
+            .select('id, local_date, program_workout_id, occurrence_date')
+            .eq('program_id', program.id)
+            .in('status', ['completed', 'partial']),
+          supabase
+            .from('body_metrics')
+            .select('local_date, weight_kg')
+            .gte('local_date', program.starts_on)
+            .lte('local_date', program.ends_on)
+            .order('local_date', { ascending: true }),
+          supabase.from('program_workouts').select('id').eq('program_id', program.id),
+          supabase
+            .from('program_assessment_items')
+            .select('key, label, unit, exercise_id, exercises(slug)')
+            .eq('program_id', program.id),
+          supabase
+            .from('assessment_results')
+            .select('item_key, value')
+            .eq('program_id', program.id),
+        ]);
 
       const workoutIds = (workouts.data ?? []).map((row) => row.id);
 
@@ -107,7 +128,22 @@ export function useProgress(userId: string | undefined) {
             .in('program_workout_id', workoutIds)
         : { data: [] };
 
-      const weekdays = (schedule.data ?? []).map((row) => row.weekday);
+      const weekly = schedule.data ?? [];
+      const exceptions = overrides.data ?? [];
+      // The same rule Hoje, the calendar and the closing read: an exception on a date wins.
+      const owes = (date: LocalDate) => entryOn(date, weekly, exceptions)?.kind === 'workout';
+      const tally = tallyOf({
+        program,
+        weekly,
+        overrides: exceptions,
+        finished: (sessions.data ?? []).map((row) => ({
+          localDate: row.local_date,
+          workoutId: row.program_workout_id,
+          occurrenceDate: row.occurrence_date,
+        })),
+        skipped: (skips.data ?? []).map((row) => row.local_date),
+        today,
+      });
       const doneDates = new Set((sessions.data ?? []).map((row) => row.local_date));
       const sessionIds = (sessions.data ?? []).map((row) => row.id);
       const dateOf = new Map((sessions.data ?? []).map((row) => [row.id, row.local_date]));
@@ -155,8 +191,9 @@ export function useProgress(userId: string | undefined) {
 
       const weeks = buildWeeks(
         { startsOn: program.starts_on, endsOn: program.ends_on, weeks: program.weeks },
-        weekdays,
+        owes,
         doneDates,
+        tally.outcome,
       );
 
       const records = recordsOf(sets);
@@ -169,7 +206,7 @@ export function useProgress(userId: string | undefined) {
           endsOn: program.ends_on,
         },
         weeks,
-        streak: streakOf(today, weekdays, doneDates),
+        streak: streakOf(today, owes, doneDates),
         records,
         histories: historiesOf(sets),
         demands: demandsOf(
@@ -209,6 +246,8 @@ export function useProgress(userId: string | undefined) {
         ),
         done: weeks.reduce((total, week) => total + week.done, 0),
         planned: weeks.reduce((total, week) => total + week.planned, 0),
+        recovered: weeks.reduce((total, week) => total + week.recovered, 0),
+        behind: tally.queue.behind.length,
       };
     },
   });

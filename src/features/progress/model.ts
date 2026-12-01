@@ -1,3 +1,4 @@
+import type { Outcome } from '@/features/phase/tally';
 import { addDays, isoWeekday, type LocalDate } from '@/lib/local-date';
 
 /** One week of the phase, as the adherence chart reads it. */
@@ -7,7 +8,10 @@ export type Week = {
   from: LocalDate;
   to: LocalDate;
   planned: number;
+  /** Workouts done on the day the plan put them on. */
   done: number;
+  /** Workouts of the week done on a later day, from the queue. */
+  recovered: number;
 };
 
 export type Phase = {
@@ -26,6 +30,8 @@ export function buildWeeks(
   /** The weekdays that ask for a workout, or a rule that reads each date's exceptions too. */
   workoutDays: readonly number[] | ((date: LocalDate) => boolean),
   doneDates: ReadonlySet<LocalDate>,
+  /** What came of each day's workout, from the queue. Without it, a day trained is a day done. */
+  outcome?: (date: LocalDate) => Outcome,
 ): Week[] {
   const weekdays = typeof workoutDays === 'function' ? null : new Set(workoutDays);
   const owes = (date: LocalDate) =>
@@ -43,7 +49,12 @@ export function buildWeeks(
       to: dates[dates.length - 1] ?? from,
       planned: dates.filter(owes).length,
       // A workout on a day that asked for none is extra, not a day of the week's count.
-      done: dates.filter((date) => owes(date) && doneDates.has(date)).length,
+      done: dates.filter(
+        (date) => owes(date) && (outcome ? outcome(date) === 'day' : doneDates.has(date)),
+      ).length,
+      recovered: outcome
+        ? dates.filter((date) => owes(date) && outcome(date) === 'later').length
+        : 0,
     };
   }).filter((week) => week.planned > 0 || week.done > 0);
 }
@@ -55,11 +66,14 @@ export function buildWeeks(
  */
 export function streakOf(
   today: LocalDate,
-  workoutWeekdays: readonly number[],
+  /** The weekdays that ask for a workout, or a rule that reads each date's exceptions too. */
+  workoutDays: readonly number[] | ((date: LocalDate) => boolean),
   doneDates: ReadonlySet<LocalDate>,
   limit = 400,
 ): number {
-  const owed = new Set(workoutWeekdays);
+  const weekdays = typeof workoutDays === 'function' ? null : new Set(workoutDays);
+  const owes = (date: LocalDate) =>
+    typeof workoutDays === 'function' ? workoutDays(date) : weekdays!.has(isoWeekday(date));
   let count = 0;
 
   for (let back = 0; back < limit; back += 1) {
@@ -70,7 +84,7 @@ export function streakOf(
       continue;
     }
 
-    if (!owed.has(isoWeekday(date))) {
+    if (!owes(date)) {
       continue;
     }
 

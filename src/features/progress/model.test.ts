@@ -226,8 +226,8 @@ describe('barRatioFor', () => {
 
 describe('paceOf', () => {
   const weeks = [
-    { number: 1, from: '2026-11-23', to: '2026-11-29', planned: 5, done: 3 },
-    { number: 2, from: '2026-11-30', to: '2026-12-06', planned: 5, done: 5 },
+    { number: 1, from: '2026-11-23', to: '2026-11-29', planned: 5, done: 3, recovered: 0 },
+    { number: 2, from: '2026-11-30', to: '2026-12-06', planned: 5, done: 5, recovered: 0 },
   ];
 
   it('soma semana a semana e abre as duas linhas no zero', () => {

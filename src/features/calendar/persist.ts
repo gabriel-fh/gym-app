@@ -10,6 +10,7 @@ type PastWorkout = {
   programId: string | null;
   programWorkoutId: string | null;
   date: LocalDate;
+  occurrenceDate?: LocalDate | null;
 };
 
 /**
@@ -40,6 +41,7 @@ export function logPastWorkout(input: PastWorkout): string {
     kind: 'workout',
     local_date: input.date,
     week_number: null,
+    occurrence_date: input.occurrenceDate ?? null,
     started_at: at,
     finished_at: at,
     status: 'completed',
