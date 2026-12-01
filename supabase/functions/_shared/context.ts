@@ -4,13 +4,14 @@ import {
   dayFrom,
   entryOn,
   phaseOn,
-  weekOf,
+  prescribedWeek,
   writeContext,
   type ContextInput,
   type Phase,
   type SetRow,
   todayInBrazil,
 } from './context-model.ts';
+import { queueOf } from './queue.ts';
 
 export { dayFrom };
 
@@ -44,7 +45,7 @@ export async function trainingContext(
     db
       .from('programs')
       .select(
-        'id, phase_number, name, goal, goals, coach_notes, starts_on, ends_on, weeks, week_offset, status',
+        'id, phase_number, name, goal, goals, coach_notes, starts_on, ends_on, weeks, week_offset, status, queue_from',
       )
       .in('status', ['scheduled', 'active']),
     db
@@ -84,7 +85,7 @@ export async function trainingContext(
   }
 
   if (phase) {
-    const [weekly, exceptions, workouts, items, results] = await Promise.all([
+    const [weekly, exceptions, workouts, items, results, finished, skips] = await Promise.all([
       db
         .from('program_schedule')
         .select('weekday, kind, title, program_workout_id')
@@ -92,8 +93,7 @@ export async function trainingContext(
       db
         .from('program_schedule_overrides')
         .select('on_date, kind, title, program_workout_id')
-        .eq('program_id', phase.id)
-        .eq('on_date', today),
+        .eq('program_id', phase.id),
       db.from('program_workouts').select('id, code, name').eq('program_id', phase.id),
       db
         .from('program_assessment_items')
@@ -101,6 +101,17 @@ export async function trainingContext(
         .eq('program_id', phase.id)
         .order('position', { ascending: true }),
       db.from('assessment_results').select('kind, item_key, value').eq('program_id', phase.id),
+      db
+        .from('sessions')
+        .select('local_date, program_workout_id, occurrence_date')
+        .eq('program_id', phase.id)
+        .in('status', ['completed', 'partial']),
+      db
+        .from('day_changes')
+        .select('local_date')
+        .eq('program_id', phase.id)
+        .eq('kind', 'skipped')
+        .is('cancelled_at', null),
     ]);
 
     input.weekly = rows('grade da fase', weekly);
@@ -118,7 +129,42 @@ export async function trainingContext(
       value: row.value === null ? null : Number(row.value),
     }));
 
-    const entry = input.todayUnknown ? null : entryOn(today, input.weekly, input.exceptions);
+    // The queue: which workout today offers, given what was done and skipped.
+    const queueUnknown = Boolean(finished.error || skips.error);
+    if (!input.todayUnknown) {
+      if (queueUnknown) {
+        missing.push('fila de treinos');
+      }
+      const done = finished.data ?? [];
+      const queue = queueOf({
+        program: phase,
+        weekly: input.weekly,
+        overrides: input.exceptions,
+        finished: done.map((row) => ({
+          localDate: row.local_date,
+          workoutId: row.program_workout_id,
+          occurrenceDate: row.occurrence_date,
+        })),
+        skipped: (skips.data ?? []).map((row) => row.local_date),
+        today,
+      });
+      const offer = queue.offers.find((row) => row.on === today);
+      input.queue = {
+        offered: offer ? { workoutId: offer.workoutId, occurrenceDate: offer.date } : null,
+        doneToday: done.some((row) => row.local_date === today),
+        behind: queue.behind.length,
+        unknown: queueUnknown,
+      };
+    }
+
+    const planned = input.todayUnknown ? null : entryOn(today, input.weekly, input.exceptions);
+    const workoutId =
+      planned?.kind === 'workout' && input.queue && !input.queue.unknown
+        ? input.queue.doneToday
+          ? null
+          : (input.queue.offered?.workoutId ?? null)
+        : (planned?.program_workout_id ?? null);
+    const entry = workoutId ? { program_workout_id: workoutId } : null;
 
     if (entry?.program_workout_id) {
       const prescribed = await db
@@ -143,7 +189,7 @@ export async function trainingContext(
             'program_workout_exercise_id',
             input.prescribed.map((row) => row.id),
           )
-          .eq('week_number', weekOf(phase, today));
+          .eq('week_number', prescribedWeek(input) ?? 1);
 
         input.changes = rows('ajustes da semana', changes);
         input.changesUnknown = Boolean(changes.error);
