@@ -13,6 +13,7 @@ import { TimeStepper } from '@/components/ui/time-stepper';
 import { useSession } from '@/features/auth/session-provider';
 import { exportData, shareExport } from '@/features/settings/export';
 import { saveSettings } from '@/features/settings/persist';
+import { useSessionStore } from '@/features/session/store';
 import { parseSettings, type UserSettings } from '@/features/settings/settings';
 import { applyUpdate, checkForUpdate } from '@/features/settings/updates';
 import {
@@ -217,7 +218,12 @@ export default function SettingsScreen() {
             { value: 'soft', label: strings.settings.restSoundSoft },
           ]}
           selected={[settings.restSound]}
-          onToggle={(value) => void change({ restSound: value as UserSettings['restSound'] })}
+          onToggle={(value) => {
+            const sound = value as UserSettings['restSound'];
+            void change({ restSound: sound });
+            // A workout already open books its next alarm on the sound just chosen.
+            void useSessionStore.getState().setSound(sound);
+          }}
         />
       </View>
 

@@ -10,7 +10,14 @@
  */
 
 export type RestState =
-  | { status: 'idle' }
+  | {
+      status: 'idle';
+      /**
+       * The generation of the rest that just ended. Its alarm's button may still be
+       * answered after the count reached zero, and only that alarm's, never an older one.
+       */
+      lastRestId?: string;
+    }
   | {
       status: 'running';
       /** Wall-clock instant the rest ends, in milliseconds. */
@@ -105,8 +112,10 @@ function capped(endsAt: number, now: number): number {
   return Math.min(endsAt, now + MAX_REST_SECONDS * 1000);
 }
 
-export function skipRest(): RestState {
-  return { status: 'idle' };
+export function skipRest(state?: RestState): RestState {
+  return state?.status === 'running' && state.restId
+    ? { status: 'idle', lastRestId: state.restId }
+    : { status: 'idle' };
 }
 
 export function read(state: RestState, now: number): RestReading {
