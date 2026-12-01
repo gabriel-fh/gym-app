@@ -1,11 +1,17 @@
-// Builds the movement animations and the missing stills from openly licensed sources
-// listed in supabase/media/exercise-media.json, and copies them into the private bucket,
-// so the app never depends on someone else staying online. Every file is named by its
-// recipe (the source and how it is drawn), so a changed recipe gets a new path and no
-// phone keeps showing the old file; the encoder is not byte-stable, the recipe is.
-// Files of the catalog folders that no exercise points at any more are removed.
-// Run: npm run db:media:build            (uploads, points the catalog at the files, prunes)
-//      npm run db:media:build -- --dry   (writes the files to .media-preview/ only)
+// Builds the catalog's pictures from the openly licensed sources listed in
+// supabase/media/exercise-media.json and copies them into the private bucket, so the app
+// never depends on someone else staying online. Each movement gets an animation where
+// a source has one, and a still (the animation's first position, or a picture of its
+// own) that lists show. Every file carries who made it, the licence and what was changed,
+// as the licences ask.
+//
+// Files are named by their recipe (the source and how it is drawn), so a changed recipe
+// gets a new path and no phone keeps showing the old file; the encoder is not byte-stable,
+// the recipe is.
+//
+// Run: npm run db:media:build              (uploads and points the catalog at the files)
+//      npm run db:media:build -- --dry     (writes the files to .media-preview/ only)
+//      npm run db:media:prune              (removes old files no movement points at)
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,10 +25,17 @@ const SIDE = 720;
 /** Each held position of a two-frame movement, long enough to read the pose. */
 const HOLD_MS = 900;
 /** Bump when the drawing code changes, so every file gets a new path. */
-const RECIPE = 1;
+const RECIPE = 2;
 const FOLDERS = ['catalog/anim', 'catalog/img'];
+/**
+ * A file nobody points at is kept this long before it is removed: plans and sessions
+ * saved on phones still name the old paths for a while, and a publication running at the
+ * same moment may have just pointed a movement at a file this run did not see.
+ */
+const RETENTION_DAYS = 30;
 
 const dry = process.argv.includes('--dry');
+const pruneOnly = process.argv.includes('--prune');
 const manifest = JSON.parse(
   await readFile(path.join('supabase', 'media', 'exercise-media.json'), 'utf8'),
 );
@@ -85,35 +98,44 @@ async function frames(inputs) {
   );
 }
 
-async function twoFrames(inputs) {
-  const positions = await frames(inputs);
-  return sharp(positions, { join: { animated: true } })
-    .webp({ loop: 0, delay: positions.map(() => HOLD_MS), quality: 82 })
-    .toBuffer();
+function stillOf(png) {
+  return sharp(png).webp({ quality: 85 }).toBuffer();
 }
 
+/** The animation, its first position as a still, and what was done to the source. */
 async function animation(spec) {
-  if (spec.svg) {
-    const order = spec.order ?? ['relaxation', 'tension'];
-    const svgs = await Promise.all(
-      order.map((name) => download(`${EVERKINETIC}/dist/svg/${spec.svg}-${name}.svg`)),
-    );
-    return twoFrames(svgs);
-  }
-
-  if (spec.png) {
-    const urls = spec.png.map((file) =>
-      file.startsWith('https://') ? file : `${EVERKINETIC}/${file}`,
-    );
-    return twoFrames(await Promise.all(urls.map(download)));
+  if (spec.svg || spec.png) {
+    const urls = spec.svg
+      ? (spec.order ?? ['relaxation', 'tension']).map(
+          (name) => `${EVERKINETIC}/dist/svg/${spec.svg}-${name}.svg`,
+        )
+      : spec.png.map((file) => (file.startsWith('https://') ? file : `${EVERKINETIC}/${file}`));
+    const positions = await frames(await Promise.all(urls.map(download)));
+    const body = await sharp(positions, { join: { animated: true } })
+      .webp({ loop: 0, delay: positions.map(() => HOLD_MS), quality: 82 })
+      .toBuffer();
+    return {
+      body,
+      poster: await stillOf(positions[0]),
+      changes: 'quadros recortados e montados em animação',
+      posterChanges: 'primeiro quadro, recortado',
+    };
   }
 
   if (spec.gif) {
-    const gif = sharp(await download(spec.gif), { animated: true }).resize({ width: 480 });
+    const source = await download(spec.gif);
     // A light line on black reads as a different family from the drawings beside it.
-    return (spec.invert ? gif.negate({ alpha: false }) : gif)
+    const look = (image) => (spec.invert ? image.negate({ alpha: false }) : image);
+    const body = await look(sharp(source, { animated: true }).resize({ width: 480 }))
       .webp({ loop: 0, quality: 70 })
       .toBuffer();
+    // The middle of the loop: the first frame of a recording is rarely the movement.
+    const { pages = 1 } = await sharp(source, { animated: true }).metadata();
+    const poster = await look(sharp(source, { page: Math.floor(pages / 2) }).resize({ width: 480 }))
+      .webp({ quality: 85 })
+      .toBuffer();
+    const changes = spec.invert ? 'reduzido e com cores invertidas' : 'reduzido';
+    return { body, poster, changes, posterChanges: `quadro do meio, ${changes}` };
   }
 
   throw new Error('animation without a source');
@@ -123,31 +145,51 @@ async function still(spec) {
   if (spec.svg) {
     const svg = await download(`${EVERKINETIC}/dist/svg/${spec.svg}-${spec.frame}.svg`);
     const [position] = await frames([svg]);
-    return sharp(position).webp({ quality: 85 }).toBuffer();
+    return { body: await stillOf(position), changes: 'quadro recortado' };
+  }
+
+  if (spec.drawing) {
+    const [position] = await frames([await download(spec.drawing)]);
+    return { body: await stillOf(position), changes: 'recortado e convertido em imagem' };
+  }
+
+  // A picture with words and marks around the movement keeps only the movement.
+  if (spec.photo && spec.crop) {
+    const cut = await sharp(await download(spec.photo))
+      .flatten({ background: '#ffffff' })
+      .extract(spec.crop)
+      .png()
+      .toBuffer();
+    const [position] = await frames([cut]);
+    return {
+      body: await stillOf(position),
+      changes: 'recortada, sem o texto e a marca do original',
+    };
   }
 
   if (spec.photo) {
-    return sharp(await download(spec.photo))
+    const body = await sharp(await download(spec.photo))
       .rotate()
       .resize({ width: 1080, withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer();
+    return { body, changes: 'reduzida e recomprimida' };
   }
 
   throw new Error('image without a source');
 }
 
-function credit(source) {
+function credit(source, changes) {
   const entry = manifest.sources[source];
   if (!entry) {
     throw new Error(`unknown source ${source}`);
   }
-  return { text: `${entry.author}, ${entry.license}`, url: entry.url };
+  return { text: `${entry.author}, ${entry.license}. Adaptação: ${changes}.`, url: entry.url };
 }
 
 function recipePath(folder, slug, spec) {
   const hash = createHash('sha256')
-    .update(JSON.stringify({ recipe: RECIPE, side: SIDE, hold: HOLD_MS, spec }))
+    .update(JSON.stringify({ recipe: RECIPE, side: SIDE, hold: HOLD_MS, folder, spec }))
     .digest('hex')
     .slice(0, 10);
   return `${folder}/${slug}-${hash}.webp`;
@@ -179,37 +221,141 @@ async function store(objectPath, body) {
   }
 }
 
+async function referenced() {
+  const [catalog, own] = await Promise.all([
+    admin.from('exercises').select('image_path, animation_path'),
+    admin.from('exercise_images').select('image_path'),
+  ]);
+  const failed = catalog.error ?? own.error;
+  if (failed) {
+    throw new Error(failed.message);
+  }
+  return new Set([
+    ...catalog.data.flatMap((row) => [row.image_path, row.animation_path]),
+    ...own.data.map((row) => row.image_path),
+  ]);
+}
+
+/**
+ * Removes files no movement points at once they are older than the retention. The
+ * references are read after the listing, so a file pointed at while the listing ran is
+ * still seen as used; the first files of the catalog sit at the bucket's root.
+ */
+async function prune() {
+  const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const candidates = [];
+
+  for (const folder of ['', ...FOLDERS]) {
+    const listed = await admin.storage.from(BUCKET).list(folder, { limit: 1000 });
+    if (listed.error) {
+      throw new Error(listed.error.message);
+    }
+    for (const file of listed.data) {
+      // Folders come back as entries without an id.
+      if (!file.id) {
+        continue;
+      }
+      const created = Date.parse(file.created_at ?? '');
+      if (Number.isFinite(created) && created < cutoff) {
+        candidates.push(folder ? `${folder}/${file.name}` : file.name);
+      }
+    }
+  }
+
+  const used = await referenced();
+  const stale = candidates.filter((objectPath) => !used.has(objectPath));
+
+  if (stale.length > 0) {
+    const removed = await admin.storage.from(BUCKET).remove(stale);
+    if (removed.error) {
+      throw new Error(removed.error.message);
+    }
+  }
+
+  process.stdout.write(
+    `${stale.length} arquivos sem uso removidos (mais de ${RETENTION_DAYS} dias)\n`,
+  );
+}
+
+if (pruneOnly) {
+  await prune();
+  process.exit(0);
+}
+
 let failed = 0;
+
+// A movement the manifest does not name would keep whatever picture it had, checked or not.
+if (!dry) {
+  const { data, error } = await admin.from('exercises').select('slug');
+  if (error) {
+    throw new Error(error.message);
+  }
+  const missing = data.map((row) => row.slug).filter((slug) => !manifest.exercises[slug]);
+  if (missing.length > 0) {
+    process.stderr.write(`fora do manifesto: ${missing.join(', ')}
+`);
+    failed += missing.length;
+  }
+}
 
 for (const [slug, entry] of Object.entries(manifest.exercises)) {
   try {
-    const update = {};
+    const update = {
+      animation_path: null,
+      animation_credit: null,
+      animation_source_url: null,
+    };
 
     if (entry.animation) {
-      const body = await animation(entry.animation);
+      const built = await animation(entry.animation);
       const objectPath = recipePath(FOLDERS[0], slug, entry.animation);
-      await store(objectPath, body);
-      const { text, url } = credit(entry.animation.source);
+      await store(objectPath, built.body);
+      const made = credit(entry.animation.source, built.changes);
       Object.assign(update, {
         animation_path: objectPath,
-        animation_credit: text,
-        animation_source_url: url,
+        animation_credit: made.text,
+        animation_source_url: made.url,
       });
-      process.stdout.write(`${slug}: animacao ${objectPath} (${body.length} bytes)\n`);
+      process.stdout.write(`${slug}: animacao ${objectPath} (${built.body.length} bytes)\n`);
+
+      if (!entry.image) {
+        const posterPath = recipePath(FOLDERS[1], slug, { poster: entry.animation });
+        await store(posterPath, built.poster);
+        const poster = credit(entry.animation.source, built.posterChanges);
+        Object.assign(update, {
+          image_path: posterPath,
+          image_credit: poster.text,
+          image_source_url: poster.url,
+          needs_media: false,
+        });
+        process.stdout.write(`${slug}: imagem ${posterPath} (${built.poster.length} bytes)\n`);
+      }
     }
 
     if (entry.image) {
-      const body = await still(entry.image);
+      const built = await still(entry.image);
       const objectPath = recipePath(FOLDERS[1], slug, entry.image);
-      await store(objectPath, body);
-      const { text, url } = credit(entry.image.source);
+      await store(objectPath, built.body);
+      const made = credit(entry.image.source, built.changes);
       Object.assign(update, {
         image_path: objectPath,
-        image_credit: text,
-        image_source_url: url,
+        image_credit: made.text,
+        image_source_url: made.url,
         needs_media: false,
       });
-      process.stdout.write(`${slug}: imagem ${objectPath} (${body.length} bytes)\n`);
+      process.stdout.write(`${slug}: imagem ${objectPath} (${built.body.length} bytes)\n`);
+    }
+
+    // No open source shows this movement: the picture it had came without a provenance
+    // that could be checked, so it goes and the app draws its mark.
+    if (entry.none) {
+      Object.assign(update, {
+        image_path: null,
+        image_credit: null,
+        image_source_url: null,
+        needs_media: true,
+      });
+      process.stdout.write(`${slug}: sem imagem\n`);
     }
 
     if (!dry) {
@@ -222,37 +368,6 @@ for (const [slug, entry] of Object.entries(manifest.exercises)) {
     failed += 1;
     process.stderr.write(`${slug}: ${error.message}\n`);
   }
-}
-
-async function prune() {
-  const { data, error } = await admin.from('exercises').select('image_path, animation_path');
-  if (error) {
-    throw new Error(error.message);
-  }
-  const used = new Set(data.flatMap((row) => [row.image_path, row.animation_path]));
-
-  for (const folder of FOLDERS) {
-    const listed = await admin.storage.from(BUCKET).list(folder, { limit: 1000 });
-    if (listed.error) {
-      throw new Error(listed.error.message);
-    }
-    const stale = listed.data
-      .map((file) => `${folder}/${file.name}`)
-      .filter((objectPath) => !used.has(objectPath));
-    if (stale.length > 0) {
-      const removed = await admin.storage.from(BUCKET).remove(stale);
-      if (removed.error) {
-        throw new Error(removed.error.message);
-      }
-      process.stdout.write(`removidos ${stale.length} arquivos sem uso em ${folder}
-`);
-    }
-  }
-}
-
-// Pruning after a failed exercise could remove the file it still points at.
-if (!dry && failed === 0) {
-  await prune();
 }
 
 process.exit(failed > 0 ? 1 : 0);
