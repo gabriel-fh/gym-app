@@ -417,6 +417,18 @@ export const strings = {
     failed: '%s não subiram. Toque para tentar de novo.',
     synced: 'Tudo enviado',
   },
+  sync: {
+    conflicts: '%s mudaram em outro aparelho. Toque para escolher.',
+    conflictTitle: 'Mudou em outro aparelho',
+    conflictWeight: 'Peso de %s. Neste aparelho: %s. No outro: %s.',
+    conflictHabit: 'Hábito de %s. Neste aparelho: %s vezes. No outro: %s.',
+    conflictResult: 'Avaliação, item %s. Neste aparelho: %s. No outro: %s.',
+    keepMine: 'Ficar com este',
+    keepServer: 'Ficar com o outro',
+    kilos: '%s kg',
+    noWeight: 'sem peso',
+    noValue: 'sem valor',
+  },
   phase: {
     title: 'A fase',
     range: '%s a %s',

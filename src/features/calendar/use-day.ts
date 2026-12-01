@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
 import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
+import { rememberVersions, versionOf } from '@/lib/sync-queue';
 import type { Enums } from '@/types/database';
 
 import { pendingSessions } from './pending';
@@ -135,11 +136,13 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               .eq('program_id', program.id)
               .order('position', { ascending: true })
           : Promise.resolve({ data: [] }),
-        supabase.from('habit_logs').select('habit_id, count').eq('local_date', on),
+        // Every column, so the version comes along once the server has one and the read
+        // still works on a server that does not.
+        supabase.from('habit_logs').select('*').eq('local_date', on),
         program
           ? supabase.from('program_assessments').select('kind, due_on').eq('program_id', program.id)
           : Promise.resolve({ data: [] }),
-        supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
+        supabase.from('body_metrics').select('*').eq('local_date', on).maybeSingle(),
       ]);
 
       if (sessions.error) {
@@ -148,6 +151,18 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
 
       // The same rule the month grid reads by, so the sheet never contradicts the dot.
       const session = { data: sessionOfDay(sessions.data ?? []) };
+
+      // An edit made on this sheet says which version of the row it was made on.
+      rememberVersions(
+        'habit_logs',
+        (logs.data ?? []).map((row) => ({
+          rowId: `${row.habit_id}:${on}`,
+          version: versionOf(row),
+        })),
+      );
+      if (body.data) {
+        rememberVersions('body_metrics', [{ rowId: on, version: versionOf(body.data) }]);
+      }
 
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
 

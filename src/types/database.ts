@@ -1435,6 +1435,10 @@ export type Database = {
         Args: { program_id: string }
         Returns: string
       }
+      sync_keyed: {
+        Args: { p_table: string; p_rows: Json }
+        Returns: Json
+      }
       reopen_bug: {
         Args: { p_id: string; p_seen_status_changed_at: string }
         Returns: {

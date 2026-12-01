@@ -129,6 +129,8 @@ describe('closePhase', () => {
     jest.useFakeTimers();
     enqueue('assessment_results', 'r1', { user_id: 'me', program_id: 'p' });
     from.mockImplementation(() => chain({ data: null, error: { message: 'offline' } }));
+    // The result goes by version, and the network is down for that too.
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline', code: null }, status: 0 });
 
     const closing = closePhase(phase, '').catch((error: unknown) => error);
     await jest.advanceTimersByTimeAsync(25_000);
@@ -137,7 +139,7 @@ describe('closePhase', () => {
 
     expect(error).toBeInstanceOf(ClosingError);
     expect(error).toMatchObject({ reason: 'pending' });
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc.mock.calls.some(([called]) => called !== 'sync_keyed')).toBe(false);
   });
 });
 

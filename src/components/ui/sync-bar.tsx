@@ -1,10 +1,13 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import NetInfo from '@react-native-community/netinfo';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { describeConflict } from '@/features/sync/conflict-text';
 import { useSync } from '@/lib/sync';
+import { conflicts, resolveConflict, type SyncOperation } from '@/lib/sync-queue';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
@@ -24,6 +27,7 @@ export function SyncBar() {
   const refresh = useSync((state) => state.refresh);
   const flush = useSync((state) => state.flush);
   const insets = useSafeAreaInsets();
+  const client = useQueryClient();
 
   const [online, setOnline] = useState(true);
   const visible = !online || pending > 0;
@@ -44,13 +48,58 @@ export function SyncBar() {
     return null;
   }
 
+  // Conflicts are refused rows too, so the count of failures is enough to know when to look.
+  const choices = failed > 0 ? conflicts().length : 0;
+
+  /** One conflict at a time, then the next, until none is left. */
+  const ask = (operation: SyncOperation) => {
+    const next = () => {
+      refresh();
+      const [first] = conflicts();
+      if (first) {
+        ask(first);
+      }
+    };
+
+    Alert.alert(strings.sync.conflictTitle, describeConflict(operation), [
+      {
+        text: strings.sync.keepServer,
+        onPress: () => {
+          resolveConflict(operation, 'server');
+          // What the screens hold came with my edit laid over it: read the server again.
+          void client.invalidateQueries();
+          next();
+        },
+      },
+      {
+        text: strings.sync.keepMine,
+        onPress: () => {
+          resolveConflict(operation, 'mine');
+          next();
+        },
+      },
+    ]);
+  };
+
+  const press = () => {
+    const [first] = conflicts();
+    if (first) {
+      ask(first);
+      return;
+    }
+    void flush({ retryFailed: failed > 0 });
+  };
+
   // A refused row is the one thing here that needs me: sending again will not fix it on
   // its own, so it is named before the count of rows that are only waiting.
+  // A conflict asks for a choice, not a retry, so it is named first.
   const label = !online
     ? strings.settings.offline
-    : failed > 0 && !flushing
-      ? strings.settings.failed.replace('%s', String(failed))
-      : strings.settings.pending.replace('%s', String(pending));
+    : choices > 0 && !flushing
+      ? strings.sync.conflicts.replace('%s', String(choices))
+      : failed > 0 && !flushing
+        ? strings.settings.failed.replace('%s', String(failed))
+        : strings.settings.pending.replace('%s', String(pending));
 
   return (
     // The inset sits on the wrapper: a touch inside the status bar never reaches a
@@ -59,7 +108,7 @@ export function SyncBar() {
       <Pressable
         accessibilityRole={online ? 'button' : 'text'}
         accessibilityLabel={label}
-        onPress={online ? () => void flush({ retryFailed: failed > 0 }) : undefined}
+        onPress={online ? press : undefined}
         className="flex-row items-center justify-center gap-2 px-5 py-1.5"
       >
         <MaterialCommunityIcons

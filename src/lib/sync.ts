@@ -1,11 +1,16 @@
 /**
  * Drains the queue into Supabase. Every operation is an upsert keyed by the id the
- * device generated, so a flush that fails halfway and runs again changes nothing.
+ * device generated, so a flush that fails halfway and runs again changes nothing. The
+ * keyed tables go through `sync_keyed` instead, which answers per row whether the edit
+ * was applied, was already there, or was made on a version the server has moved past.
  */
 import NetInfo from '@react-native-community/netinfo';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
+import { z } from 'zod';
+
+import type { Json } from '@/types/database';
 
 import { supabase } from './supabase';
 import {
@@ -13,12 +18,15 @@ import {
   clearFailures,
   failedCount,
   groupByTable,
+  isKeyed,
+  markConflicts,
   markFailed,
   onEnqueue,
   ownQueue,
   pendingCount,
   queueOwner,
   readQueue,
+  rememberVersions,
   type SyncOperation,
   type SyncTable,
 } from './sync-queue';
@@ -35,7 +43,23 @@ type SyncState = {
   flush: (options?: { retryFailed?: boolean }) => Promise<void>;
 };
 
-type UpsertResult = { error: { message: string; code?: string | null } | null; status?: number };
+const keyedAnswerSchema = z.array(
+  z.object({
+    key: z.string(),
+    status: z.enum(['applied', 'duplicate', 'conflict']),
+    version: z.number().int(),
+    server: z.record(z.string(), z.unknown()).optional(),
+  }),
+);
+
+type KeyedAnswer = z.infer<typeof keyedAnswerSchema>[number];
+
+type UpsertResult = {
+  error: { message: string; code?: string | null } | null;
+  status?: number;
+  /** For a keyed table, what became of each row. */
+  answers?: KeyedAnswer[];
+};
 
 /**
  * A refusal sending again cannot change: the row breaks a rule of the table. No
@@ -75,6 +99,105 @@ function upsert(table: SyncTable, operations: readonly SyncOperation[]): Promise
       onConflict: CONFLICT_TARGET[table],
     }),
   ) as Promise<UpsertResult>;
+}
+
+/**
+ * Set once the server says it has no `sync_keyed`, which it does until the migration
+ * that brings it lands. Until then the keyed rows go as plain upserts, as before.
+ */
+let keyedMissing = false;
+
+/** PostgREST's answer for a function it does not have. */
+const NO_FUNCTION = 'PGRST202';
+
+/** Sends rows of one table, by version when the table is keyed and the server can. */
+export async function write(
+  table: SyncTable,
+  operations: readonly SyncOperation[],
+): Promise<UpsertResult> {
+  if (!isKeyed(table) || keyedMissing) {
+    return await upsert(table, operations);
+  }
+
+  const result = (await Promise.resolve(
+    supabase.rpc('sync_keyed', {
+      p_table: table,
+      p_rows: operations.map((operation) => ({
+        key: operation.rowId,
+        base: operation.base ?? null,
+        // Queued before versions existed: it goes out the way it always did.
+        force: operation.base === undefined,
+        values: operation.payload as Json,
+      })),
+    }),
+  )) as { data: unknown; error: UpsertResult['error']; status?: number };
+
+  if (result.error?.code === NO_FUNCTION) {
+    keyedMissing = true;
+    return await upsert(table, operations);
+  }
+
+  if (result.error) {
+    return { error: result.error, status: result.status };
+  }
+
+  const answers = keyedAnswerSchema.safeParse(result.data);
+  if (!answers.success) {
+    // An answer that cannot be read settles nothing: the rows stay and go again.
+    return { error: { message: 'unreadable answer', code: null }, status: 0 };
+  }
+
+  return { error: null, status: result.status, answers: answers.data };
+}
+
+/**
+ * Takes what the server did with each row. Applied and already there leave the queue
+ * and note the version; a conflict stays, set aside with what the server holds. A row
+ * the answer does not name stays as it was.
+ */
+export function settle(
+  table: SyncTable,
+  operations: readonly SyncOperation[],
+  result: UpsertResult,
+): void {
+  if (!result.answers) {
+    acknowledge(revisionsOf(table, operations));
+    return;
+  }
+
+  const byKey = new Map(result.answers.map((answer) => [answer.key, answer]));
+  const done: SyncOperation[] = [];
+  const turnedDown: (ReturnType<typeof revisionsOf>[number] & {
+    server: Record<string, unknown>;
+    version: number;
+  })[] = [];
+
+  for (const operation of operations) {
+    const answer = byKey.get(operation.rowId);
+    if (!answer) {
+      continue;
+    }
+
+    if (answer.status === 'conflict') {
+      turnedDown.push({
+        ...revisionsOf(table, [operation])[0],
+        server: answer.server ?? {},
+        version: answer.version,
+      });
+      continue;
+    }
+
+    done.push(operation);
+    rememberVersions(table, [{ rowId: operation.rowId, version: answer.version }], operation.owner);
+  }
+
+  acknowledge(revisionsOf(table, done));
+  markConflicts(turnedDown);
+}
+
+/** For tests: forget that the server lacked `sync_keyed`. */
+export function resetKeyedSupport(): void {
+  keyedMissing = false;
 }
 
 function revisionsOf(table: SyncTable, operations: readonly SyncOperation[]) {
@@ -130,10 +253,10 @@ export const useSync = create<SyncState>((set, get) => ({
           break;
         }
 
-        const whole = await upsert(group.table, group.operations);
+        const whole = await write(group.table, group.operations);
 
         if (!whole.error) {
-          acknowledge(revisionsOf(group.table, group.operations));
+          settle(group.table, group.operations, whole);
           set({ lastError: null });
           continue;
         }
@@ -160,10 +283,10 @@ export const useSync = create<SyncState>((set, get) => ({
             break;
           }
 
-          const one = await upsert(group.table, [operation]);
+          const one = await write(group.table, [operation]);
 
           if (!one.error) {
-            acknowledge(revisionsOf(group.table, [operation]));
+            settle(group.table, [operation], one);
             continue;
           }
 

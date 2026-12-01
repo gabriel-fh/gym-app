@@ -96,8 +96,52 @@ continuam sendo um risco, tratado pela tela de ajuda de bateria e pelo "Testar a
   `src/lib` para supabase, storage, notificações, datas e sincronização, `src/theme` para
   tokens, `src/strings` para todo o texto em pt-BR.
 - Offline primeiro: toda escrita de treino vai para o MMKV e para uma fila de sincronização.
-  IDs são UUID gerados no aparelho, o envio é upsert idempotente e conflito se resolve pelo
-  `updated_at` mais recente.
+  IDs são UUID gerados no aparelho e o envio é upsert idempotente. `updated_at` é a data da
+  última mudança, para leitura; não ordena escritas de aparelhos diferentes. A política de
+  conflito está na seção abaixo.
+
+## Conflito entre aparelhos
+
+Pesagem (`body_metrics`), contagem de hábito (`habit_logs`) e resultado de avaliação
+(`assessment_results`) são uma linha por chave natural (o dia; o hábito e o dia; a fase, a
+avaliação e o item), e dois aparelhos podem escrever a mesma chave longe um do outro.
+
+- Cada uma dessas linhas tem `version`, que só o servidor move: o gatilho `bump_version`
+  soma 1 a cada mudança real, venha de onde vier, e ignora a versão que o cliente mandar.
+  Uma escrita que não muda nada não move a versão.
+- O aparelho anota a versão de cada linha que lê e cada escrita leva a versão em que foi
+  feita (`base`), ou nulo quando o aparelho nunca viu linha para a chave. Duas edições da
+  mesma linha antes do envio ficam com a `base` da primeira.
+- O envio é pela RPC `sync_keyed`, que trava a linha e responde por linha: `applied` (gravou,
+  com a versão nova), `duplicate` (o servidor já tem exatamente esse valor, que é o caso de
+  um reenvio depois de perder a resposta) ou `conflict` (o servidor mudou desde a `base`,
+  com o valor que ele tem). Relógio do aparelho não entra na decisão.
+- Aplicada ou repetida, a escrita sai da fila e a versão fica anotada. Em conflito, ela fica
+  no aparelho, fora do caminho das outras, e a barra de sincronização pede a escolha:
+  ficar com este (reenvia sobre a versão atual do servidor) ou ficar com o outro (descarta a
+  edição e anota a versão). Tentar de novo não reenvia um conflito.
+- Estas tabelas não apagam linha: limpar o peso é gravar nulo, e isso é uma mudança como
+  outra qualquer.
+- Escritas que estavam na fila antes das versões existirem vão com `force` e gravam como
+  sempre gravaram.
+
+Convivência e janela:
+
+- Enquanto a migração `20261202120000_keyed_versions.sql` não está aplicada, o servidor não
+  tem `sync_keyed` (resposta `PGRST202`) e o app volta ao upsert simples, como antes. As
+  leituras pedem todas as colunas, então funcionam com e sem `version`.
+- Depois da migração, um app antigo ainda faz upsert direto. A escrita dele grava sem
+  checar versão, mas move a versão, então o próximo envio condicional de um app novo vê a
+  mudança e vira conflito em vez de sobrescrever.
+- Logo depois da migração, uma linha lida antes dela não tem versão anotada, e a primeira
+  edição dela pode virar conflito. É uma escolha a mais, não perda de dado.
+- Para fechar o caminho antigo, quando os dois aparelhos estiverem no app novo: revogar
+  `insert` e `update` diretos de `authenticated` nas três tabelas, deixando só a RPC. Até lá a
+  garantia vale para os apps novos.
+
+As outras tabelas da fila têm UUID gerado no aparelho, então uma linha nasce em um aparelho
+só. Desfazer uma série é marca final (`set_logs.deleted_at`): o servidor a mantém mesmo
+que um reenvio antigo chegue sem ela.
 - O dia de treino é um `local_date` calculado no fuso do aparelho, nunca derivado de UTC.
 - Programa é só leitura no app. Toda inserção de fase passa pelo contrato e por
   `import_program`.
