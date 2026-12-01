@@ -354,7 +354,12 @@ function writtenFor(
         seconds_max: pick('seconds_max'),
         rir_target: pick('rir_target'),
       }),
-      restSeconds: change?.rest_seconds ?? target.rest_seconds ?? null,
+      // A plan saved before rests were kept says nothing about them, which is not the
+      // same as a line with no rest: the screen then asks the catalog instead.
+      restSeconds:
+        target.rest_seconds === undefined
+          ? undefined
+          : (change?.rest_seconds ?? target.rest_seconds),
     };
   });
 }

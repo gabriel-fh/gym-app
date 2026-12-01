@@ -226,6 +226,29 @@ describe('buildToday', () => {
     expect(workoutOn(weekly, 'a', '2026-12-07')?.exercises[0]?.restSeconds).toBe(150);
   });
 
+  it('leaves the rest unknown on a plan saved before rests were kept', () => {
+    const target = {
+      sets: 3,
+      reps_min: 8,
+      reps_max: 8,
+      seconds_min: null,
+      seconds_max: null,
+      rir_target: null,
+    };
+    const saved: TodayPlan = {
+      ...plan,
+      workouts: [
+        {
+          ...workout('a', 'A'),
+          exercises: [{ id: 'a-1', name: 'Barra', imageUrl: null, prescription: '', target }],
+        },
+        workout('b', 'B'),
+      ],
+    };
+
+    expect(workoutOn(saved, 'a', '2026-11-30')?.exercises[0]?.restSeconds).toBeUndefined();
+  });
+
   it('keeps the written prescription of a plan saved before targets were kept', () => {
     expect(workoutOn(plan, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
       '5 séries · 3 reps',
