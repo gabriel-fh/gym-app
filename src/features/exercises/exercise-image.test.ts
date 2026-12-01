@@ -1,4 +1,13 @@
 import { act, renderHook } from '@testing-library/react-native';
+import {
+  forgetSignedUrls,
+  requestSignedUrl,
+  resetExerciseImages,
+  resumeExerciseImages,
+  signedUrlOf,
+  trackImageWork,
+  useExerciseImage,
+} from './exercise-image';
 
 const mockSign = jest.fn();
 
@@ -10,16 +19,6 @@ jest.mock('./media', () => ({
 jest.mock('@react-native-community/netinfo', () => ({
   useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
 }));
-
-import {
-  forgetSignedUrls,
-  requestSignedUrl,
-  resetExerciseImages,
-  resumeExerciseImages,
-  signedUrlOf,
-  trackImageWork,
-  useExerciseImage,
-} from './exercise-image';
 
 describe('signing exercise pictures', () => {
   beforeEach(() => {

@@ -1,5 +1,4 @@
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
-import { Image } from 'expo-image';
 import {
   createContext,
   useCallback,
@@ -12,9 +11,9 @@ import {
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 
-import { forgetAccount, profileKey } from '@/features/auth/forget';
-import { resetExerciseImages, resumeExerciseImages } from '@/features/exercises/exercise-image';
-import { forgetPrefetched } from '@/features/exercises/prefetch-images';
+import { profileKey } from '@/features/auth/forget';
+import { leaveAccount } from '@/features/auth/leave';
+import { finishOwedEmptying } from '@/features/exercises/image-cache';
 import { useSessionStore } from '@/features/session/store';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { storedSession, supabase } from '@/lib/supabase';
@@ -22,6 +21,9 @@ import { setQueueOwner } from '@/lib/sync-queue';
 import type { Tables } from '@/types/database';
 
 type Profile = Tables<'profiles'>;
+
+// Before any screen asks for a picture: one the last account left behind goes first.
+finishOwedEmptying();
 
 /**
  * The profile as last read, kept per account. Without it a start in flight mode would
@@ -51,7 +53,8 @@ type SessionState = {
   /** True until the stored session has been read, so no screen flashes first. */
   loading: boolean;
   refreshProfile: () => Promise<void>;
-  signOut: () => Promise<void>;
+  /** False when the account could not be left, and is still signed in. */
+  signOut: () => Promise<boolean>;
 };
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -188,26 +191,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       refreshProfile: () => loadProfile(session?.user.id),
-      signOut: async () => {
-        const leaving = session?.user.id;
-        // Image work stops before the account goes, so none starts in its name meanwhile.
-        const settled = resetExerciseImages();
-        forgetPrefetched();
-        try {
-          await supabase.auth.signOut();
-          forgetAccount(leaving);
-        } catch (error) {
-          resumeExerciseImages();
-          throw error;
-        }
-        // The disk cache keys pictures by path, my own photos included: the next account
-        // on this phone must not be shown them, even without signal. It is emptied once
-        // the old account's writes are done, and image work resumes only after that.
-        void settled
-          .then(() => Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]))
-          .catch(() => undefined)
-          .finally(resumeExerciseImages);
-      },
+      signOut: () => leaveAccount(session?.user.id),
     }),
     [session, profile, loading, loadProfile],
   );

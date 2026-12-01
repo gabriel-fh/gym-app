@@ -48,6 +48,7 @@ export const strings = {
     ruleCase: 'Uma maiúscula e uma minúscula',
     ruleDigit: 'Um número',
     signIn: 'Entrar',
+    signOutFailed: 'Não deu para sair da conta. Confira a conexão e tente de novo.',
     signUp: 'Criar conta',
     noAccount: 'Ainda não tenho conta',
     hasAccount: 'Já tenho conta',
