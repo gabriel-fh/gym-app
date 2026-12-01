@@ -27,6 +27,7 @@ jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
   setNotificationCategoryAsync: jest.fn(async () => null),
+  deleteNotificationChannelAsync: jest.fn(async () => null),
   AndroidImportance: { MAX: 5, DEFAULT: 3 },
   AndroidNotificationVisibility: { PUBLIC: 1, PRIVATE: 0 },
   SchedulableTriggerInputTypes: { DATE: 'date', TIME_INTERVAL: 'timeInterval' },
@@ -201,7 +202,14 @@ beforeEach(() => {
   mockNative.answers.length = 0;
   clearQueue();
   appStorage.remove('session.draft');
-  useSessionStore.setState({ draft: null, alarmFailed: false, ready: true, account: 'user-1' });
+  appStorage.remove('session.sound');
+  useSessionStore.setState({
+    draft: null,
+    sound: 'twoBeeps',
+    alarmFailed: false,
+    ready: true,
+    account: 'user-1',
+  });
   useSessionStore.getState().start(draft());
 });
 
@@ -704,5 +712,86 @@ describe('undoing a set', () => {
 
     expect(useSessionStore.getState().draft?.exercises[0].sets).toHaveLength(1);
     expect(readQueue()).toEqual(queued);
+  });
+});
+
+describe('the alarm button answers only its own rest', () => {
+  it('extends the rest it was booked for, once', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const rest = runningRest();
+    const origin = { sessionId: 'session-1', restId: rest.restId };
+
+    expect(await useSessionStore.getState().extend(30, 'se-a', origin)).toBe(true);
+    const extended = runningRest();
+    expect(extended.endsAt).toBeGreaterThan(rest.endsAt);
+
+    expect(await useSessionStore.getState().extend(30, 'se-a', origin)).toBe(false);
+    expect(runningRest().endsAt).toBe(extended.endsAt);
+  });
+
+  it('ignores an alarm of another workout', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const rest = runningRest();
+
+    const answered = await useSessionStore
+      .getState()
+      .extend(30, 'se-a', { sessionId: 'session-old', restId: rest.restId });
+
+    expect(answered).toBe(false);
+    expect(runningRest().endsAt).toBe(rest.endsAt);
+  });
+
+  it('still answers the rest that just ended, and no older one', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const first = runningRest().restId;
+    await useSessionStore.getState().stopRest();
+    await useSessionStore.getState().restFor('se-a');
+    const second = runningRest().restId;
+    await useSessionStore.getState().stopRest();
+
+    expect(
+      await useSessionStore
+        .getState()
+        .extend(30, 'se-a', { sessionId: 'session-1', restId: first }),
+    ).toBe(false);
+    expect(useSessionStore.getState().draft?.rest.status).toBe('idle');
+
+    expect(
+      await useSessionStore
+        .getState()
+        .extend(30, 'se-a', { sessionId: 'session-1', restId: second }),
+    ).toBe(true);
+    expect(runningRest().exerciseId).toBe('se-a');
+  });
+
+  it('answers the alarm that opened the app cold after the rest was saved as over', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const restId = runningRest().restId;
+    await useSessionStore.getState().stopRest();
+
+    useSessionStore.setState({ draft: null, ready: false, account: null });
+    await useSessionStore.getState().signedIn('user-1');
+
+    expect(useSessionStore.getState().draft?.rest).toEqual({ status: 'idle', lastRestId: restId });
+    expect(
+      await useSessionStore.getState().extend(30, 'se-a', { sessionId: 'session-1', restId }),
+    ).toBe(true);
+  });
+
+  it('books the alarm on the channel of the chosen sound, with its rest in the data', async () => {
+    await useSessionStore.getState().setSound('soft');
+    await useSessionStore.getState().restFor('se-a');
+
+    const rest = runningRest();
+    const request = mockNative.scheduled.get(`rest:session-1:${rest.restId}`);
+    expect(request?.trigger.channelId).toBe('rest-timer-soft');
+    expect(request?.content.data?.restId).toBe(rest.restId);
+    expect(appStorage.getString('session.sound')).toBe('"soft"');
+
+    await useSessionStore.getState().setSound('twoBeeps');
+    const moved = runningRest();
+    expect(moved.restId).not.toBe(rest.restId);
+    expect(alarms()).toEqual([`rest:session-1:${moved.restId}`]);
+    expect(mockNative.scheduled.get(alarms()[0])?.trigger.channelId).toBe('rest-timer-twoBeeps');
   });
 });

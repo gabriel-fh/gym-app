@@ -20,7 +20,25 @@ export function useRestEnds(): void {
       return;
     }
 
-    const id = setTimeout(elapse, Math.max(0, rest.endsAt - Date.now()));
+    const endsAt = rest.endsAt;
+    let id: ReturnType<typeof setTimeout>;
+
+    // A timer may wake a hair early. Ending then would find the rest still running and
+    // leave it on screen at zero, so it waits again for the rest of the gap.
+    const arm = () => {
+      id = setTimeout(
+        () => {
+          if (Date.now() < endsAt) {
+            arm();
+            return;
+          }
+          elapse();
+        },
+        Math.max(0, endsAt - Date.now()),
+      );
+    };
+
+    arm();
     const app = AppState.addEventListener('change', (status) => {
       if (status === 'active') {
         elapse();

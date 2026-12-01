@@ -6,7 +6,7 @@ import { z } from 'zod';
  * the session draft without a cycle.
  */
 export const restStateSchema = z.union([
-  z.object({ status: z.literal('idle') }),
+  z.object({ status: z.literal('idle'), lastRestId: z.string().optional() }),
   z.object({
     status: z.literal('running'),
     endsAt: z.number(),

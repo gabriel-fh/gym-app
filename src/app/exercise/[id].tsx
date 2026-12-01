@@ -22,9 +22,11 @@ import { queueIssue } from '@/features/issues/persist';
 import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
+import { RestPanel } from '@/features/session/rest-panel';
 import { RestRow } from '@/features/session/rest-row';
 import { SetSheet } from '@/features/session/set-sheet';
 import { useSessionStore } from '@/features/session/store';
+import { REST_EXTEND_SECONDS } from '@/lib/notifications';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -133,6 +135,14 @@ export default function ExerciseScreen() {
   const unit = byTime ? strings.session.seconds : strings.session.reps;
   const upcoming = nextSet(exercise);
   const rest = exercise.target.restSeconds ?? 0;
+  // While this exercise rests, the panel at the foot holds the count; the row above goes
+  // back to what the phase asks for, so the screen never shows the number twice.
+  const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
+  const setLabel = exercise.target.sets
+    ? strings.session.setOf
+        .replace('%s', String(upcoming.setNumber))
+        .replace('%s', String(exercise.target.sets))
+    : strings.session.setOpen.replace('%s', String(upcoming.setNumber));
 
   const log = () => {
     const now = Date.now();
@@ -207,8 +217,14 @@ export default function ExerciseScreen() {
   const askSkip = () => {
     Alert.alert(exercise.name, strings.session.skipReason, [
       { text: strings.common.cancel, style: 'cancel' },
-      { text: 'Dor', onPress: () => void store.skip(exercise.id, 'Dor') },
-      { text: 'Sem tempo', onPress: () => void store.skip(exercise.id, 'Sem tempo') },
+      {
+        text: strings.session.skipPain,
+        onPress: () => void store.skip(exercise.id, strings.session.skipPain),
+      },
+      {
+        text: strings.session.skipNoTime,
+        onPress: () => void store.skip(exercise.id, strings.session.skipNoTime),
+      },
       { text: strings.session.skip, onPress: () => void store.skip(exercise.id, null) },
     ]);
   };
@@ -294,7 +310,7 @@ export default function ExerciseScreen() {
             {rest > 0 ? (
               <RestRow
                 plannedSeconds={rest}
-                rest={draft.rest}
+                rest={resting ? { status: 'idle' } : draft.rest}
                 exerciseId={exercise.id}
                 onStart={() => void store.restFor(exercise.id)}
                 onStop={() => void store.stopRest()}
@@ -458,14 +474,17 @@ export default function ExerciseScreen() {
             icon="undo"
             onPress={() => store.resume(exercise.id)}
           />
+        ) : resting ? (
+          <RestPanel
+            rest={draft.rest}
+            next={exercise.status === 'done' ? null : setLabel}
+            onExtend={() => void store.extend(REST_EXTEND_SECONDS, exercise.id)}
+            onSkip={() => void store.stopRest()}
+          />
         ) : (
           <>
             <Caption className="text-center">
-              {exercise.target.sets
-                ? strings.session.setOf
-                    .replace('%s', String(upcoming.setNumber))
-                    .replace('%s', String(exercise.target.sets))
-                : strings.session.setOpen.replace('%s', String(upcoming.setNumber))}
+              {setLabel}
               {exercise.perSide
                 ? ` · ${upcoming.side === 'left' ? strings.session.left : strings.session.right}`
                 : ''}

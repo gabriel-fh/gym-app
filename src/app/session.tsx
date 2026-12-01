@@ -12,10 +12,12 @@ import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { useNoteBug } from '@/features/bugs/use-note-bug';
 import { queueIssue } from '@/features/issues/persist';
-import { isSessionComplete, progress } from '@/features/session/actions';
+import { currentExercise, isSessionComplete, nextSet, progress } from '@/features/session/actions';
 import { ExerciseBlock } from '@/features/session/exercise-block';
 import { FinishSheet } from '@/features/session/finish-sheet';
+import { RestPanel } from '@/features/session/rest-panel';
 import { formatClock, formatMinutes } from '@/lib/duration';
+import { REST_EXTEND_SECONDS } from '@/lib/notifications';
 import { useSessionStore } from '@/features/session/store';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -94,6 +96,20 @@ export default function SessionScreen() {
   }
 
   const counts = progress(draft);
+  // The rest running, wherever it started, stands at the top of the list in the large
+  // count; the blocks below show only what each one asks for.
+  const restOwner = draft.rest.status === 'running' ? draft.rest.exerciseId : null;
+  const resting = draft.rest.status === 'running';
+  const restingExercise = restOwner
+    ? (draft.exercises.find((entry) => entry.id === restOwner) ?? null)
+    : null;
+  const upcoming = restingExercise?.status === 'pending' ? restingExercise : currentExercise(draft);
+  const restingNext =
+    upcoming && upcoming.status === 'pending'
+      ? `${upcoming.name}, ${strings.session.setOpen
+          .replace('%s', String(nextSet(upcoming).setNumber))
+          .toLowerCase()}`
+      : null;
   const complete = isSessionComplete(draft);
   // Read when the sheet opens, not on every render: the clock is not a pure value.
   const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} · ${formatMinutes(minutes)}`;
@@ -150,6 +166,18 @@ export default function SessionScreen() {
         contentContainerStyle={{ paddingBottom: 20 }}
       >
         <View className="gap-3 px-5">
+          {resting ? (
+            <View className="rounded-lg bg-surface p-5">
+              <RestPanel
+                rest={draft.rest}
+                next={restingNext}
+                onExtend={() => void store.extend(REST_EXTEND_SECONDS, restingExercise?.id ?? null)}
+                onSkip={() => void store.stopRest()}
+                quiet
+              />
+            </View>
+          ) : null}
+
           {!draft.warmupDone && draft.warmup.length > 0 ? (
             <Warmup lines={draft.warmup} onDone={store.finishWarmup} />
           ) : null}
@@ -169,7 +197,7 @@ export default function SessionScreen() {
                   ? store.resume(exercise.id)
                   : void store.markDone(exercise.id)
               }
-              rest={draft.rest}
+              rest={resting ? { status: 'idle' } : draft.rest}
               onStartRest={() => void store.restFor(exercise.id)}
               onStopRest={() => void store.stopRest()}
             />

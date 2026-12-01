@@ -12,7 +12,12 @@ import { Platform } from 'react-native';
 import { strings } from '@/strings';
 import { brand } from '@/theme/tokens';
 
-export const REST_CHANNEL_ID = 'rest-timer';
+/**
+ * The channel the first builds used for every rest alarm. Android fixes a channel's sound
+ * the first time it is created, so a choice made later never reached it; each sound now
+ * has a channel of its own, and this one is only recognized, to be swept.
+ */
+const LEGACY_REST_CHANNEL_ID = 'rest-timer';
 
 /** Category identifiers cannot carry `:` or `-`, or the actions never show up. */
 export const REST_CATEGORY_ID = 'rest_timer';
@@ -25,6 +30,19 @@ export const REST_SOUNDS = {
 } as const;
 
 export type RestSound = keyof typeof REST_SOUNDS;
+
+export function restChannelId(sound: RestSound): string {
+  return `${LEGACY_REST_CHANNEL_ID}-${sound}`;
+}
+
+const SOUND_NAMES: Record<RestSound, string> = {
+  twoBeeps: strings.settings.restSoundTwoBeeps,
+  soft: strings.settings.restSoundSoft,
+};
+
+function isRestChannel(channelId: string | undefined): boolean {
+  return channelId !== undefined && channelId.startsWith(LEGACY_REST_CHANNEL_ID);
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -44,8 +62,8 @@ export async function ensureRestChannel(sound: RestSound = 'twoBeeps'): Promise<
     return;
   }
 
-  await Notifications.setNotificationChannelAsync(REST_CHANNEL_ID, {
-    name: strings.notifications.restChannel,
+  await Notifications.setNotificationChannelAsync(restChannelId(sound), {
+    name: `${strings.notifications.restChannel}: ${SOUND_NAMES[sound]}`,
     description: strings.notifications.restChannelDescription,
     importance: AndroidImportance.MAX,
     sound: REST_SOUNDS[sound],
@@ -54,7 +72,18 @@ export async function ensureRestChannel(sound: RestSound = 'twoBeeps'): Promise<
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
     lightColor: brand.ember,
   });
+
+  if (!legacySwept) {
+    legacySwept = true;
+    try {
+      await Notifications.deleteNotificationChannelAsync(LEGACY_REST_CHANNEL_ID);
+    } catch {
+      // Already gone, or never made on this phone.
+    }
+  }
 }
+
+let legacySwept = false;
 
 /**
  * The one button the alarm carries: thirty seconds more, for the set that is not
@@ -66,6 +95,20 @@ export async function ensureRestCategory(): Promise<void> {
   await Notifications.setNotificationCategoryAsync(REST_CATEGORY_ID, [
     { identifier: REST_EXTEND_ACTION, buttonTitle: strings.notifications.restExtend },
   ]);
+}
+
+/**
+ * Android lets one channel be silenced while the app's others stay on. The rest alarm
+ * rings on the channel of its sound, so that channel is the one asked about.
+ */
+export async function isRestChannelMuted(sound: RestSound): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+
+  const channel = await Notifications.getNotificationChannelAsync(restChannelId(sound));
+  // Silent counts too: the notice still lands, but nothing rings with the phone in a pocket.
+  return channel !== null && channel.importance < AndroidImportance.DEFAULT;
 }
 
 export async function getNotificationPermission(): Promise<boolean> {
@@ -143,7 +186,7 @@ export async function scheduleAlarm({
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: at,
-      channelId: REST_CHANNEL_ID,
+      channelId: restChannelId(sound),
       // setAlarmClock, so battery optimization cannot defer it.
       delivery: 'alarmClock',
     },
@@ -171,7 +214,7 @@ function isRestAlarm(request: Notifications.NotificationRequest): boolean {
   if (request.content.categoryIdentifier === REST_CATEGORY_ID) return true;
 
   const trigger = request.trigger as { channelId?: string } | null;
-  return trigger?.channelId === REST_CHANNEL_ID && request.content.data?.kind !== 'test';
+  return isRestChannel(trigger?.channelId) && request.content.data?.kind !== 'test';
 }
 
 /**
@@ -246,8 +289,9 @@ export async function ensureProgramChannel(): Promise<void> {
 }
 
 /** Everything this app ever posts, so Android has the channels before the first ask. */
-export async function ensureChannels(sound: RestSound = 'twoBeeps'): Promise<void> {
-  await ensureRestChannel(sound);
+export async function ensureChannels(): Promise<void> {
+  await ensureRestChannel('twoBeeps');
+  await ensureRestChannel('soft');
   await ensureReminderChannel();
   await ensureProgramChannel();
 }

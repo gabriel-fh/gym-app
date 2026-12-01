@@ -1,4 +1,5 @@
 import { randomUUID } from 'expo-crypto';
+import { z } from 'zod';
 import { create } from 'zustand';
 
 import {
@@ -36,9 +37,17 @@ import {
 } from './actions';
 import { sessionDraftSchema, type SessionDraft } from './model';
 import { queueAll, queueUndoneSet, type CheckIn, type FinishStatus } from './persist';
-import { isClockImplausible, read as readRest } from './rest-timer';
+import { isClockImplausible, read as readRest, skipRest } from './rest-timer';
 
 const DRAFT_KEY = 'session.draft';
+const SOUND_KEY = 'session.sound';
+
+const soundSchema = z.enum(['twoBeeps', 'soft']);
+
+/** The sound of the workout on the phone survives the process, like the workout does. */
+function readSound(): RestSound {
+  return readJson(appStorage, SOUND_KEY, soundSchema) ?? 'twoBeeps';
+}
 
 /**
  * The workout in progress. It lives in MMKV before it lives anywhere else, so the app
@@ -58,8 +67,13 @@ function read(): SessionDraft | null {
   // whose end has passed is simply over: the alarm has already rung for it.
   const now = Date.now();
 
-  if (isClockImplausible(draft.rest, now) || readRest(draft.rest, now).done) {
-    return { ...draft, rest: { status: 'idle' } };
+  // An idle rest is kept as it is, with the generation that just ended: the alarm's
+  // button may be what opened the app, and it is answered against that generation.
+  if (
+    draft.rest.status === 'running' &&
+    (isClockImplausible(draft.rest, now) || readRest(draft.rest, now).done)
+  ) {
+    return { ...draft, rest: skipRest(draft.rest) };
   }
 
   // A rest saved by a build before generations booked its alarm under a random id. It
@@ -198,7 +212,7 @@ function write(draft: SessionDraft | null): void {
 
 type State = {
   draft: SessionDraft | null;
-  /** The sound the rest alarm uses, handed in from settings when the session starts. */
+  /** The sound the rest alarm uses, from settings, kept on the phone with the workout. */
   sound: RestSound;
   /** The last rest could not book its alarm. The clock still counts; the lock screen will not ring. */
   alarmFailed: boolean;
@@ -239,7 +253,13 @@ type Actions = {
    * Buys more rest from now, which is what the alarm's own button does. The rest it
    * belonged to has usually just ended, so this starts a new one when none is running.
    */
-  extend: (seconds: number, exerciseId: string | null) => Promise<void>;
+  extend: (
+    seconds: number,
+    exerciseId: string | null,
+    origin?: { sessionId: string; restId: string },
+  ) => Promise<boolean>;
+  /** The sound changed in settings: the alarm owed is booked again on the new one. */
+  setSound: (sound: RestSound) => Promise<void>;
   /** The rest reached its end. It does not keep counting: it is over. */
   elapse: () => void;
   stopRest: () => Promise<void>;
@@ -294,6 +314,7 @@ function scheduleRest(
     data: {
       ...(upcoming ? { exerciseId: upcoming.id } : {}),
       sessionId: draft.id,
+      ...(draft.rest.status === 'running' ? { restId: draft.rest.restId } : {}),
       endsAt,
     },
   });
@@ -396,7 +417,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
 
   return {
     draft: null,
-    sound: 'twoBeeps',
+    sound: readSound(),
     alarmFailed: false,
     ready: false,
     account: null,
@@ -408,6 +429,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
         return false;
       }
 
+      writeJson(appStorage, SOUND_KEY, sound);
       set({ sound, alarmFailed: false });
       commit(draft, true);
       return true;
@@ -544,9 +566,20 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       await settle();
     },
 
-    extend: async (seconds, exerciseId) => {
+    extend: async (seconds, exerciseId, origin) => {
       const draft = get().draft;
-      if (!draft) return;
+      if (!draft) return false;
+
+      // An alarm's button speaks for one rest of one workout. Pressed for another, or a
+      // second time for the same one, it is an answer to a question nobody is asking.
+      if (origin) {
+        const rest = draft.rest;
+        const current = rest.status === 'running' ? rest.restId : rest.lastRestId;
+
+        if (origin.sessionId !== draft.id || !origin.restId || origin.restId !== current) {
+          return false;
+        }
+      }
 
       const next =
         draft.rest.status === 'running'
@@ -554,6 +587,19 @@ export const useSessionStore = create<State & Actions>((set, get) => {
           : beginRest(draft, seconds, Date.now(), null, exerciseId ?? null, nextRestId());
 
       begin(next, false);
+      await settle();
+      return true;
+    },
+
+    setSound: async (sound) => {
+      writeJson(appStorage, SOUND_KEY, sound);
+      set({ sound });
+
+      const draft = get().draft;
+      if (!draft || draft.rest.status !== 'running') return;
+
+      // The alarm already booked rings on the old channel; a new generation books it anew.
+      begin(regenerated(draft), false);
       await settle();
     },
 

@@ -250,7 +250,7 @@ export function stretchRest(draft: SessionDraft, seconds: number, now: number): 
 }
 
 export function endRest(draft: SessionDraft): SessionDraft {
-  return withRest(draft, skipRest());
+  return withRest(draft, skipRest(draft.rest));
 }
 
 export function markWarmupDone(draft: SessionDraft): SessionDraft {
