@@ -6,6 +6,7 @@ import { Back } from '@/components/ui/back';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { AssessmentSkeleton } from '@/features/assessment/assessment-skeleton';
 import { queueResult } from '@/features/assessment/persist';
 import { useAssessment, type AssessmentItem } from '@/features/assessment/use-assessment';
 import { formatClock, formatMinutes } from '@/lib/duration';
@@ -168,25 +169,29 @@ export default function AssessmentScreen() {
           : undefined
       }
     >
-      <Caption>{strings.assessment.hint}</Caption>
+      {assessment.isLoading && !data ? <AssessmentSkeleton /> : null}
 
-      <View className="gap-1 rounded-lg bg-surface px-4 py-2">
-        {(data?.items ?? []).map((item) => (
-          <Row
-            key={item.key}
-            item={item}
-            value={shown(item)}
-            onChange={(text) => {
-              setDraft((current) => ({ ...current, [item.key]: text }));
-              setBases((current) =>
-                item.key in current ? current : { ...current, [item.key]: item.version },
-              );
-              commit(item, text);
-            }}
-            onCommit={() => commit(item)}
-          />
-        ))}
-      </View>
+      {data ? <Caption>{strings.assessment.hint}</Caption> : null}
+
+      {data ? (
+        <View className="gap-1 rounded-lg bg-surface px-4 py-2">
+          {(data?.items ?? []).map((item) => (
+            <Row
+              key={item.key}
+              item={item}
+              value={shown(item)}
+              onChange={(text) => {
+                setDraft((current) => ({ ...current, [item.key]: text }));
+                setBases((current) =>
+                  item.key in current ? current : { ...current, [item.key]: item.version },
+                );
+                commit(item, text);
+              }}
+              onCommit={() => commit(item)}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {data?.rules ? (
         <View className="gap-2">

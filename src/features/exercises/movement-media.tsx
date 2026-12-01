@@ -1,8 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { useThemeColors } from '@/theme';
 
 import { useExerciseImage } from './exercise-image';
@@ -36,7 +37,15 @@ export function MovementMedia({
   label,
 }: Props) {
   const colors = useThemeColors();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
+  const image = useRef<Image>(null);
+
+  // autoplay is read only when the file loads, so one already playing is told directly.
+  useEffect(() => {
+    void (reduceMotion ? image.current?.stopAnimating() : image.current?.startAnimating())?.catch(
+      () => undefined,
+    );
+  }, [reduceMotion]);
   const animation = useExerciseImage(animationPath);
   const still = useExerciseImage(imagePath, imageUrl);
 
@@ -59,6 +68,7 @@ export function MovementMedia({
       className="w-full"
     >
       <Image
+        ref={image}
         source={shown.image.source}
         recyclingKey={shown.image.source.cacheKey ?? shown.image.source.uri}
         accessibilityLabel={label}

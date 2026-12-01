@@ -8,6 +8,7 @@ import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
 import { ExerciseRow } from '@/features/today/exercise-row';
 import { usePlan, workoutOn } from '@/features/today/use-today';
+import { WorkoutSkeleton } from '@/features/today/workout-skeleton';
 import { formatMinutes } from '@/lib/duration';
 import { localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
@@ -27,7 +28,7 @@ export default function WorkoutPreviewScreen() {
   if (!workout) {
     return (
       <Screen title={strings.today.weekWorkouts} above={<Back />}>
-        {plan.isLoading ? null : <Muted>{strings.today.previewMissing}</Muted>}
+        {plan.isLoading ? <WorkoutSkeleton /> : <Muted>{strings.today.previewMissing}</Muted>}
       </Screen>
     );
   }

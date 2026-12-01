@@ -22,6 +22,7 @@ import { useSync } from '@/lib/sync';
 import { formatMinutes } from '@/lib/duration';
 import { recordError } from '@/lib/error-reporting';
 import { addDays, daysBetween, fromLocalDate, localDateToday } from '@/lib/local-date';
+import { PhaseSkeleton } from '@/features/phase/phase-skeleton';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -528,12 +529,7 @@ export default function PhaseScreen() {
 
   return (
     <Screen title={data?.name ?? strings.phase.title} subtitle={range} above={<Back />}>
-      {phase.isLoading && !data ? (
-        <View className="gap-6">
-          <View className="h-24 rounded-lg bg-surface" />
-          <View className="h-56 rounded-lg bg-surface" />
-        </View>
-      ) : null}
+      {phase.isLoading && !data ? <PhaseSkeleton /> : null}
 
       {data ? (
         <>

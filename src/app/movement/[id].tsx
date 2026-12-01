@@ -11,6 +11,7 @@ import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typogr
 import { useSession } from '@/features/auth/session-provider';
 import { useExerciseImage } from '@/features/exercises/exercise-image';
 import { MovementMedia } from '@/features/exercises/movement-media';
+import { MovementSkeleton } from '@/features/exercises/movement-skeleton';
 import { restShown } from '@/features/exercises/rest-shown';
 import { useMovement } from '@/features/exercises/use-movement';
 import { usePlan, workoutOn } from '@/features/today/use-today';
@@ -120,7 +121,14 @@ export default function MovementScreen() {
     return (
       <View className="flex-1 bg-background px-5" style={{ paddingTop: insets.top + 6 }}>
         {back}
-        {movement.isError ? <Muted className="pt-6">{strings.movement.missing}</Muted> : null}
+        {/* Either source may still bring the movement: the plan knows it from the workout. */}
+        {movement.isLoading || (workout && plan.isLoading) ? (
+          <View className="pt-6">
+            <MovementSkeleton headerHeight={HEADER_IMAGE_HEIGHT * 0.7} />
+          </View>
+        ) : (
+          <Muted className="pt-6">{strings.movement.missing}</Muted>
+        )}
       </View>
     );
   }
@@ -169,7 +177,12 @@ export default function MovementScreen() {
                   {rest ? <Fact label={strings.movement.rest} value={formatClock(rest)} /> : null}
                 </View>
               ) : null}
-              {equipment ? <Fact label={strings.movement.equipment} value={equipment} /> : null}
+              {/* In a row like the two above: a flex-1 card alone in a column can collapse. */}
+              {equipment ? (
+                <View className="flex-row">
+                  <Fact label={strings.movement.equipment} value={equipment} />
+                </View>
+              ) : null}
             </View>
           ) : null}
 
