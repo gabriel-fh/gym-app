@@ -91,6 +91,17 @@ export function Screen({
         </View>
       )}
 
+      {/* Content scrolls up under the status bar; without a ground behind the clock, the
+          clock sits on top of whatever card is passing. A band, when there is one, is that
+          ground already. */}
+      {scroll && !(inTabs && banded) ? (
+        <View
+          pointerEvents="none"
+          className="absolute left-0 right-0 top-0 bg-background"
+          style={{ height: insets.top }}
+        />
+      ) : null}
+
       {footer ? (
         <Animated.View className="gap-2 bg-background px-5 pt-3" style={footerBottom}>
           {footer}

@@ -56,6 +56,17 @@ export function calendarWeek(value: LocalDate): LocalDate[] {
   return Array.from({ length: 7 }, (_, index) => addDays(sunday, index));
 }
 
+/**
+ * The seven days of the phase's own week that holds this date. A phase counts its weeks
+ * from the day it starts, so "Semana 2" is days 8 to 14 of the phase, whatever weekday
+ * that is. A date before the start falls in the first week.
+ */
+export function phaseWeek(startsOn: LocalDate, value: LocalDate): LocalDate[] {
+  const elapsed = Math.max(0, daysBetween(startsOn, value));
+  const first = addDays(startsOn, Math.floor(elapsed / 7) * 7);
+  return Array.from({ length: 7 }, (_, index) => addDays(first, index));
+}
+
 /** The day of the month, for a calendar cell. */
 export function dayOfMonth(value: LocalDate): number {
   return Number(value.slice(8, 10));

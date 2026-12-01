@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { dayOfMonth, isoWeekday, type LocalDate } from '@/lib/local-date';
+import { strings } from '@/strings';
 import { typeScale } from '@/theme/tokens';
 
 import { Caption } from './typography';
@@ -10,6 +11,16 @@ export type DayState = 'done' | 'today' | 'planned' | 'rest' | 'missed';
 export type DayCell = {
   date: LocalDate;
   state: DayState;
+  /** The letter of the workout the day asks for, so the strip says what each day is. */
+  code: string | null;
+};
+
+const SPOKEN: Record<DayState, string> = {
+  done: strings.today.dayDone,
+  today: strings.today.dayToday,
+  planned: '',
+  rest: strings.today.dayRest,
+  missed: strings.today.dayMissed,
 };
 
 type Props = {
@@ -60,7 +71,13 @@ export function DayStrip({ days }: Props) {
             <Caption>{WEEKDAY_INITIAL[weekday - 1]}</Caption>
 
             <View
-              accessibilityLabel={`Dia ${dayOfMonth(day.date)}`}
+              accessibilityLabel={[
+                strings.today.dayLabel.replace('%s', String(dayOfMonth(day.date))),
+                day.code ? strings.today.dayWorkout.replace('%s', day.code) : null,
+                SPOKEN[day.state] || null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
               className={`h-10 w-10 items-center justify-center rounded-full ${CELL[day.state]}`}
             >
               <Text
@@ -70,6 +87,14 @@ export function DayStrip({ days }: Props) {
                 {dayOfMonth(day.date)}
               </Text>
             </View>
+
+            {/* Same height on every day, letter or not, so the row never steps. */}
+            <Caption
+              style={{ fontVariant: ['tabular-nums'] }}
+              className={day.state === 'missed' ? 'text-text' : ''}
+            >
+              {day.code ?? ' '}
+            </Caption>
           </View>
         );
       })}

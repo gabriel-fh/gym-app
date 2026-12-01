@@ -28,7 +28,7 @@ import { parseSettings } from '@/features/settings/settings';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
-import { daysBetween, fromLocalDate } from '@/lib/local-date';
+import { addDays, daysBetween, fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -70,11 +70,20 @@ function meta(minutes: number | null, count: number): string {
  * One workout of the week, in the carousel. The day's workout wears the ember letter
  * and the others a quiet tile, so the eye finds today without reading.
  */
+function openWorkout(id: string) {
+  router.push({ pathname: '/workout/[id]', params: { id } });
+}
+
 function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: boolean }) {
   return (
-    <View
-      className="w-52 gap-3 rounded-lg bg-surface p-4"
-      accessibilityLabel={`Treino ${workout.code}, ${workout.name}`}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.today.openWorkout.replace(
+        '%s',
+        `${workout.code}, ${workout.name}`,
+      )}
+      onPress={() => openWorkout(workout.id)}
+      className="w-52 gap-3 rounded-lg bg-surface p-4 active:opacity-70"
     >
       <WorkoutBadge code={workout.code} size={34} today={isToday} />
 
@@ -83,8 +92,17 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
       </Body>
 
       <Caption>{meta(workout.estimatedMinutes, workout.exerciseCount)}</Caption>
-    </View>
+    </Pressable>
   );
+}
+
+/** "amanhã", or the weekday and date when it is further out. */
+function whenNext(date: string, today: string): string {
+  if (date === addDays(today, 1)) {
+    return strings.today.tomorrow;
+  }
+
+  return format(fromLocalDate(date), 'EEEE, d/MM', { locale: ptBR });
 }
 
 export default function TodayScreen() {
@@ -116,26 +134,23 @@ export default function TodayScreen() {
     }
   }, [userId, weekIds, offline]);
 
+  // What each day of the week asked for and what came of it. A day outside the phase was
+  // never owed, so it is not a missed one; a day trained is trained, whatever it asked.
   const days: DayCell[] =
     data?.week.map((day) => {
-      // A day before the phase opens was never owed, so it is not a missed one.
-      const inPhase = data.program ? day.date >= data.program.starts_on : false;
+      const state: DayCell['state'] =
+        day.date === data.localDate
+          ? 'today'
+          : day.done
+            ? 'done'
+            : !day.inPhase || day.kind !== 'workout'
+              ? 'rest'
+              : day.date < data.localDate
+                ? 'missed'
+                : 'planned';
 
-      if (day.date === data.localDate) {
-        return { date: day.date, state: 'today' as const };
-      }
-
-      if (!inPhase || day.kind === 'rest') {
-        return { date: day.date, state: 'rest' as const };
-      }
-
-      return {
-        date: day.date,
-        state: day.date < data.localDate ? ('missed' as const) : ('planned' as const),
-      };
+      return { date: day.date, state, code: day.code };
     }) ?? [];
-
-  const trainingDays = data?.week.filter((day) => day.kind === 'workout').length ?? 0;
 
   const untilStart =
     data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
@@ -289,7 +304,7 @@ export default function TodayScreen() {
               <Caption style={{ fontVariant: ['tabular-nums'] }}>
                 {strings.today.weekCount
                   .replace('%s', String(data.weekDone))
-                  .replace('%s', String(trainingDays))}
+                  .replace('%s', String(data.weekPlanned))}
               </Caption>
             </Pressable>
 
@@ -376,19 +391,62 @@ export default function TodayScreen() {
                   </View>
                 </Pressable>
               ) : (
-                <View className="flex-row items-center gap-4">
-                  <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} />
-                  <View className="flex-1 gap-0.5">
-                    <Headline>{data.item?.title ?? strings.today.restDay}</Headline>
-                    {data.item?.notes ? <Caption>{data.item.notes}</Caption> : null}
+                <>
+                  <View className="flex-row items-center gap-4">
+                    <IconBadge name={KIND_ICON[data.item?.kind ?? 'rest']} size={46} />
+                    <View className="flex-1 gap-0.5">
+                      <Headline>{data.item?.title ?? strings.today.restDay}</Headline>
+                      {data.item?.notes ? <Caption>{data.item.notes}</Caption> : null}
+                    </View>
                   </View>
-                </View>
+
+                  {/* A day off still says what comes next, and opens it. */}
+                  {data.next ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={strings.today.openWorkout.replace(
+                        '%s',
+                        `${data.next.workout.code}, ${data.next.workout.name}`,
+                      )}
+                      onPress={() => data.next && openWorkout(data.next.workout.id)}
+                      className="gap-3 rounded-md bg-surface-muted p-4 active:opacity-70"
+                    >
+                      <Caption>
+                        {strings.today.next.replace('%s', whenNext(data.next.date, data.localDate))}
+                      </Caption>
+                      <View className="flex-row items-center gap-3.5">
+                        <WorkoutBadge code={data.next.workout.code} size={38} />
+                        <View className="flex-1 gap-0.5">
+                          <Body className="font-medium" numberOfLines={2}>
+                            {data.next.workout.name}
+                          </Body>
+                          <Caption>
+                            {meta(
+                              data.next.workout.estimatedMinutes,
+                              data.next.workout.exerciseCount,
+                            )}
+                          </Caption>
+                        </View>
+                        <MaterialCommunityIcons
+                          name="chevron-right"
+                          size={22}
+                          color={colors.textMuted}
+                        />
+                      </View>
+                    </Pressable>
+                  ) : null}
+                </>
               )}
             </Card>
           </Animated.View>
 
           <Animated.View entering={enter(3)}>
-            <View className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={strings.phase.open}
+              onPress={() => router.push('/phase')}
+              className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4 active:opacity-70"
+            >
               <View className="flex-1 flex-row items-center gap-3">
                 <MaterialCommunityIcons name="flag-outline" size={18} color={colors.textMuted} />
                 <Body className="flex-1" numberOfLines={1}>
@@ -405,7 +463,9 @@ export default function TodayScreen() {
                   data.started,
                 )}
               </Text>
-            </View>
+
+              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+            </Pressable>
           </Animated.View>
         </>
       )}

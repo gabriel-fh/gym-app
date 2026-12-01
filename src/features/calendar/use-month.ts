@@ -196,7 +196,10 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
       return {
         anchor,
         days,
-        done: inMonth.filter((day) => day.outcome === 'done' || day.outcome === 'partial').length,
+        // A workout on a rest day is extra: the count is of the days the phase asked for.
+        done: inMonth.filter(
+          (day) => day.kind === 'workout' && (day.outcome === 'done' || day.outcome === 'partial'),
+        ).length,
         planned: inMonth.filter((day) => day.kind === 'workout').length,
       };
     },

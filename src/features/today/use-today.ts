@@ -3,7 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { resolveImagePaths, signExerciseImages } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
 import { entryOn, phaseForToday } from '@/features/phase/schedule';
-import { calendarWeek, daysBetween, localDateToday, type LocalDate } from '@/lib/local-date';
+import {
+  addDays,
+  calendarWeek,
+  daysBetween,
+  localDateToday,
+  phaseWeek,
+  type LocalDate,
+} from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums, Tables } from '@/types/database';
 
@@ -41,6 +48,10 @@ export type WeekDay = {
   kind: Enums<'day_kind'>;
   /** The letter of the workout that falls on this day, when one does. */
   code: string | null;
+  /** A workout was finished on this day, whole or in part. */
+  done: boolean;
+  /** The day is one of the phase's: outside it nothing was owed. */
+  inPhase: boolean;
 };
 
 /** A workout of the phase, with the days of the week it lands on. */
@@ -52,19 +63,33 @@ export type WeekWorkout = {
   estimatedMinutes: number | null;
   exerciseCount: number;
   weekdays: number[];
+  exercises: PlannedExercise[];
+};
+
+/** The next day that asks for a workout, for a day that asks for none. */
+export type NextWorkout = {
+  date: LocalDate;
+  workout: WeekWorkout;
 };
 
 export type Today = {
   localDate: LocalDate;
   program: Program | null;
-  /** The seven dates of this week with what the phase asks of each. */
+  /**
+   * The seven dates of the phase's week in force with what the phase asks of each. The
+   * week runs from the weekday the phase started on, so it matches "Semana N".
+   */
   week: WeekDay[];
   /** The workouts this week runs, in the order of the phase. */
   weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
-  /** Days of this calendar week with a workout finished, whole or in part. */
+  /** Workout days of this week with a workout finished on them, whole or in part. */
   weekDone: number;
+  /** Days of this week, inside the phase, that ask for a workout. */
+  weekPlanned: number;
+  /** What comes next when today asks for no workout. */
+  next: NextWorkout | null;
   daysLeft: number | null;
   started: boolean;
   /** False before the first day of the phase and after its last: nothing is owed then. */
@@ -229,19 +254,29 @@ async function fetchPlan(): Promise<TodayPlan> {
   };
 }
 
+/** How far ahead a rest day looks for the next workout. */
+const NEXT_LOOKAHEAD_DAYS = 14;
+
 /** What the plan asks of one date. Pure, so any day can be read from the same saved plan. */
 export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
   const program = phaseForToday(plan.programs, localDate);
-  const dates = calendarWeek(localDate);
 
   if (!program) {
     return {
       localDate,
       program: null,
-      week: dates.map((date) => ({ date, kind: 'rest', code: null })),
+      week: calendarWeek(localDate).map((date) => ({
+        date,
+        kind: 'rest',
+        code: null,
+        done: false,
+        inPhase: false,
+      })),
       weekWorkouts: [],
       weekNumber: null,
       weekDone: 0,
+      weekPlanned: 0,
+      next: null,
       daysLeft: null,
       started: false,
       inPhase: false,
@@ -255,33 +290,36 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
     ? weekInForce({ elapsedDays: elapsed, weeks: program.weeks, weekOffset: program.week_offset })
     : null;
   const inPhase = started && localDate <= program.ends_on;
+  const within = (date: LocalDate) => date >= program.starts_on && date <= program.ends_on;
+
+  // After the last day the phase has no week of its own left; the calendar's is shown.
+  const dates =
+    localDate > program.ends_on ? calendarWeek(localDate) : phaseWeek(program.starts_on, localDate);
 
   const weekly = plan.schedule.filter((row) => row.program_id === program.id);
   const overrides = plan.overrides.filter((row) => row.program_id === program.id);
   const workouts = plan.workouts.filter((row) => row.programId === program.id);
   const byId = new Map(workouts.map((row) => [row.id, row]));
-
-  // Two workouts on one day are still one day trained.
-  const weekDone = new Set(
-    plan.doneDates
-      .filter(
-        (row) =>
-          row.programId === program.id &&
-          row.localDate >= dates[0] &&
-          row.localDate <= dates[dates.length - 1],
-      )
-      .map((row) => row.localDate),
-  ).size;
+  const doneOn = new Set(
+    plan.doneDates.filter((row) => row.programId === program.id).map((row) => row.localDate),
+  );
 
   const week: WeekDay[] = dates.map((date) => {
-    const entry = entryOn(date, weekly, overrides);
+    const entry = within(date) ? entryOn(date, weekly, overrides) : null;
 
     return {
       date,
       kind: entry?.kind ?? 'rest',
       code: entry?.program_workout_id ? (byId.get(entry.program_workout_id)?.code ?? null) : null,
+      done: doneOn.has(date),
+      inPhase: within(date),
     };
   });
+
+  const owed = week.filter((day) => day.inPhase && day.kind === 'workout');
+  // Two workouts on one day are still one day trained, and a workout on a rest day is
+  // extra, not one of the days the week asked for.
+  const weekDone = owed.filter((day) => day.done).length;
 
   const weekWorkouts: WeekWorkout[] = workouts.map((row) => ({
     id: row.id,
@@ -293,11 +331,29 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
     weekdays: weekly
       .filter((entry) => entry.program_workout_id === row.id)
       .map((entry) => entry.weekday),
+    exercises: row.exercises,
   }));
+  const weekById = new Map(weekWorkouts.map((row) => [row.id, row]));
 
   // Outside the dates of the phase nothing is owed, even if the weekday has a workout.
   const entry = inPhase ? entryOn(localDate, weekly, overrides) : null;
   const workout = entry?.program_workout_id ? (byId.get(entry.program_workout_id) ?? null) : null;
+
+  let next: NextWorkout | null = null;
+  if (!workout) {
+    const from = started ? localDate : addDays(program.starts_on, -1);
+    for (let step = 1; step <= NEXT_LOOKAHEAD_DAYS && !next; step += 1) {
+      const date = addDays(from, step);
+      if (!within(date)) {
+        continue;
+      }
+      const ahead = entryOn(date, weekly, overrides);
+      const found = ahead?.program_workout_id ? weekById.get(ahead.program_workout_id) : undefined;
+      if (found) {
+        next = { date, workout: found };
+      }
+    }
+  }
 
   return {
     localDate,
@@ -306,6 +362,8 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
     weekWorkouts,
     weekNumber,
     weekDone,
+    weekPlanned: owed.length,
+    next,
     daysLeft: daysBetween(localDate, program.ends_on),
     started,
     inPhase,

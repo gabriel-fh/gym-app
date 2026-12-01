@@ -26,9 +26,30 @@ const plan: TodayPlan = {
     },
   ],
   schedule: [
-    { program_id: 'p', weekday: 1, kind: 'workout', title: null, notes: null, program_workout_id: 'a' },
-    { program_id: 'p', weekday: 2, kind: 'workout', title: null, notes: null, program_workout_id: 'b' },
-    { program_id: 'p', weekday: 3, kind: 'rest', title: null, notes: null, program_workout_id: null },
+    {
+      program_id: 'p',
+      weekday: 1,
+      kind: 'workout',
+      title: null,
+      notes: null,
+      program_workout_id: 'a',
+    },
+    {
+      program_id: 'p',
+      weekday: 2,
+      kind: 'workout',
+      title: null,
+      notes: null,
+      program_workout_id: 'b',
+    },
+    {
+      program_id: 'p',
+      weekday: 3,
+      kind: 'rest',
+      title: null,
+      notes: null,
+      program_workout_id: null,
+    },
   ],
   overrides: [
     {
@@ -75,5 +96,50 @@ describe('buildToday', () => {
     expect(after.inPhase).toBe(false);
     expect(after.item).toBeNull();
     expect(after.program?.id).toBe('p');
+  });
+
+  it('runs the week from the weekday the phase started on', () => {
+    const sunday = buildToday(
+      { ...plan, programs: [{ ...plan.programs[0], starts_on: '2026-11-25' }] },
+      '2026-11-29',
+    );
+
+    expect(sunday.week.map((day) => day.date)).toEqual([
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+      '2026-11-30',
+      '2026-12-01',
+    ]);
+  });
+
+  it('marks the days trained and counts only the ones the week asked for', () => {
+    const withExtra: TodayPlan = {
+      ...plan,
+      doneDates: [...plan.doneDates, { programId: 'p', localDate: '2026-12-02' }],
+    };
+    const today = buildToday(withExtra, '2026-12-03');
+
+    expect(today.week.find((day) => day.date === '2026-12-02')?.done).toBe(true);
+    expect(today.weekPlanned).toBe(2);
+    expect(today.weekDone).toBe(1);
+  });
+
+  it('shows the next workout on a day that asks for none', () => {
+    const wednesday = buildToday(plan, '2026-12-02');
+
+    expect(wednesday.item?.kind).toBe('rest');
+    expect(wednesday.next?.date).toBe('2026-12-07');
+    expect(wednesday.next?.workout.code).toBe('A');
+    expect(buildToday(plan, '2026-11-30').next).toBeNull();
+  });
+
+  it('shows the first workout before the phase starts', () => {
+    const before = buildToday(plan, '2026-11-20');
+
+    expect(before.next?.date).toBe('2026-11-23');
+    expect(before.week[0]?.date).toBe('2026-11-23');
   });
 });
