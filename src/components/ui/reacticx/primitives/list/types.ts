@@ -1,21 +1,21 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
-type TListTheme = "light" | "dark";
+type TListTheme = 'light' | 'dark';
 
 type TListContext =
-  | "List.Section"
-  | "List.Section.Title"
-  | "List.Section.Content"
-  | "List.Section.Footer"
-  | "List.Item"
-  | "List.Item.Icon"
-  | "List.Item.Content"
-  | "List.Item.Title"
-  | "List.Item.Subtitle"
-  | "List.Item.Value"
-  | "List.Item.Chevron"
-  | "List.Separator";
+  | 'List.Section'
+  | 'List.Section.Title'
+  | 'List.Section.Content'
+  | 'List.Section.Footer'
+  | 'List.Item'
+  | 'List.Item.Icon'
+  | 'List.Item.Content'
+  | 'List.Item.Title'
+  | 'List.Item.Subtitle'
+  | 'List.Item.Value'
+  | 'List.Item.Chevron'
+  | 'List.Separator';
 
 interface IListPalette {
   cardBg: string;

@@ -1,6 +1,6 @@
-import type { ReactElement } from "react";
+import type { ReactElement } from 'react';
 
-import { Emitter } from "./toast.emitter";
+import { Emitter } from './toast.emitter';
 import type {
   IPromiseData,
   IToast,
@@ -10,7 +10,7 @@ import type {
   TPromise,
   TToastContent,
   TToastId,
-} from "./Toast.types";
+} from './Toast.types';
 
 const HISTORY_LIMIT = 50;
 
@@ -32,7 +32,7 @@ class ToastEmitter extends Emitter<TToastEvent> {
     const { message, ...rest } = data;
 
     const id =
-      typeof data.id === "number" || (data.id && String(data.id).length > 0)
+      typeof data.id === 'number' || (data.id && String(data.id).length > 0)
         ? (data.id as TToastId)
         : counter++;
 
@@ -73,8 +73,7 @@ class ToastEmitter extends Emitter<TToastEvent> {
     return id;
   };
 
-  update = (id: TToastId, data: Omit<TCreateInput, "id">): TToastId =>
-    this.create({ ...data, id });
+  update = (id: TToastId, data: Omit<TCreateInput, 'id'>): TToastId => this.create({ ...data, id });
 
   dismiss = (id?: TToastId): TToastId | undefined => {
     if (id == null) {
@@ -109,35 +108,35 @@ class ToastEmitter extends Emitter<TToastEvent> {
   success = (message: TToastContent, data?: TExternalToast) =>
     this.create({
       ...data,
-      type: "success",
+      type: 'success',
       message,
     });
 
   error = (message: TToastContent, data?: TExternalToast) =>
     this.create({
       ...data,
-      type: "error",
+      type: 'error',
       message,
     });
 
   info = (message: TToastContent, data?: TExternalToast) =>
     this.create({
       ...data,
-      type: "info",
+      type: 'info',
       message,
     });
 
   warning = (message: TToastContent, data?: TExternalToast) =>
     this.create({
       ...data,
-      type: "warning",
+      type: 'warning',
       message,
     });
 
   loading = (message: TToastContent, data?: TExternalToast) =>
     this.create({
       ...data,
-      type: "loading",
+      type: 'loading',
       message,
     });
 
@@ -163,33 +162,26 @@ class ToastEmitter extends Emitter<TToastEvent> {
     if (data.loading !== undefined) {
       id = this.create({
         ...data,
-        type: "loading",
+        type: 'loading',
         message: data.loading,
-        description:
-          typeof data.description !== "function" ? data.description : undefined,
+        description: typeof data.description !== 'function' ? data.description : undefined,
       });
     }
 
-    const run = Promise.resolve(
-      promise instanceof Function ? promise() : promise,
-    );
+    const run = Promise.resolve(promise instanceof Function ? promise() : promise);
 
     run
       .then((response) => {
         if (data.success !== undefined) {
           const message =
-            typeof data.success === "function"
-              ? data.success(response)
-              : data.success;
+            typeof data.success === 'function' ? data.success(response) : data.success;
 
           const description =
-            typeof data.description === "function"
-              ? data.description(response)
-              : data.description;
+            typeof data.description === 'function' ? data.description(response) : data.description;
 
           this.create({
             id,
-            type: "success",
+            type: 'success',
             message,
             description,
             promise: undefined,
@@ -200,17 +192,14 @@ class ToastEmitter extends Emitter<TToastEvent> {
       })
       .catch((error) => {
         if (data.error !== undefined) {
-          const message =
-            typeof data.error === "function" ? data.error(error) : data.error;
+          const message = typeof data.error === 'function' ? data.error(error) : data.error;
 
           const description =
-            typeof data.description === "function"
-              ? data.description(error)
-              : data.description;
+            typeof data.description === 'function' ? data.description(error) : data.description;
 
           this.create({
             id,
-            type: "error",
+            type: 'error',
             message,
             description,
             promise: undefined,
@@ -226,8 +215,7 @@ class ToastEmitter extends Emitter<TToastEvent> {
     return id;
   };
 
-  getActiveToasts = () =>
-    this.toasts.filter((toast) => !this.dismissed.has(toast.id));
+  getActiveToasts = () => this.toasts.filter((toast) => !this.dismissed.has(toast.id));
 }
 
 const toastEmitter = new ToastEmitter();

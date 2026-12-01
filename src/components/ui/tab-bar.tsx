@@ -2,7 +2,14 @@ import type { BottomTabBarProps } from 'expo-router/build/react-navigation/botto
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useThemeColors } from '@/theme';
-import { fontFamily, radius, tabBarGap, tabBarInset, tabBarRowHeight, typeScale } from '@/theme/tokens';
+import {
+  fontFamily,
+  radius,
+  tabBarGap,
+  tabBarInset,
+  tabBarRowHeight,
+  typeScale,
+} from '@/theme/tokens';
 
 /**
  * The bar floats: it clears the bottom edge and both sides, so the page runs under and
@@ -40,7 +47,10 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
               {options.tabBarIcon?.({ focused, color: tint, size: 23 }) ?? null}
               <Text
                 numberOfLines={1}
-                style={[styles.label, { color: tint, fontFamily: focused ? fontFamily.semibold : fontFamily.medium }]}
+                style={[
+                  styles.label,
+                  { color: tint, fontFamily: focused ? fontFamily.semibold : fontFamily.medium },
+                ]}
               >
                 {label}
               </Text>

@@ -7,7 +7,7 @@ function buildSquirclePath<T extends number>(
   cornerRadius: T,
   cornerSmoothing: T,
 ): string {
-  "worklet";
+  'worklet';
 
   const maxHalf = Math.min(width, height) / 2;
   const r = Math.min(Math.max(cornerRadius, 0), maxHalf);

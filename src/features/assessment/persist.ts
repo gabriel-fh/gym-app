@@ -14,14 +14,21 @@ export function queueResult(input: {
   unit: string;
   value: number | null;
   date: LocalDate;
+  /** The version of the result the edit was made on. */
+  shown: number | null;
 }): void {
-  enqueue('assessment_results', `${input.programId}:${input.kind}:${input.itemKey}`, {
-    user_id: input.userId,
-    program_id: input.programId,
-    kind: input.kind,
-    item_key: input.itemKey,
-    unit: input.unit,
-    value: input.value,
-    local_date: input.date,
-  });
+  enqueue(
+    'assessment_results',
+    `${input.programId}:${input.kind}:${input.itemKey}`,
+    {
+      user_id: input.userId,
+      program_id: input.programId,
+      kind: input.kind,
+      item_key: input.itemKey,
+      unit: input.unit,
+      value: input.value,
+      local_date: input.date,
+    },
+    input.shown,
+  );
 }

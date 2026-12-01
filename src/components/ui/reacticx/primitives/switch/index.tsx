@@ -1,21 +1,15 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-} from "react-native-reanimated";
+} from 'react-native-reanimated';
 
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
-import { SwitchContext, useSwitch } from "./context";
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
+import { SwitchContext, useSwitch } from './context';
 import {
   SWITCH_DISABLED_OPACITY,
   SWITCH_METRICS,
@@ -23,7 +17,7 @@ import {
   SWITCH_PRESS_STRETCH,
   SWITCH_SPRING,
   SWITCH_THEME,
-} from "./const";
+} from './const';
 import type {
   ISwitchContent,
   ISwitchContextValue,
@@ -32,7 +26,7 @@ import type {
   ISwitchRoot,
   ISwitchThumb,
   ISwitchTrack,
-} from "./types";
+} from './types';
 
 const SwitchRoot: React.FC<ISwitchRoot> = ({
   children,
@@ -40,8 +34,8 @@ const SwitchRoot: React.FC<ISwitchRoot> = ({
   defaultChecked = false,
   onCheckedChange,
   disabled = false,
-  size = "md",
-  theme = "dark",
+  size = 'md',
+  theme = 'dark',
   trackColor,
   thumbColor,
   style,
@@ -118,11 +112,7 @@ const SwitchRoot: React.FC<ISwitchRoot> = ({
         onPress={toggle}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
-        style={[
-          styles.root,
-          disabled && { opacity: SWITCH_DISABLED_OPACITY },
-          style,
-        ]}
+        style={[styles.root, disabled && { opacity: SWITCH_DISABLED_OPACITY }, style]}
       >
         {children ?? (
           <SwitchTrack>
@@ -134,18 +124,11 @@ const SwitchRoot: React.FC<ISwitchRoot> = ({
   );
 };
 
-const SwitchTrack: React.FC<ISwitchTrack> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  const { palette, metrics, progress } = useSwitch("Switch.Track");
+const SwitchTrack: React.FC<ISwitchTrack> = ({ children, style }): React.JSX.Element => {
+  const { palette, metrics, progress } = useSwitch('Switch.Track');
 
   const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      progress.value,
-      [0, 1],
-      [palette.trackOff, palette.trackOn],
-    ),
+    backgroundColor: interpolateColor(progress.value, [0, 1], [palette.trackOff, palette.trackOn]),
   }));
 
   return (
@@ -168,19 +151,11 @@ const SwitchTrack: React.FC<ISwitchTrack> = ({
   );
 };
 
-const SwitchThumb: React.FC<ISwitchThumb> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  const { palette, metrics, progress, pressed, thumbColor } =
-    useSwitch("Switch.Thumb");
+const SwitchThumb: React.FC<ISwitchThumb> = ({ children, style }): React.JSX.Element => {
+  const { palette, metrics, progress, pressed, thumbColor } = useSwitch('Switch.Thumb');
 
   const animatedStyle = useAnimatedStyle(() => {
-    const stretch = interpolate(
-      pressed.value,
-      [0, 1],
-      [1, SWITCH_PRESS_STRETCH],
-    );
+    const stretch = interpolate(pressed.value, [0, 1], [1, SWITCH_PRESS_STRETCH]);
     const anchor = interpolate(progress.value, [0, 1], [1, -1]);
     const overflow = (metrics.thumbSize * (stretch - 1)) / 2;
 
@@ -211,50 +186,38 @@ const SwitchThumb: React.FC<ISwitchThumb> = ({
   );
 };
 
-const SwitchContentView: React.FC<ISwitchContent> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  useSwitch("Switch.Content");
+const SwitchContentView: React.FC<ISwitchContent> = ({ children, style }): React.JSX.Element => {
+  useSwitch('Switch.Content');
   return <View style={[styles.content, style]}>{children}</View>;
 };
 
-const SwitchLabel: React.FC<ISwitchLabel> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  const { palette } = useSwitch("Switch.Label");
-  return (
-    <Text style={[styles.label, { color: palette.label }, style]}>
-      {children}
-    </Text>
-  );
+const SwitchLabel: React.FC<ISwitchLabel> = ({ children, style }): React.JSX.Element => {
+  const { palette } = useSwitch('Switch.Label');
+  return <Text style={[styles.label, { color: palette.label }, style]}>{children}</Text>;
 };
 
 const SwitchDescription: React.FC<ISwitchDescription> = ({
   children,
   style,
 }): React.JSX.Element => {
-  const { palette } = useSwitch("Switch.Description");
+  const { palette } = useSwitch('Switch.Description');
   return (
-    <Text style={[styles.description, { color: palette.description }, style]}>
-      {children}
-    </Text>
+    <Text style={[styles.description, { color: palette.description }, style]}>{children}</Text>
   );
 };
 
 const styles = StyleSheet.create({
   root: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
   track: {
-    justifyContent: "center",
+    justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
   thumb: {
-    shadowColor: "#000",
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.18,
     shadowRadius: 3,
@@ -266,7 +229,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14.5,
-    fontWeight: "600",
+    fontWeight: '600',
     letterSpacing: -0.1,
   },
   description: {
@@ -275,16 +238,12 @@ const styles = StyleSheet.create({
   },
 });
 
-const SwitchContent = createCompoundComponent(
-  "Switch.Content",
-  SwitchContentView,
-  {
-    Label: SwitchLabel,
-    Description: SwitchDescription,
-  },
-);
+const SwitchContent = createCompoundComponent('Switch.Content', SwitchContentView, {
+  Label: SwitchLabel,
+  Description: SwitchDescription,
+});
 
-const Switch = createCompoundComponent("Switch", SwitchRoot, {
+const Switch = createCompoundComponent('Switch', SwitchRoot, {
   Root: SwitchRoot,
   Track: SwitchTrack,
   Thumb: SwitchThumb,
@@ -312,4 +271,4 @@ export type {
   ISwitchDescription,
   TSwitchSize,
   TSwitchTheme,
-} from "./types";
+} from './types';

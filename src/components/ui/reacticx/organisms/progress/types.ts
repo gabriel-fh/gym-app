@@ -1,4 +1,4 @@
-import type { TextStyle, ViewStyle } from "react-native";
+import type { TextStyle, ViewStyle } from 'react-native';
 
 export interface AnimatedProgressBarProps {
   /**
@@ -53,7 +53,7 @@ export interface AnimatedProgressBarProps {
    * Position of the percentage text
    * @default 'right'
    */
-  percentagePosition?: "left" | "right" | "top" | "bottom" | "inside";
+  percentagePosition?: 'left' | 'right' | 'top' | 'bottom' | 'inside';
 
   /**
    * Style for the percentage text

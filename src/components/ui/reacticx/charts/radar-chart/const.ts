@@ -1,4 +1,4 @@
-import type { WithSpringConfig } from "react-native-reanimated";
+import type { WithSpringConfig } from 'react-native-reanimated';
 
 const SPRING_CONFIG: WithSpringConfig = {
   damping: 22,
@@ -20,12 +20,12 @@ const ROW_STAGGER = 55;
 const TOOLTIP_MIN_SCALE = 0.88;
 const TOOLTIP_BUMP_SCALE = 0.06;
 
-const SERIES_COLORS = ["#3B82F6", "#22C55E", "#F59E0B", "#A855F7"] as const;
+const SERIES_COLORS = ['#3B82F6', '#22C55E', '#F59E0B', '#A855F7'] as const;
 
-const GRID_COLOR = "rgba(0,0,0,0.14)";
-const AXIS_COLOR = "rgba(0,0,0,0.14)";
-const LABEL_COLOR = "#6E6E73";
-const DOT_FILL_COLOR = "#FFFFFF";
+const GRID_COLOR = 'rgba(0,0,0,0.14)';
+const AXIS_COLOR = 'rgba(0,0,0,0.14)';
+const LABEL_COLOR = '#6E6E73';
+const DOT_FILL_COLOR = '#FFFFFF';
 
 const LEVELS = 4;
 const START_ANGLE = 0;

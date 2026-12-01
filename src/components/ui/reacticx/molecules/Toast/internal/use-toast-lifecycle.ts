@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef } from "react";
-import { withTiming } from "react-native-reanimated";
+import { useCallback, useEffect, useRef } from 'react';
+import { withTiming } from 'react-native-reanimated';
 
-import { EXIT_MS } from "../toast.animation";
-import type { IToastLifecycle } from "../Toast.types";
+import { EXIT_MS } from '../toast.animation';
+import type { IToastLifecycle } from '../Toast.types';
 
 function useToastLifecycle({
   toast,

@@ -1,4 +1,4 @@
-import { BlurTint } from "expo-blur";
+import { BlurTint } from 'expo-blur';
 import type {
   FlatListProps,
   ImageStyle,
@@ -6,9 +6,9 @@ import type {
   StyleProp,
   TextStyle,
   ViewStyle,
-} from "react-native";
-import { Animated, type ImageSourcePropType } from "react-native";
-import type { JSX } from "react";
+} from 'react-native';
+import { Animated, type ImageSourcePropType } from 'react-native';
+import type { JSX } from 'react';
 
 type AnimatedViewProps = {
   renderHeaderNavBarComponent?: () => JSX.Element;

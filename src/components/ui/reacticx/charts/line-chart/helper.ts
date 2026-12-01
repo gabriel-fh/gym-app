@@ -1,12 +1,7 @@
-import type {
-  TLineChartCurve,
-  ILineChartFrame,
-  ILineChartPoint,
-  ILineChartVector,
-} from "./types";
+import type { TLineChartCurve, ILineChartFrame, ILineChartPoint, ILineChartVector } from './types';
 
 function lerp(from: number, to: number, progress: number): number {
-  "worklet";
+  'worklet';
   return from + (to - from) * progress;
 }
 
@@ -48,7 +43,7 @@ function toPixelPoints(
 }
 
 function monotoneTangents(points: ILineChartVector[]): number[] {
-  "worklet";
+  'worklet';
   const count = points.length;
   const tangents: number[] = [];
   if (count < 2) {
@@ -90,12 +85,9 @@ function monotoneTangents(points: ILineChartVector[]): number[] {
   return tangents;
 }
 
-function tangentsFor(
-  points: ILineChartVector[],
-  curve: TLineChartCurve,
-): number[] {
-  "worklet";
-  return curve === "natural" ? monotoneTangents(points) : [];
+function tangentsFor(points: ILineChartVector[], curve: TLineChartCurve): number[] {
+  'worklet';
+  return curve === 'natural' ? monotoneTangents(points) : [];
 }
 
 function buildLinePath(
@@ -103,8 +95,8 @@ function buildLinePath(
   tangents: number[],
   curve: TLineChartCurve,
 ): string {
-  "worklet";
-  if (points.length < 2) return "M 0 0";
+  'worklet';
+  if (points.length < 2) return 'M 0 0';
 
   let path = `M ${points[0]!.x} ${points[0]!.y}`;
 
@@ -112,11 +104,11 @@ function buildLinePath(
     const from = points[i]!;
     const to = points[i + 1]!;
 
-    if (curve === "step") {
+    if (curve === 'step') {
       path += ` L ${to.x} ${from.y} L ${to.x} ${to.y}`;
       continue;
     }
-    if (curve === "linear") {
+    if (curve === 'linear') {
       path += ` L ${to.x} ${to.y}`;
       continue;
     }
@@ -138,8 +130,8 @@ function buildAreaPath(
   curve: TLineChartCurve,
   baselineY: number,
 ): string {
-  "worklet";
-  if (points.length < 2) return "M 0 0";
+  'worklet';
+  if (points.length < 2) return 'M 0 0';
   const line = buildLinePath(points, tangents, curve);
 
   const first = points[0]!;
@@ -153,7 +145,7 @@ function yForX(
   curve: TLineChartCurve,
   x: number,
 ): number {
-  "worklet";
+  'worklet';
   if (points.length === 0) return 0;
   if (points.length === 1) return points[0]!.y;
 
@@ -174,10 +166,10 @@ function yForX(
   const run = to.x - from.x;
   if (run === 0) return to.y;
 
-  if (curve === "step") return from.y;
+  if (curve === 'step') return from.y;
 
   const t = (x - from.x) / run;
-  if (curve === "linear") return lerp(from.y, to.y, t);
+  if (curve === 'linear') return lerp(from.y, to.y, t);
 
   const t2 = t * t;
   const t3 = t2 * t;
@@ -199,8 +191,8 @@ function slopeForX(
   curve: TLineChartCurve,
   x: number,
 ): number {
-  "worklet";
-  if (points.length < 2 || curve === "step") return 0;
+  'worklet';
+  if (points.length < 2 || curve === 'step') return 0;
 
   let index = 0;
   for (let i = 0; i < points.length - 1; i++) {
@@ -215,7 +207,7 @@ function slopeForX(
   const to = points[index + 1]!;
   const run = to.x - from.x;
   if (run === 0) return 0;
-  if (curve === "linear") return (to.y - from.y) / run;
+  if (curve === 'linear') return (to.y - from.y) / run;
 
   const t = Math.min(Math.max((x - from.x) / run, 0), 1);
   const m0 = tangents[index] ?? 0;
@@ -234,13 +226,10 @@ function morphGrid(
   to: ILineChartVector[],
   curve: TLineChartCurve,
 ): number[] {
-  if (curve === "step" || to.length < 2) return to.map((point) => point.x);
+  if (curve === 'step' || to.length < 2) return to.map((point) => point.x);
 
   const segments = to.length - 1;
-  const wanted = Math.min(
-    MAX_MORPH_SAMPLES,
-    Math.max(to.length, from.length * 4),
-  );
+  const wanted = Math.min(MAX_MORPH_SAMPLES, Math.max(to.length, from.length * 4));
   const factor = Math.min(8, Math.max(1, Math.round(wanted / segments)));
   if (factor <= 1) return to.map((point) => point.x);
 
@@ -269,7 +258,7 @@ function sliceCurve(
   curve: TLineChartCurve,
   progress: number,
 ): ILineChartFrame {
-  "worklet";
+  'worklet';
   if (progress >= 1 || points.length < 2) return { points, tangents };
 
   const first = points[0]!;
@@ -302,7 +291,7 @@ function blendFrame(
   progress: number,
   curve: TLineChartCurve,
 ): ILineChartFrame {
-  "worklet";
+  'worklet';
   if (progress >= 1 || fromPoints.length !== toPoints.length) {
     return { points: toPoints, tangents: toTangents };
   }
@@ -314,7 +303,7 @@ function blendFrame(
       x: toPoints[i]!.x,
       y: lerp(fromPoints[i]!.y, toPoints[i]!.y, progress),
     });
-    if (curve === "natural") {
+    if (curve === 'natural') {
       tangents.push(lerp(fromTangents[i] ?? 0, toTangents[i] ?? 0, progress));
     }
   }
@@ -322,7 +311,7 @@ function blendFrame(
 }
 
 function indexForX(points: ILineChartVector[], x: number): number {
-  "worklet";
+  'worklet';
   if (points.length === 0) return -1;
 
   let nearest = 0;
@@ -343,15 +332,13 @@ function buildGridPath(
   height: number,
   verticalPadding: number,
 ): string {
-  "worklet";
-  if (count < 1 || width <= 0) return "";
+  'worklet';
+  if (count < 1 || width <= 0) return '';
 
   const usableHeight = Math.max(height - verticalPadding * 2, 0);
-  let path = "";
+  let path = '';
   for (let i = 0; i < count; i++) {
-    const y =
-      verticalPadding +
-      (count === 1 ? usableHeight / 2 : (usableHeight * i) / (count - 1));
+    const y = verticalPadding + (count === 1 ? usableHeight / 2 : (usableHeight * i) / (count - 1));
     path += `M 0 ${y} L ${width} ${y} `;
   }
   return path.trim();

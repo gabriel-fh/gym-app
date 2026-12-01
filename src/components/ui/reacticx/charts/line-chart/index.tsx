@@ -1,19 +1,6 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  type LayoutChangeEvent,
-  type ViewStyle,
-} from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -28,17 +15,10 @@ import Animated, {
   withSpring,
   withTiming,
   Extrapolation,
-} from "react-native-reanimated";
-import {
-  Canvas,
-  Circle,
-  Group,
-  LinearGradient,
-  Path,
-  vec,
-} from "@shopify/react-native-skia";
-import { scheduleOnRN } from "react-native-worklets";
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
+} from 'react-native-reanimated';
+import { Canvas, Circle, Group, LinearGradient, Path, vec } from '@shopify/react-native-skia';
+import { scheduleOnRN } from 'react-native-worklets';
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
   buildAreaPath,
   buildGridPath,
@@ -51,7 +31,7 @@ import {
   tangentsFor,
   toPixelPoints,
   yForX,
-} from "./helper";
+} from './helper';
 import {
   CURSOR_BORDER_COLOR,
   DRAW_DURATION,
@@ -66,8 +46,8 @@ import {
   PULSE_RADIUS_MULTIPLIER,
   SPRING_CONFIG,
   VERTICAL_PADDING,
-} from "./const";
-import { LineChartContext, useLineChart } from "./context";
+} from './const';
+import { LineChartContext, useLineChart } from './context';
 import type {
   ILineChartArea,
   ILineChartContext,
@@ -79,17 +59,15 @@ import type {
   ILineChartTooltip,
   ILineChartFrame,
   ILineChartVector,
-} from "./types";
+} from './types';
 
-const OVERLAY_LAYER = "__lineChartOverlay";
+const OVERLAY_LAYER = '__lineChartOverlay';
 
 const isOverlayChild = (child: React.ReactNode): boolean =>
   React.isValidElement(child) &&
   (child.type as unknown as Record<string, unknown>)[OVERLAY_LAYER] === true;
 
-const useSelectedIndex = (
-  selectedIndex: ILineChartContext["selectedIndex"],
-): number => {
+const useSelectedIndex = (selectedIndex: ILineChartContext['selectedIndex']): number => {
   const [index, setIndex] = useState<number>(-1);
   useAnimatedReaction(
     () => selectedIndex.value,
@@ -104,7 +82,7 @@ const useSelectedIndex = (
 const LineChartRoot: React.FC<ILineChartRoot> = ({
   children,
   data,
-  curve = "natural",
+  curve = 'natural',
   minY,
   maxY,
   horizontalPadding = HORIZONTAL_PADDING,
@@ -140,32 +118,14 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
   const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
     setSize((current) =>
-      current.width === width && current.height === height
-        ? current
-        : { width, height },
+      current.width === width && current.height === height ? current : { width, height },
     );
   }, []);
 
   const pixelPoints = useMemo<ILineChartVector[]>(
     () =>
-      toPixelPoints(
-        data,
-        size.width,
-        size.height,
-        horizontalPadding,
-        verticalPadding,
-        minY,
-        maxY,
-      ),
-    [
-      data,
-      size.width,
-      size.height,
-      horizontalPadding,
-      verticalPadding,
-      minY,
-      maxY,
-    ],
+      toPixelPoints(data, size.width, size.height, horizontalPadding, verticalPadding, minY, maxY),
+    [data, size.width, size.height, horizontalPadding, verticalPadding, minY, maxY],
   );
 
   const frame = useDerivedValue<ILineChartFrame>(
@@ -182,8 +142,7 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
   );
 
   const drawn = useDerivedValue<ILineChartFrame>(
-    () =>
-      sliceCurve(frame.value.points, frame.value.tangents, curve, draw.value),
+    () => sliceCurve(frame.value.points, frame.value.tangents, curve, draw.value),
     [curve],
   );
 
@@ -285,14 +244,11 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
       .enabled(enablePan)
       .minDistance(0)
       .onBegin((event) => {
-        "worklet";
+        'worklet';
         if (panDelay > 0) return;
         const { points, tangents } = frame.value;
         if (points.length > 1) {
-          const x = Math.min(
-            Math.max(event.x, points[0]!.x),
-            points[points.length - 1]!.x,
-          );
+          const x = Math.min(Math.max(event.x, points[0]!.x), points[points.length - 1]!.x);
           cursorX.value = x;
           cursorY.value = yForX(points, tangents, curve, x);
 
@@ -306,14 +262,11 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
         scheduleOnRN(handleGestureStart);
       })
       .onStart((event) => {
-        "worklet";
+        'worklet';
         if (panDelay === 0) return;
         const { points, tangents } = frame.value;
         if (points.length > 1) {
-          const x = Math.min(
-            Math.max(event.x, points[0]!.x),
-            points[points.length - 1]!.x,
-          );
+          const x = Math.min(Math.max(event.x, points[0]!.x), points[points.length - 1]!.x);
           cursorX.value = x;
           cursorY.value = yForX(points, tangents, curve, x);
 
@@ -327,14 +280,11 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
         scheduleOnRN(handleGestureStart);
       })
       .onUpdate((event) => {
-        "worklet";
+        'worklet';
         const { points, tangents } = frame.value;
         if (points.length < 2) return;
 
-        const x = Math.min(
-          Math.max(event.x, points[0]!.x),
-          points[points.length - 1]!.x,
-        );
+        const x = Math.min(Math.max(event.x, points[0]!.x), points[points.length - 1]!.x);
         cursorX.value = x;
         cursorY.value = yForX(points, tangents, curve, x);
 
@@ -345,7 +295,7 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
         }
       })
       .onFinalize(() => {
-        "worklet";
+        'worklet';
         isActive.value = withTiming(0, { duration: 220 });
         selectedIndex.value = -1;
         scheduleOnRN(handleGestureEnd);
@@ -423,9 +373,7 @@ const LineChartRoot: React.FC<ILineChartRoot> = ({
             ) : null}
           </Canvas>
           {isReady ? (
-            <LineChartContext.Provider value={context}>
-              {overlayChildren}
-            </LineChartContext.Provider>
+            <LineChartContext.Provider value={context}>{overlayChildren}</LineChartContext.Provider>
           ) : null}
         </View>
       </GestureDetector>
@@ -438,35 +386,25 @@ const LineChartGrid: React.FC<ILineChartGrid> = ({
   color = GRID_COLOR,
   thickness = 1,
 }: ILineChartGrid) => {
-  const { width, height, verticalPadding } = useLineChart("Grid");
+  const { width, height, verticalPadding } = useLineChart('Grid');
 
   const path = useMemo(
     () => buildGridPath(count, width, height, verticalPadding),
     [count, height, verticalPadding, width],
   );
 
-  if (path === "") return null;
+  if (path === '') return null;
 
   return (
-    <Path
-      path={path}
-      color={color}
-      style="stroke"
-      strokeWidth={thickness}
-      strokeCap="round"
-    />
+    <Path path={path} color={color} style="stroke" strokeWidth={thickness} strokeCap="round" />
   );
 };
 
-const LineChartArea: React.FC<ILineChartArea> = ({
-  colors,
-  opacity = 1,
-}: ILineChartArea) => {
-  const { drawn, curve, height } = useLineChart("Area");
+const LineChartArea: React.FC<ILineChartArea> = ({ colors, opacity = 1 }: ILineChartArea) => {
+  const { drawn, curve, height } = useLineChart('Area');
 
   const path = useDerivedValue<string>(
-    () =>
-      buildAreaPath(drawn.value.points, drawn.value.tangents, curve, height),
+    () => buildAreaPath(drawn.value.points, drawn.value.tangents, curve, height),
     [curve, height],
   );
 
@@ -474,11 +412,7 @@ const LineChartArea: React.FC<ILineChartArea> = ({
 
   return (
     <Path path={path} opacity={opacity}>
-      <LinearGradient
-        start={vec(0, 0)}
-        end={vec(0, height)}
-        colors={gradient as string[]}
-      />
+      <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={gradient as string[]} />
     </Path>
   );
 };
@@ -488,7 +422,7 @@ const LineChartLine: React.FC<ILineChartLine> = ({
   thickness = 3,
   gradientColors,
 }: ILineChartLine) => {
-  const { drawn, curve, width } = useLineChart("Line");
+  const { drawn, curve, width } = useLineChart('Line');
 
   const path = useDerivedValue<string>(
     () => buildLinePath(drawn.value.points, drawn.value.tangents, curve),
@@ -505,11 +439,7 @@ const LineChartLine: React.FC<ILineChartLine> = ({
       strokeCap="round"
     >
       {gradientColors != null && (
-        <LinearGradient
-          start={vec(0, 0)}
-          end={vec(width, 0)}
-          colors={gradientColors as string[]}
-        />
+        <LinearGradient start={vec(0, 0)} end={vec(width, 0)} colors={gradientColors as string[]} />
       )}
     </Path>
   );
@@ -521,7 +451,7 @@ const LineChartIndicator: React.FC<ILineChartIndicator> = ({
   borderColor = CURSOR_BORDER_COLOR,
   pulsating = true,
 }: ILineChartIndicator) => {
-  const { frame, draw, isActive } = useLineChart("Indicator");
+  const { frame, draw, isActive } = useLineChart('Indicator');
   const pulse = useSharedValue<number>(0);
 
   useEffect(() => {
@@ -533,10 +463,7 @@ const LineChartIndicator: React.FC<ILineChartIndicator> = ({
     pulse.value = withRepeat(
       withDelay(
         PULSE_DELAY,
-        withSequence(
-          withTiming(1, { duration: PULSE_DURATION }),
-          withTiming(0, { duration: 0 }),
-        ),
+        withSequence(withTiming(1, { duration: PULSE_DURATION }), withTiming(0, { duration: 0 })),
       ),
       -1,
     );
@@ -552,17 +479,11 @@ const LineChartIndicator: React.FC<ILineChartIndicator> = ({
   const cy = useDerivedValue<number>(() => lastPoint.value.y);
 
   const opacity = useDerivedValue<number>(
-    () =>
-      interpolate(draw.value, [0.85, 1], [0, 1], Extrapolation.CLAMP) *
-      (1 - isActive.value),
+    () => interpolate(draw.value, [0.85, 1], [0, 1], Extrapolation.CLAMP) * (1 - isActive.value),
   );
 
   const pulseRadius = useDerivedValue<number>(() =>
-    interpolate(
-      pulse.value,
-      [0, 1],
-      [radius, radius * PULSE_RADIUS_MULTIPLIER],
-    ),
+    interpolate(pulse.value, [0, 1], [radius, radius * PULSE_RADIUS_MULTIPLIER]),
   );
   const pulseOpacity = useDerivedValue<number>(
     () => interpolate(pulse.value, [0, 1], [0.35, 0]) * opacity.value,
@@ -570,15 +491,7 @@ const LineChartIndicator: React.FC<ILineChartIndicator> = ({
 
   return (
     <Group>
-      {pulsating && (
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={pulseRadius}
-          opacity={pulseOpacity}
-          color={color}
-        />
-      )}
+      {pulsating && <Circle cx={cx} cy={cy} r={pulseRadius} opacity={pulseOpacity} color={color} />}
       <Circle
         cx={cx}
         cy={cy}
@@ -596,27 +509,19 @@ const LineChartCursor: React.FC<ILineChartCursor> = ({
   radius = 6,
   borderColor = CURSOR_BORDER_COLOR,
   showCrosshair = true,
-  crosshairColor = "rgba(255,255,255,0.25)",
+  crosshairColor = 'rgba(255,255,255,0.25)',
   crosshairThickness = 1,
 }: ILineChartCursor) => {
-  const { cursorX, cursorY, isActive, height, verticalPadding } =
-    useLineChart("Cursor");
+  const { cursorX, cursorY, isActive, height, verticalPadding } = useLineChart('Cursor');
 
   const crosshair = useDerivedValue<string>(
-    () =>
-      `M ${cursorX.value} ${verticalPadding} L ${cursorX.value} ${
-        height - verticalPadding
-      }`,
+    () => `M ${cursorX.value} ${verticalPadding} L ${cursorX.value} ${height - verticalPadding}`,
     [height, verticalPadding],
   );
 
-  const scale = useDerivedValue<number>(() =>
-    withSpring(isActive.value, SPRING_CONFIG),
-  );
+  const scale = useDerivedValue<number>(() => withSpring(isActive.value, SPRING_CONFIG));
   const dotRadius = useDerivedValue<number>(() => radius * scale.value);
-  const borderRadius = useDerivedValue<number>(
-    () => radius * 1.9 * scale.value,
-  );
+  const borderRadius = useDerivedValue<number>(() => radius * 1.9 * scale.value);
 
   return (
     <Group>
@@ -629,20 +534,8 @@ const LineChartCursor: React.FC<ILineChartCursor> = ({
           strokeWidth={crosshairThickness}
         />
       )}
-      <Circle
-        cx={cursorX}
-        cy={cursorY}
-        r={borderRadius}
-        opacity={isActive}
-        color={borderColor}
-      />
-      <Circle
-        cx={cursorX}
-        cy={cursorY}
-        r={dotRadius}
-        opacity={isActive}
-        color={color}
-      />
+      <Circle cx={cursorX} cy={cursorY} r={borderRadius} opacity={isActive} color={borderColor} />
+      <Circle cx={cursorX} cy={cursorY} r={dotRadius} opacity={isActive} color={color} />
     </Group>
   );
 };
@@ -653,8 +546,7 @@ const LineChartTooltip: React.FC<ILineChartTooltip> = ({
   style,
   textStyle,
 }: ILineChartTooltip) => {
-  const { data, cursorX, cursorY, isActive, selectedIndex, width } =
-    useLineChart("Tooltip");
+  const { data, cursorX, cursorY, isActive, selectedIndex, width } = useLineChart('Tooltip');
   const tooltipWidth = useSharedValue<number>(0);
   const tooltipHeight = useSharedValue<number>(0);
   const index = useSelectedIndex(selectedIndex);
@@ -667,9 +559,7 @@ const LineChartTooltip: React.FC<ILineChartTooltip> = ({
     [tooltipHeight, tooltipWidth],
   );
 
-  const animatedStyle = useAnimatedStyle<
-    Pick<ViewStyle, "transform" | "opacity">
-  >(() => {
+  const animatedStyle = useAnimatedStyle<Pick<ViewStyle, 'transform' | 'opacity'>>(() => {
     const half = tooltipWidth.value / 2;
     const translateX = Math.min(
       Math.max(cursorX.value - half, 0),
@@ -704,48 +594,40 @@ const LineChartTooltip: React.FC<ILineChartTooltip> = ({
 
 const styles = StyleSheet.create({
   root: {
-    width: "100%",
+    width: '100%',
     height: 220,
   },
   fill: {
     flex: 1,
   },
   tooltip: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: "rgba(24,24,27,0.92)",
+    backgroundColor: 'rgba(24,24,27,0.92)',
   },
   tooltipText: {
-    color: "#FAFAFA",
+    color: '#FAFAFA',
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: '600',
     letterSpacing: 0.3,
   },
 });
 
-const Root = createCompoundComponent("LineChart.Root", memo(LineChartRoot));
-const Grid = createCompoundComponent("LineChart.Grid", memo(LineChartGrid));
-const Area = createCompoundComponent("LineChart.Area", memo(LineChartArea));
-const Line = createCompoundComponent("LineChart.Line", memo(LineChartLine));
-const Indicator = createCompoundComponent(
-  "LineChart.Indicator",
-  memo(LineChartIndicator),
-);
-const Cursor = createCompoundComponent(
-  "LineChart.Cursor",
-  memo(LineChartCursor),
-);
-const Tooltip = createCompoundComponent(
-  "LineChart.Tooltip",
-  memo(LineChartTooltip),
-  { [OVERLAY_LAYER]: true },
-);
+const Root = createCompoundComponent('LineChart.Root', memo(LineChartRoot));
+const Grid = createCompoundComponent('LineChart.Grid', memo(LineChartGrid));
+const Area = createCompoundComponent('LineChart.Area', memo(LineChartArea));
+const Line = createCompoundComponent('LineChart.Line', memo(LineChartLine));
+const Indicator = createCompoundComponent('LineChart.Indicator', memo(LineChartIndicator));
+const Cursor = createCompoundComponent('LineChart.Cursor', memo(LineChartCursor));
+const Tooltip = createCompoundComponent('LineChart.Tooltip', memo(LineChartTooltip), {
+  [OVERLAY_LAYER]: true,
+});
 
-const LineChart = createCompoundComponent("LineChart", Root, {
+const LineChart = createCompoundComponent('LineChart', Root, {
   Root,
   Grid,
   Area,
@@ -770,4 +652,4 @@ export type {
   ILineChartPoint,
   ILineChartVector,
   ILineChartFrame,
-} from "./types";
+} from './types';

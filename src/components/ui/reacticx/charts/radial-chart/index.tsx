@@ -1,19 +1,6 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  type LayoutChangeEvent,
-  type ViewStyle,
-} from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -24,10 +11,10 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
-} from "react-native-reanimated";
-import { Canvas, Path } from "@shopify/react-native-skia";
-import { scheduleOnRN } from "react-native-worklets";
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
+} from 'react-native-reanimated';
+import { Canvas, Path } from '@shopify/react-native-skia';
+import { scheduleOnRN } from 'react-native-worklets';
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
   angleForPoint,
   colorAt,
@@ -43,7 +30,7 @@ import {
   toBands,
   toRadians,
   toRings,
-} from "./helper";
+} from './helper';
 import {
   BAR_COLORS,
   BAR_WIDTH,
@@ -61,8 +48,8 @@ import {
   START_ANGLE,
   TRACK_COLOR,
   VALUE_COLOR,
-} from "./const";
-import { RadialChartContext, useRadialChart } from "./context";
+} from './const';
+import { RadialChartContext, useRadialChart } from './context';
 import type {
   IRadialChartBars,
   IRadialChartContext,
@@ -71,17 +58,15 @@ import type {
   IRadialChartRoot,
   IRadialChartTooltip,
   IRadialChartTracks,
-} from "./types";
+} from './types';
 
-const OVERLAY_LAYER = "__radialChartOverlay";
+const OVERLAY_LAYER = '__radialChartOverlay';
 
 const isOverlayChild = (child: React.ReactNode): boolean =>
   React.isValidElement(child) &&
   (child.type as unknown as Record<string, unknown>)[OVERLAY_LAYER] === true;
 
-const useSelectedIndex = (
-  selectedIndex: IRadialChartContext["selectedIndex"],
-): number => {
+const useSelectedIndex = (selectedIndex: IRadialChartContext['selectedIndex']): number => {
   const [index, setIndex] = useState<number>(-1);
   useAnimatedReaction(
     () => selectedIndex.value,
@@ -96,7 +81,7 @@ const useSelectedIndex = (
 const RadialChartRoot: React.FC<IRadialChartRoot> = ({
   children,
   data,
-  variant = "circle",
+  variant = 'circle',
   maxValue,
   radius: radiusProp,
   barWidth = BAR_WIDTH,
@@ -129,13 +114,11 @@ const RadialChartRoot: React.FC<IRadialChartRoot> = ({
   const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
     setSize((current) =>
-      current.width === width && current.height === height
-        ? current
-        : { width, height },
+      current.width === width && current.height === height ? current : { width, height },
     );
   }, []);
 
-  const isSemicircle = variant === "semicircle";
+  const isSemicircle = variant === 'semicircle';
 
   const resolvedMax = useMemo(
     () => (maxValue != null ? maxValue : maxValueOf(data)),
@@ -161,17 +144,11 @@ const RadialChartRoot: React.FC<IRadialChartRoot> = ({
   );
 
   const startRadians = useMemo(
-    () =>
-      toRadians(
-        startAngleProp ?? (isSemicircle ? SEMICIRCLE_START : START_ANGLE),
-      ),
+    () => toRadians(startAngleProp ?? (isSemicircle ? SEMICIRCLE_START : START_ANGLE)),
     [isSemicircle, startAngleProp],
   );
   const sweepRadians = useMemo(
-    () =>
-      toRadians(
-        sweepAngleProp ?? (isSemicircle ? SEMICIRCLE_SWEEP : CIRCLE_SWEEP),
-      ),
+    () => toRadians(sweepAngleProp ?? (isSemicircle ? SEMICIRCLE_SWEEP : CIRCLE_SWEEP)),
     [isSemicircle, sweepAngleProp],
   );
 
@@ -210,9 +187,7 @@ const RadialChartRoot: React.FC<IRadialChartRoot> = ({
     const from = originFractions.value;
     const to = targetFractions.value;
     const progress = morph.value;
-    originFractions.value = fractions.map((_, i) =>
-      lerp(from[i] ?? 0, to[i] ?? 0, progress),
-    );
+    originFractions.value = fractions.map((_, i) => lerp(from[i] ?? 0, to[i] ?? 0, progress));
     targetFractions.value = fractions;
 
     cancelAnimation(morph);
@@ -270,7 +245,7 @@ const RadialChartRoot: React.FC<IRadialChartRoot> = ({
       .enabled(enableGesture)
       .minDistance(0)
       .onBegin((event) => {
-        "worklet";
+        'worklet';
         const distance = distanceFromCenter(event.x, event.y, centerX, centerY);
         const angle = angleForPoint(event.x, event.y, centerX, centerY);
         const index = isWithinSweep(angle, startRadians, sweepRadians)
@@ -285,7 +260,7 @@ const RadialChartRoot: React.FC<IRadialChartRoot> = ({
         scheduleOnRN(handleGestureStart);
       })
       .onUpdate((event) => {
-        "worklet";
+        'worklet';
         const distance = distanceFromCenter(event.x, event.y, centerX, centerY);
         const angle = angleForPoint(event.x, event.y, centerX, centerY);
         const index = isWithinSweep(angle, startRadians, sweepRadians)
@@ -299,7 +274,7 @@ const RadialChartRoot: React.FC<IRadialChartRoot> = ({
         }
       })
       .onFinalize(() => {
-        "worklet";
+        'worklet';
         isActive.value = withTiming(0, { duration: 220 });
         selectedIndex.value = -1;
         scheduleOnRN(handleGestureEnd);
@@ -401,24 +376,17 @@ const RadialChartTracks: React.FC<IRadialChartTracks> = ({
   color = TRACK_COLOR,
   opacity = 1,
   width,
-  cap = "round",
+  cap = 'round',
 }: IRadialChartTracks) => {
-  const { bands, centerX, centerY, startAngle, sweepAngle, barWidth } =
-    useRadialChart("Tracks");
+  const { bands, centerX, centerY, startAngle, sweepAngle, barWidth } = useRadialChart('Tracks');
 
   return (
     <>
       {bands.map((band, index) => (
         <Path
           key={index}
-          path={ringPath(
-            centerX,
-            centerY,
-            band.radius,
-            startAngle,
-            startAngle + sweepAngle,
-          )}
-          color={typeof color === "string" ? color : colorAt(color, index)}
+          path={ringPath(centerX, centerY, band.radius, startAngle, startAngle + sweepAngle)}
+          color={typeof color === 'string' ? color : colorAt(color, index)}
           opacity={opacity}
           style="stroke"
           strokeWidth={width ?? barWidth}
@@ -436,18 +404,10 @@ const RadialChartBar: React.FC<{
   readonly activeColor?: string;
   readonly inactiveOpacity: number;
   readonly width: number;
-  readonly cap: "round" | "butt" | "square";
+  readonly cap: 'round' | 'butt' | 'square';
 }> = memo(({ index, color, activeColor, inactiveOpacity, width, cap }) => {
-  const {
-    bands,
-    centerX,
-    centerY,
-    fractions,
-    startAngle,
-    sweepAngle,
-    selectedIndex,
-    isActive,
-  } = useRadialChart("Bars");
+  const { bands, centerX, centerY, fractions, startAngle, sweepAngle, selectedIndex, isActive } =
+    useRadialChart('Bars');
 
   const band = bands[index];
   const bandRadius = band?.radius ?? 0;
@@ -459,13 +419,7 @@ const RadialChartBar: React.FC<{
 
   const path = useDerivedValue<string>(() => {
     const fraction = fractions.value[index] ?? 0;
-    return ringPath(
-      centerX,
-      centerY,
-      bandRadius,
-      startAngle,
-      startAngle + fraction * sweepAngle,
-    );
+    return ringPath(centerX, centerY, bandRadius, startAngle, startAngle + fraction * sweepAngle);
   }, [index, centerX, centerY, bandRadius, startAngle, sweepAngle]);
 
   const strokeWidth = useDerivedValue<number>(
@@ -499,16 +453,16 @@ const RadialChartBar: React.FC<{
     />
   );
 });
-RadialChartBar.displayName = "RadialChart.Bar";
+RadialChartBar.displayName = 'RadialChart.Bar';
 
 const RadialChartBars: React.FC<IRadialChartBars> = ({
   colors = BAR_COLORS,
   activeColor,
   inactiveOpacity = 1,
   width,
-  cap = "round",
+  cap = 'round',
 }: IRadialChartBars) => {
-  const { data, barWidth } = useRadialChart("Bars");
+  const { data, barWidth } = useRadialChart('Bars');
 
   return (
     <>
@@ -537,40 +491,23 @@ const RadialChartLabel: React.FC<IRadialChartLabel> = ({
   labelStyle,
   valueStyle,
 }: IRadialChartLabel) => {
-  const {
-    data,
-    rings,
-    bands,
-    barWidth,
-    variant,
-    centerX,
-    centerY,
-    radius,
-    selectedIndex,
-  } = useRadialChart("Label");
+  const { data, rings, bands, barWidth, variant, centerX, centerY, radius, selectedIndex } =
+    useRadialChart('Label');
   const index = useSelectedIndex(selectedIndex);
   const point = index >= 0 ? data[index] : undefined;
   const ring = index >= 0 ? rings[index] : undefined;
 
-  const label =
-    point != null
-      ? format
-        ? format(point, index)
-        : point.label
-      : (placeholder ?? "");
+  const label = point != null ? (format ? format(point, index) : point.label) : (placeholder ?? '');
   const value =
     point != null && ring != null
       ? formatValue
         ? formatValue(point, index)
         : formatShare(ring.fraction)
-      : (placeholderValue ?? "");
+      : (placeholderValue ?? '');
 
-  const hole = Math.max(
-    (bands[bands.length - 1]?.radius ?? radius) - barWidth / 2,
-    0,
-  );
+  const hole = Math.max((bands[bands.length - 1]?.radius ?? radius) - barWidth / 2, 0);
   const maxWidth = Math.max(hole * 1.6, 88);
-  const offsetY = variant === "semicircle" ? -hole * 0.55 : -22;
+  const offsetY = variant === 'semicircle' ? -hole * 0.55 : -22;
 
   return (
     <View
@@ -588,12 +525,12 @@ const RadialChartLabel: React.FC<IRadialChartLabel> = ({
     >
       {children ?? (
         <>
-          {label !== "" && (
+          {label !== '' && (
             <Text numberOfLines={1} style={[styles.labelText, labelStyle]}>
               {label}
             </Text>
           )}
-          {value !== "" && (
+          {value !== '' && (
             <Text numberOfLines={1} style={[styles.valueText, valueStyle]}>
               {value}
             </Text>
@@ -608,14 +545,14 @@ const RadialChartLegend: React.FC<IRadialChartLegend> = ({
   colors = BAR_COLORS,
   format,
   formatValue,
-  direction = "column",
+  direction = 'column',
   style,
   itemStyle,
   labelStyle,
   activeLabelStyle,
   valueStyle,
 }: IRadialChartLegend) => {
-  const { data, rings, bottomInset, selectedIndex } = useRadialChart("Legend");
+  const { data, rings, bottomInset, selectedIndex } = useRadialChart('Legend');
   const index = useSelectedIndex(selectedIndex);
 
   return (
@@ -624,24 +561,17 @@ const RadialChartLegend: React.FC<IRadialChartLegend> = ({
       style={[
         styles.legend,
         { height: bottomInset },
-        direction === "column" && styles.legendColumn,
+        direction === 'column' && styles.legendColumn,
         style,
       ]}
     >
       {data.map((point, i) => (
         <View
           key={`${point.label}-${i}`}
-          style={[
-            styles.legendItem,
-            direction === "column" && styles.legendItemColumn,
-            itemStyle,
-          ]}
+          style={[styles.legendItem, direction === 'column' && styles.legendItemColumn, itemStyle]}
         >
           <View
-            style={[
-              styles.legendSwatch,
-              { backgroundColor: point.color ?? colorAt(colors, i) },
-            ]}
+            style={[styles.legendSwatch, { backgroundColor: point.color ?? colorAt(colors, i) }]}
           />
           <Text
             numberOfLines={1}
@@ -655,9 +585,7 @@ const RadialChartLegend: React.FC<IRadialChartLegend> = ({
             {format ? format(point, i) : point.label}
           </Text>
           <Text numberOfLines={1} style={[styles.legendValue, valueStyle]}>
-            {formatValue
-              ? formatValue(point, i)
-              : formatShare(rings[i]?.fraction ?? 0)}
+            {formatValue ? formatValue(point, i) : formatShare(rings[i]?.fraction ?? 0)}
           </Text>
         </View>
       ))}
@@ -687,7 +615,7 @@ const RadialChartTooltip: React.FC<IRadialChartTooltip> = ({
     selectedIndex,
     width,
     height,
-  } = useRadialChart("Tooltip");
+  } = useRadialChart('Tooltip');
   const index = useSelectedIndex(selectedIndex);
   const cardWidth = useSharedValue<number>(0);
   const cardHeight = useSharedValue<number>(0);
@@ -702,20 +630,13 @@ const RadialChartTooltip: React.FC<IRadialChartTooltip> = ({
 
   const radii = useMemo(() => bands.map((band) => band.radius), [bands]);
 
-  const animatedStyle = useAnimatedStyle<
-    Pick<ViewStyle, "transform" | "opacity">
-  >(() => {
+  const animatedStyle = useAnimatedStyle<Pick<ViewStyle, 'transform' | 'opacity'>>(() => {
     const current = selectedIndex.value;
     const bandRadius = radii[current];
     if (bandRadius == null) return { opacity: 0, transform: [] };
 
     const fraction = fractions.value[current] ?? 0;
-    const point = polar(
-      centerX,
-      centerY,
-      bandRadius,
-      startAngle + fraction * sweepAngle,
-    );
+    const point = polar(centerX, centerY, bandRadius, startAngle + fraction * sweepAngle);
     const x = Math.min(
       Math.max(point.x - cardWidth.value / 2, 0),
       Math.max(width - cardWidth.value, 0),
@@ -753,9 +674,7 @@ const RadialChartTooltip: React.FC<IRadialChartTooltip> = ({
                   { backgroundColor: point.color ?? colorAt(colors, index) },
                 ]}
               />
-              {name != null && (
-                <Text style={[styles.tooltipName, nameStyle]}>{name}</Text>
-              )}
+              {name != null && <Text style={[styles.tooltipName, nameStyle]}>{name}</Text>}
               <Text style={[styles.tooltipValue, valueStyle]}>
                 {format ? format(point, index) : String(point.value)}
               </Text>
@@ -768,54 +687,54 @@ const RadialChartTooltip: React.FC<IRadialChartTooltip> = ({
 
 const styles = StyleSheet.create({
   root: {
-    width: "100%",
+    width: '100%',
     height: 260,
   },
   fill: {
     flex: 1,
   },
   label: {
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   labelText: {
     color: LABEL_COLOR,
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: '500',
     letterSpacing: 0.2,
   },
   valueText: {
     color: VALUE_COLOR,
     fontSize: 24,
-    fontWeight: "600",
+    fontWeight: '600',
     letterSpacing: -0.6,
     marginTop: 3,
   },
   legend: {
-    position: "absolute",
+    position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
     columnGap: 16,
     rowGap: 6,
   },
   legendColumn: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    justifyContent: "center",
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'center',
   },
   legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
   },
   legendItemColumn: {
-    width: "100%",
+    width: '100%',
   },
   legendSwatch: {
     width: 6,
@@ -825,42 +744,42 @@ const styles = StyleSheet.create({
   legendLabel: {
     color: LABEL_COLOR,
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   legendLabelActive: {
     color: VALUE_COLOR,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   legendValue: {
     color: LABEL_COLOR,
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: '500',
     letterSpacing: -0.1,
-    marginLeft: "auto",
+    marginLeft: 'auto',
   },
   tooltip: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
   tooltipLabel: {
-    color: "#1C1C1E",
+    color: '#1C1C1E',
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: '600',
     marginBottom: 5,
   },
   tooltipRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   tooltipSwatch: {
@@ -869,42 +788,33 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   tooltipName: {
-    color: "#6E6E73",
+    color: '#6E6E73',
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: '500',
     marginRight: 14,
   },
   tooltipValue: {
-    color: "#1C1C1E",
+    color: '#1C1C1E',
     fontSize: 13,
-    fontWeight: "600",
-    marginLeft: "auto",
+    fontWeight: '600',
+    marginLeft: 'auto',
   },
 });
 
-const Root = createCompoundComponent("RadialChart.Root", memo(RadialChartRoot));
-const Tracks = createCompoundComponent(
-  "RadialChart.Tracks",
-  memo(RadialChartTracks),
-);
-const Bars = createCompoundComponent("RadialChart.Bars", memo(RadialChartBars));
-const Label = createCompoundComponent(
-  "RadialChart.Label",
-  memo(RadialChartLabel),
-  { [OVERLAY_LAYER]: true },
-);
-const Legend = createCompoundComponent(
-  "RadialChart.Legend",
-  memo(RadialChartLegend),
-  { [OVERLAY_LAYER]: true },
-);
-const Tooltip = createCompoundComponent(
-  "RadialChart.Tooltip",
-  memo(RadialChartTooltip),
-  { [OVERLAY_LAYER]: true },
-);
+const Root = createCompoundComponent('RadialChart.Root', memo(RadialChartRoot));
+const Tracks = createCompoundComponent('RadialChart.Tracks', memo(RadialChartTracks));
+const Bars = createCompoundComponent('RadialChart.Bars', memo(RadialChartBars));
+const Label = createCompoundComponent('RadialChart.Label', memo(RadialChartLabel), {
+  [OVERLAY_LAYER]: true,
+});
+const Legend = createCompoundComponent('RadialChart.Legend', memo(RadialChartLegend), {
+  [OVERLAY_LAYER]: true,
+});
+const Tooltip = createCompoundComponent('RadialChart.Tooltip', memo(RadialChartTooltip), {
+  [OVERLAY_LAYER]: true,
+});
 
-const RadialChart = createCompoundComponent("RadialChart", Root, {
+const RadialChart = createCompoundComponent('RadialChart', Root, {
   Root,
   Tracks,
   Bars,
@@ -927,4 +837,4 @@ export type {
   IRadialChartRing,
   IRadialChartBand,
   TRadialChartVariant,
-} from "./types";
+} from './types';

@@ -1,4 +1,4 @@
-import type { WithSpringConfig } from "react-native-reanimated";
+import type { WithSpringConfig } from 'react-native-reanimated';
 
 const SPRING_CONFIG: WithSpringConfig = {
   damping: 20,
@@ -9,9 +9,9 @@ const SPRING_CONFIG: WithSpringConfig = {
 const DRAW_DURATION = 900;
 const MORPH_DURATION = 550;
 
-const LINE_COLOR = "#4ADE80";
-const GRID_COLOR = "rgba(255,255,255,0.08)";
-const CURSOR_BORDER_COLOR = "#FFFFFF";
+const LINE_COLOR = '#4ADE80';
+const GRID_COLOR = 'rgba(255,255,255,0.08)';
+const CURSOR_BORDER_COLOR = '#FFFFFF';
 
 const HORIZONTAL_PADDING = 12;
 const VERTICAL_PADDING = 12;

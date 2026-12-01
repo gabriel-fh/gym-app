@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
-import type { BlurTint } from "expo-blur";
-import type { ViewStyle, GestureResponderEvent } from "react-native";
-import type { AnimatedStyle, SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { BlurTint } from 'expo-blur';
+import type { ViewStyle, GestureResponderEvent } from 'react-native';
+import type { AnimatedStyle, SharedValue } from 'react-native-reanimated';
 
 interface AnimationConfig {
   readonly scale?: number;
@@ -32,14 +32,7 @@ interface BlurConfig {
 
 interface FeedbackConfig {
   haptic?: boolean;
-  hapticType?:
-    | "light"
-    | "medium"
-    | "heavy"
-    | "selection"
-    | "success"
-    | "warning"
-    | "error";
+  hapticType?: 'light' | 'medium' | 'heavy' | 'selection' | 'success' | 'warning' | 'error';
   sound?: boolean;
   onSound?: () => void;
 }
@@ -74,10 +67,8 @@ interface PressableProps {
   readonly testID?: string;
   readonly accessibilityLabel?: string;
   readonly accessibilityHint?: string;
-  readonly accessibilityRole?: "button" | "link" | "none";
-  readonly hitSlop?:
-    | number
-    | { top?: number; bottom?: number; left?: number; right?: number };
+  readonly accessibilityRole?: 'button' | 'link' | 'none';
+  readonly hitSlop?: number | { top?: number; bottom?: number; left?: number; right?: number };
 }
 
 interface PressableContextType {

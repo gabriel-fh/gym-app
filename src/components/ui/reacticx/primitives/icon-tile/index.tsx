@@ -1,24 +1,21 @@
-import React, { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import React, { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
-import { IconTileContext, useIconTile } from "./context";
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
+import { IconTileContext, useIconTile } from './context';
 import {
   DEFAULT_GLOSS_OPACITY,
   DEFAULT_ICON_TILE_SIZE,
   ICON_TILE_GLYPH_RATIO,
   ICON_TILE_RADIUS_RATIO,
   ICON_TILE_TONES,
-} from "./const";
-import type { IIconTileGloss, IIconTileIcon, IIconTileRoot } from "./types";
+} from './const';
+import type { IIconTileGloss, IIconTileIcon, IIconTileRoot } from './types';
 
 type TGradientColors = readonly [string, string, ...string[]];
 
-const GLOSS_COLORS: TGradientColors = [
-  "rgba(255,255,255,1)",
-  "rgba(255,255,255,0)",
-];
+const GLOSS_COLORS: TGradientColors = ['rgba(255,255,255,1)', 'rgba(255,255,255,0)'];
 
 const IconTileGloss: React.FC<IIconTileGloss> = ({
   opacity = DEFAULT_GLOSS_OPACITY,
@@ -36,22 +33,19 @@ const IconTileGloss: React.FC<IIconTileGloss> = ({
 const IconTileRoot: React.FC<IIconTileRoot> = ({
   children,
   size = DEFAULT_ICON_TILE_SIZE,
-  tone = "blue",
+  tone = 'blue',
   colors,
   start = { x: 0.5, y: 0 },
   end = { x: 0.5, y: 1 },
   cornerRadius,
-  contentColor = "#FFFFFF",
+  contentColor = '#FFFFFF',
   gloss = true,
   style,
 }): React.JSX.Element => {
   const radius = cornerRadius ?? size * ICON_TILE_RADIUS_RATIO;
 
   const gradientColors = useMemo<TGradientColors>(
-    () =>
-      (colors && colors.length > 1
-        ? colors
-        : ICON_TILE_TONES[tone]) as TGradientColors,
+    () => (colors && colors.length > 1 ? colors : ICON_TILE_TONES[tone]) as TGradientColors,
     [colors, tone],
   );
 
@@ -67,13 +61,7 @@ const IconTileRoot: React.FC<IIconTileRoot> = ({
 
   return (
     <IconTileContext.Provider value={ctx}>
-      <View
-        style={[
-          styles.root,
-          { width: size, height: size, borderRadius: radius },
-          style,
-        ]}
-      >
+      <View style={[styles.root, { width: size, height: size, borderRadius: radius }, style]}>
         <LinearGradient
           colors={gradientColors}
           start={start}
@@ -93,14 +81,14 @@ const IconTileIcon: React.FC<IIconTileIcon> = ({
   color,
   style,
 }): React.JSX.Element | null => {
-  const { glyphSize, contentColor } = useIconTile("IconTile.Icon");
+  const { glyphSize, contentColor } = useIconTile('IconTile.Icon');
 
   const resolvedSize = size ?? glyphSize;
   const resolvedColor = color ?? contentColor;
 
   if (children == null) return null;
 
-  if (typeof children === "string" || typeof children === "number") {
+  if (typeof children === 'string' || typeof children === 'number') {
     return (
       <Text
         style={[
@@ -119,13 +107,7 @@ const IconTileIcon: React.FC<IIconTileIcon> = ({
   }
 
   return (
-    <View
-      style={[
-        styles.iconSlot,
-        { width: resolvedSize, height: resolvedSize },
-        style as never,
-      ]}
-    >
+    <View style={[styles.iconSlot, { width: resolvedSize, height: resolvedSize }, style as never]}>
       {children}
     </View>
   );
@@ -133,34 +115,29 @@ const IconTileIcon: React.FC<IIconTileIcon> = ({
 
 const styles = StyleSheet.create({
   root: {
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconSlot: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   glyph: {
-    fontWeight: "600",
-    textAlign: "center",
+    fontWeight: '600',
+    textAlign: 'center',
     includeFontPadding: false,
   },
 });
 
-const IconTile = createCompoundComponent("IconTile", IconTileRoot, {
+const IconTile = createCompoundComponent('IconTile', IconTileRoot, {
   Root: IconTileRoot,
   Icon: IconTileIcon,
   Gloss: IconTileGloss,
 });
 
 export { IconTile, IconTileRoot, IconTileIcon, IconTileGloss };
-export { useIconTile } from "./context";
-export { ICON_TILE_TONES } from "./const";
+export { useIconTile } from './context';
+export { ICON_TILE_TONES } from './const';
 export default IconTile;
-export type {
-  IIconTileRoot,
-  IIconTileIcon,
-  IIconTileGloss,
-  TIconTileTone,
-} from "./types";
+export type { IIconTileRoot, IIconTileIcon, IIconTileGloss, TIconTileTone } from './types';

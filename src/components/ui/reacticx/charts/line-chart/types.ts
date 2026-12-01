@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
-type TLineChartCurve = "linear" | "natural" | "step";
+type TLineChartCurve = 'linear' | 'natural' | 'step';
 interface ILineChartPoint {
   readonly x: number;
   readonly y: number;

@@ -3,10 +3,11 @@ import { supabase } from './supabase';
 import { useSync } from './sync';
 import { clearQueue, enqueue, failedCount, readQueue, setQueueOwner } from './sync-queue';
 
-jest.mock('./supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('./supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
 jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn() }));
 
 const from = supabase.from as unknown as jest.Mock;
+const rpc = supabase.rpc as unknown as jest.Mock;
 
 /** Each table answers with its own upsert, so a test can fail one or hold one open. */
 function tables(answers: Record<string, () => Promise<{ error: { message: string } | null }>>) {
@@ -17,6 +18,13 @@ function tables(answers: Record<string, () => Promise<{ error: { message: string
 
 beforeEach(() => {
   from.mockReset();
+  // A server from before versions: the keyed rows go as plain upserts.
+  rpc.mockReset();
+  rpc.mockResolvedValue({
+    data: null,
+    error: { message: 'no function', code: 'PGRST202' },
+    status: 404,
+  });
   setQueueOwner('me');
   clearQueue();
   useSync.setState({ flushing: false, pending: 0, failed: 0, lastError: null });

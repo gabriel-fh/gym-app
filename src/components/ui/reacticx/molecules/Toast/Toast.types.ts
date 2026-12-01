@@ -1,20 +1,14 @@
-import type { Dispatch, ReactNode, SetStateAction } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 type TToastId = string | number;
 
-type TToastType =
-  | "default"
-  | "success"
-  | "error"
-  | "info"
-  | "warning"
-  | "loading";
+type TToastType = 'default' | 'success' | 'error' | 'info' | 'warning' | 'loading';
 
-type TToastPosition = "top" | "bottom";
+type TToastPosition = 'top' | 'bottom';
 
-type TToastTheme = "light" | "dark" | "system";
+type TToastTheme = 'light' | 'dark' | 'system';
 
 type TToastContent = ReactNode | (() => ReactNode);
 
@@ -24,9 +18,9 @@ type TPromise<TData = unknown> = Promise<TData> | (() => Promise<TData>);
 
 type TPromiseResult<TData = unknown> = ReactNode | ((data: TData) => ReactNode);
 
-type TToastSwipeDirection = "horizontal" | "vertical" | "any" | "none";
+type TToastSwipeDirection = 'horizontal' | 'vertical' | 'any' | 'none';
 
-type TToastActionSide = "left" | "right" | "both";
+type TToastActionSide = 'left' | 'right' | 'both';
 
 interface IToastSwipeAction {
   icon?: ReactNode | ((toast: IToast) => ReactNode);
@@ -66,17 +60,11 @@ interface IToast {
   delete?: boolean;
 }
 
-type TExternalToast = Omit<
-  IToast,
-  "id" | "type" | "title" | "jsx" | "promise" | "delete"
-> & {
+type TExternalToast = Omit<IToast, 'id' | 'type' | 'title' | 'jsx' | 'promise' | 'delete'> & {
   id?: TToastId;
 };
 
-interface IPromiseData<TData = unknown> extends Omit<
-  TExternalToast,
-  "description"
-> {
+interface IPromiseData<TData = unknown> extends Omit<TExternalToast, 'description'> {
   loading?: ReactNode;
   success?: TPromiseResult<TData>;
   error?: TPromiseResult;
@@ -180,7 +168,7 @@ interface IToastBody {
 interface IToastSwipeActionLayer {
   action: IToastSwipeAction;
   toast: IToast;
-  side: Exclude<TToastActionSide, "both">;
+  side: Exclude<TToastActionSide, 'both'>;
   rowHeight: number;
   rowWidth: number;
   dragX: SharedValue<number>;
@@ -278,7 +266,7 @@ type TCreateInput = TExternalToast & {
 
 interface IToastLegacyOptions {
   duration?: number;
-  type?: Exclude<TToastType, "loading">;
+  type?: Exclude<TToastType, 'loading'>;
   position?: TToastPosition;
   onClose?: () => void;
   action?: { label: string; onPress: () => void } | null;

@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { StyleSheet, View, Dimensions, Text } from "react-native";
+import React, { useEffect } from 'react';
+import { StyleSheet, View, Dimensions, Text } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -7,27 +7,27 @@ import Animated, {
   Easing,
   withRepeat,
   withSequence,
-} from "react-native-reanimated";
-import { LinearGradient } from "expo-linear-gradient";
-import type { AnimatedProgressBarProps } from "./types";
+} from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { AnimatedProgressBarProps } from './types';
 
 export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
   progress = 0,
   animationDuration = 800,
-  width = "100%",
+  width = '100%',
   height = 10,
-  progressColor = "#2089dc",
-  trackColor = "#e0e0e0",
+  progressColor = '#2089dc',
+  trackColor = '#e0e0e0',
   borderRadius = 4,
   showPercentage = false,
-  percentagePosition = "right",
+  percentagePosition = 'right',
   percentageTextStyle,
   containerStyle,
   formatPercentage = (value: number) => `${Math.round(value * 100)}%`,
   indeterminate = false,
   pulsate = false,
   onAnimationComplete,
-  gradientColors = ["#4dabf7", "#3b5bdb"],
+  gradientColors = ['#4dabf7', '#3b5bdb'],
   useGradient = false,
 }) => {
   const validProgress = Math.min(Math.max(progress, 0), 1);
@@ -36,11 +36,11 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
   const indeterminateValue = useSharedValue(0);
   const pulseValue = useSharedValue(1);
 
-  const screenWidth = Dimensions.get("window").width;
+  const screenWidth = Dimensions.get('window').width;
 
   const containerWidth =
-    typeof width === "string"
-      ? width.endsWith("%")
+    typeof width === 'string'
+      ? width.endsWith('%')
         ? screenWidth * (parseInt(width, 10) / 100)
         : parseInt(width, 10)
       : width;
@@ -101,12 +101,12 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
   const progressBarStyle = useAnimatedStyle(() => {
     if (indeterminate) {
       return {
-        position: "absolute",
+        position: 'absolute',
         left: 0,
         top: 0,
-        width: "30%",
-        height: "100%",
-        backgroundColor: useGradient ? "transparent" : progressColor,
+        width: '30%',
+        height: '100%',
+        backgroundColor: useGradient ? 'transparent' : progressColor,
         borderRadius,
         transform: [
           {
@@ -125,9 +125,9 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
 
     return {
       width: `${progressValue.value * 100}%`,
-      backgroundColor: useGradient ? "transparent" : progressColor,
+      backgroundColor: useGradient ? 'transparent' : progressColor,
       borderRadius,
-      height: "100%",
+      height: '100%',
       transform: pulsate ? [{ scale: pulseValue.value }] : [],
     };
   });
@@ -137,12 +137,10 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
 
     const textContent = formatPercentage(validProgress);
     const textElement = (
-      <Text style={[styles.percentageText, percentageTextStyle]}>
-        {textContent}
-      </Text>
+      <Text style={[styles.percentageText, percentageTextStyle]}>{textContent}</Text>
     );
 
-    if (percentagePosition === "inside" && validProgress > 0.1) {
+    if (percentagePosition === 'inside' && validProgress > 0.1) {
       return <View style={styles.insideTextContainer}>{textElement}</View>;
     }
 
@@ -159,7 +157,7 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
             end={{ x: 1, y: 0 }}
             style={styles.gradient}
           >
-            {percentagePosition === "inside" && renderPercentageText()}
+            {percentagePosition === 'inside' && renderPercentageText()}
           </LinearGradient>
         </Animated.View>
       );
@@ -167,7 +165,7 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
 
     return (
       <Animated.View style={progressBarStyle}>
-        {percentagePosition === "inside" && renderPercentageText()}
+        {percentagePosition === 'inside' && renderPercentageText()}
       </Animated.View>
     );
   };
@@ -178,15 +176,13 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
         styles.container,
         {
           flexDirection:
-            percentagePosition === "left" || percentagePosition === "right"
-              ? "row"
-              : "column",
+            percentagePosition === 'left' || percentagePosition === 'right' ? 'row' : 'column',
         },
         containerStyle,
       ]}
     >
-      {percentagePosition === "left" && renderPercentageText()}
-      {percentagePosition === "top" && renderPercentageText()}
+      {percentagePosition === 'left' && renderPercentageText()}
+      {percentagePosition === 'top' && renderPercentageText()}
 
       <View
         style={[
@@ -196,42 +192,42 @@ export const AnimatedProgressBar: React.FC<AnimatedProgressBarProps> = ({
             height: height,
             backgroundColor: trackColor,
             borderRadius,
-            overflow: "hidden",
+            overflow: 'hidden',
           } as any,
         ]}
       >
         {!indeterminate ? renderProgressBar() : renderProgressBar()}
       </View>
 
-      {percentagePosition === "right" && renderPercentageText()}
-      {percentagePosition === "bottom" && renderPercentageText()}
+      {percentagePosition === 'right' && renderPercentageText()}
+      {percentagePosition === 'bottom' && renderPercentageText()}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   track: {
-    justifyContent: "center",
-    position: "relative",
+    justifyContent: 'center',
+    position: 'relative',
   },
   percentageText: {
     fontSize: 12,
-    fontWeight: "bold",
+    fontWeight: 'bold',
     marginHorizontal: 8,
-    color: "#000",
+    color: '#000',
   },
   insideTextContainer: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   gradient: {
     flex: 1,

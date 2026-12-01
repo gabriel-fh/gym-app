@@ -1,35 +1,35 @@
-import { createContext, useContext } from "react";
-import { StyleSheet } from "react-native";
+import { createContext, useContext } from 'react';
+import { StyleSheet } from 'react-native';
 
-import { TOAST_RADIUS } from "./toast.constants";
-import type { TToastColors, TToastType } from "./Toast.types";
+import { TOAST_RADIUS } from './toast.constants';
+import type { TToastColors, TToastType } from './Toast.types';
 
 const darkColors: TToastColors = {
-  card: "#1A1A1C",
-  border: "rgba(255, 255, 255, 0.08)",
-  foreground: "#F5F5F7",
-  mutedForeground: "#8E8E96",
-  primaryForeground: "#0A0A0B",
-  subtle: "rgba(255, 255, 255, 0.06)",
-  destructive: "#FF5A52",
-  success: "#34D27B",
-  info: "#2FA8FF",
-  warning: "#FFB23E",
-  shadow: "#000000",
+  card: '#1A1A1C',
+  border: 'rgba(255, 255, 255, 0.08)',
+  foreground: '#F5F5F7',
+  mutedForeground: '#8E8E96',
+  primaryForeground: '#0A0A0B',
+  subtle: 'rgba(255, 255, 255, 0.06)',
+  destructive: '#FF5A52',
+  success: '#34D27B',
+  info: '#2FA8FF',
+  warning: '#FFB23E',
+  shadow: '#000000',
 };
 
 const lightColors: TToastColors = {
-  card: "#FFFFFF",
-  border: "rgba(0, 0, 0, 0.06)",
-  foreground: "#0A0A0B",
-  mutedForeground: "#6B6B73",
-  primaryForeground: "#FFFFFF",
-  subtle: "rgba(0, 0, 0, 0.05)",
-  destructive: "#E5484D",
-  success: "#18A957",
-  info: "#0B84FF",
-  warning: "#E08600",
-  shadow: "#0A0A0B",
+  card: '#FFFFFF',
+  border: 'rgba(0, 0, 0, 0.06)',
+  foreground: '#0A0A0B',
+  mutedForeground: '#6B6B73',
+  primaryForeground: '#FFFFFF',
+  subtle: 'rgba(0, 0, 0, 0.05)',
+  destructive: '#E5484D',
+  success: '#18A957',
+  info: '#0B84FF',
+  warning: '#E08600',
+  shadow: '#0A0A0B',
 };
 
 function getToastAccent(colors: TToastColors): Record<TToastType, string> {
@@ -46,16 +46,16 @@ function getToastAccent(colors: TToastColors): Record<TToastType, string> {
 function createToastStyles(colors: TToastColors) {
   return StyleSheet.create({
     region: {
-      position: "absolute",
+      position: 'absolute',
     },
     toastWrapper: {
-      position: "absolute",
+      position: 'absolute',
       left: 0,
       right: 0,
     },
     toast: {
-      flexDirection: "row",
-      alignItems: "center",
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: 12,
       paddingVertical: 14,
       paddingHorizontal: 16,
@@ -71,13 +71,13 @@ function createToastStyles(colors: TToastColors) {
     },
     inner: {
       flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: 12,
     },
     icon: {
-      alignItems: "center",
-      justifyContent: "center",
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     content: {
       flex: 1,
@@ -86,18 +86,18 @@ function createToastStyles(colors: TToastColors) {
     title: {
       color: colors.foreground,
       fontSize: 14,
-      fontWeight: "700",
+      fontWeight: '700',
       lineHeight: 19,
     },
     description: {
       color: colors.mutedForeground,
       fontSize: 13,
-      fontWeight: "500",
+      fontWeight: '500',
       lineHeight: 18,
     },
     actions: {
-      flexDirection: "row",
-      alignItems: "center",
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: 8,
     },
     actionButton: {
@@ -109,7 +109,7 @@ function createToastStyles(colors: TToastColors) {
     actionLabel: {
       color: colors.card,
       fontSize: 13,
-      fontWeight: "700",
+      fontWeight: '700',
     },
     cancelButton: {
       paddingVertical: 7,
@@ -120,33 +120,33 @@ function createToastStyles(colors: TToastColors) {
     cancelLabel: {
       color: colors.foreground,
       fontSize: 13,
-      fontWeight: "500",
+      fontWeight: '500',
     },
     closeButton: {
       width: 22,
       height: 22,
       borderRadius: 11,
-      alignItems: "center",
-      justifyContent: "center",
+      alignItems: 'center',
+      justifyContent: 'center',
       backgroundColor: colors.subtle,
     },
     swipeAction: {
-      position: "absolute",
+      position: 'absolute',
       top: 0,
       bottom: 0,
-      overflow: "hidden",
+      overflow: 'hidden',
     },
     swipeActionSlot: {
-      position: "absolute",
+      position: 'absolute',
       top: 0,
       bottom: 0,
-      alignItems: "center",
-      justifyContent: "center",
+      alignItems: 'center',
+      justifyContent: 'center',
       gap: 4,
     },
     swipeActionLabel: {
       fontSize: 12,
-      fontWeight: "600",
+      fontWeight: '600',
       letterSpacing: 0.1,
     },
   });

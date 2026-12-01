@@ -1,6 +1,6 @@
 // @ts-nocheck
-import type { SharedValue } from "react-native-reanimated";
-import type { PathProps } from "react-native-svg";
+import type { SharedValue } from 'react-native-reanimated';
+import type { PathProps } from 'react-native-svg';
 
 interface IStrokePath extends PathProps {
   animValue: SharedValue<number>;

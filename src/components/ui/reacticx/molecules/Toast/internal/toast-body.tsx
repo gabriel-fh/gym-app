@@ -1,9 +1,9 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from 'react-native';
 
-import { useToastTheme } from "../toast.theme";
-import type { IToastBody } from "../Toast.types";
-import { CloseIcon } from "./toast-icons";
-import { renderContent } from "./toast-item.utils";
+import { useToastTheme } from '../toast.theme';
+import type { IToastBody } from '../Toast.types';
+import { CloseIcon } from './toast-icons';
+import { renderContent } from './toast-item.utils';
 
 function ToastBody({
   toast,
@@ -28,9 +28,7 @@ function ToastBody({
 
       <View style={styles.content}>
         {toast.title != null ? (
-          <Text style={[styles.title, titleStyle]}>
-            {renderContent(toast.title)}
-          </Text>
+          <Text style={[styles.title, titleStyle]}>{renderContent(toast.title)}</Text>
         ) : null}
         {toast.description != null ? (
           <Text style={[styles.description, descriptionStyle]}>
@@ -54,7 +52,7 @@ function ToastBody({
         </View>
       ) : null}
 
-      {closeButton && dismissible && type !== "loading" ? (
+      {closeButton && dismissible && type !== 'loading' ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close"

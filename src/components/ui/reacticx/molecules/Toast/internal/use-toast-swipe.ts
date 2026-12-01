@@ -1,12 +1,12 @@
-import { useMemo } from "react";
-import * as Haptics from "expo-haptics";
-import { Gesture } from "react-native-gesture-handler";
+import { useMemo } from 'react';
+import * as Haptics from 'expo-haptics';
+import { Gesture } from 'react-native-gesture-handler';
 
 // v3 publishes two PanGesture types and exports the one Gesture.Pan() does not
 // return, so the hook takes its return type from the builder itself.
 type PanGesture = ReturnType<typeof Gesture.Pan>;
-import { withDelay, withSpring, withTiming } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import { withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import {
   commitTiming,
@@ -14,7 +14,7 @@ import {
   EXIT_MS,
   releaseTiming,
   spring as springPresets,
-} from "../toast.animation";
+} from '../toast.animation';
 import {
   TOAST_ACTION_FLING_VELOCITY,
   TOAST_ACTION_MIN_OPEN,
@@ -24,9 +24,9 @@ import {
   TOAST_SWIPE_FAIL,
   TOAST_SWIPE_THRESHOLD,
   TOAST_SWIPE_VELOCITY,
-} from "../toast.constants";
-import { getCommitWidth, shapeCounterSwipe, shapeSwipe } from "../toast.math";
-import type { IToastSwipe } from "../Toast.types";
+} from '../toast.constants';
+import { getCommitWidth, shapeCounterSwipe, shapeSwipe } from '../toast.math';
+import type { IToastSwipe } from '../Toast.types';
 
 // Haptics are a nicety — a platform without them must never break the gesture.
 function impact(style: Haptics.ImpactFeedbackStyle) {
@@ -69,7 +69,7 @@ function useToastSwipe({
   // still returns the legacy one.
   return useMemo(() => {
     const hasAction = action != null;
-    const side = action?.direction ?? "left";
+    const side = action?.direction ?? 'left';
     const revealWidth = action?.revealWidth ?? TOAST_ACTION_REVEAL_WIDTH;
     const commitWidth = getCommitWidth(
       rowWidth,
@@ -78,10 +78,9 @@ function useToastSwipe({
       action?.commitOffset,
     );
 
-    const allowX =
-      hasAction || swipeDirection === "horizontal" || swipeDirection === "any";
-    const allowY = swipeDirection === "vertical" || swipeDirection === "any";
-    const active = enabled && swipeDirection !== "none" && (allowX || allowY);
+    const allowX = hasAction || swipeDirection === 'horizontal' || swipeDirection === 'any';
+    const allowY = swipeDirection === 'vertical' || swipeDirection === 'any';
+    const active = enabled && swipeDirection !== 'none' && (allowX || allowY);
 
     let pan = Gesture.Pan().enabled(active);
 
@@ -94,13 +93,13 @@ function useToastSwipe({
 
     return pan
       .onBegin(() => {
-        "worklet";
+        'worklet';
         swipeOrigin.value = dragX.value;
         armed.value = Math.abs(dragX.value) >= commitWidth ? 1 : 0;
         scheduleOnRN(onInteractingChange, true);
       })
       .onUpdate((e) => {
-        "worklet";
+        'worklet';
         if (lockedAxis.value === 0) {
           const ax = Math.abs(e.translationX);
           const ay = Math.abs(e.translationY);
@@ -118,9 +117,7 @@ function useToastSwipe({
           }
 
           const opening =
-            side === "both" ||
-            (side === "left" && raw < 0) ||
-            (side === "right" && raw > 0);
+            side === 'both' || (side === 'left' && raw < 0) || (side === 'right' && raw > 0);
 
           const shaped = opening
             ? shapeSwipe(raw, revealWidth, rowWidth)
@@ -139,34 +136,22 @@ function useToastSwipe({
         }
       })
       .onEnd((e) => {
-        "worklet";
+        'worklet';
         const axis = lockedAxis.value;
         const flickX = Math.abs(e.velocityX) >= TOAST_SWIPE_VELOCITY * 1000;
 
         if (axis === 1 && allowX && hasAction) {
           const travel = Math.abs(dragX.value);
           const openSign =
-            side === "left"
-              ? -1
-              : side === "right"
-                ? 1
-                : Math.sign(dragX.value) || -1;
+            side === 'left' ? -1 : side === 'right' ? 1 : Math.sign(dragX.value) || -1;
           const towardOpen = Math.sign(dragX.value) === openSign;
           const velocityOpen = Math.sign(e.velocityX) === openSign;
-          const fling =
-            velocityOpen &&
-            Math.abs(e.velocityX) >= TOAST_ACTION_FLING_VELOCITY;
+          const fling = velocityOpen && Math.abs(e.velocityX) >= TOAST_ACTION_FLING_VELOCITY;
 
-          if (
-            towardOpen &&
-            (travel >= commitWidth || (fling && travel >= revealWidth))
-          ) {
+          if (towardOpen && (travel >= commitWidth || (fling && travel >= revealWidth))) {
             armed.value = 0;
             dragX.value = withTiming(openSign * rowWidth, commitTiming);
-            presence.value = withDelay(
-              COMMIT_MS,
-              withTiming(0, { duration: EXIT_MS }),
-            );
+            presence.value = withDelay(COMMIT_MS, withTiming(0, { duration: EXIT_MS }));
             if (haptics) scheduleOnRN(notifyCommit);
             scheduleOnRN(commitBySwipe);
             return;
@@ -177,10 +162,7 @@ function useToastSwipe({
             (travel >= revealWidth * 0.5 ||
               (travel >= TOAST_ACTION_MIN_OPEN && velocityOpen && flickX));
 
-          dragX.value = withTiming(
-            shouldOpen ? openSign * revealWidth : 0,
-            releaseTiming,
-          );
+          dragX.value = withTiming(shouldOpen ? openSign * revealWidth : 0, releaseTiming);
           scheduleOnRN(onOpenChange, shouldOpen);
           return;
         }
@@ -214,7 +196,7 @@ function useToastSwipe({
         dragY.value = withSpring(0, springPresets.snappy);
       })
       .onFinalize(() => {
-        "worklet";
+        'worklet';
         lockedAxis.value = 0;
         armed.value = 0;
         scheduleOnRN(onInteractingChange, false);

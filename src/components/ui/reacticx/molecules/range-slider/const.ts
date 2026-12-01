@@ -1,4 +1,4 @@
-import type { WithSpringConfig } from "react-native-reanimated";
+import type { WithSpringConfig } from 'react-native-reanimated';
 
 const SPRING_GLIDE: WithSpringConfig = {
   stiffness: 700,
@@ -22,10 +22,10 @@ const ACTIVE_SCALE_Y = 1.35;
 // The registry ships a dark-only palette of translucent whites; this project hands
 // the colours in from the tokens at every call site, so these are only a fallback.
 const THEME = {
-  track: "rgba(120,120,128,0.22)",
-  fill: "rgba(120,120,128,0.32)",
-  thumb: "#ffffff",
-  tick: "rgba(120,120,128,0.45)",
+  track: 'rgba(120,120,128,0.22)',
+  fill: 'rgba(120,120,128,0.32)',
+  thumb: '#ffffff',
+  tick: 'rgba(120,120,128,0.45)',
 };
 
 export {

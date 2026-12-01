@@ -99,6 +99,8 @@ export default function AssessmentScreen() {
   const assessment = useAssessment(session?.user.id, program ?? null, which);
 
   const [draft, setDraft] = useState<Record<string, string>>({});
+  // The version under each field when typing in it began: the edit is made on that value.
+  const [bases, setBases] = useState<Record<string, number | null>>({});
 
   const data = assessment.data;
   const title = which === 'final' ? strings.assessment.final : strings.assessment.initial;
@@ -150,6 +152,7 @@ export default function AssessmentScreen() {
       unit: item.unit,
       value: parsed,
       date: localDateToday(),
+      shown: item.key in bases ? bases[item.key] : item.version,
     });
   };
 
@@ -175,6 +178,9 @@ export default function AssessmentScreen() {
             value={shown(item)}
             onChange={(text) => {
               setDraft((current) => ({ ...current, [item.key]: text }));
+              setBases((current) =>
+                item.key in current ? current : { ...current, [item.key]: item.version },
+              );
               commit(item, text);
             }}
             onCommit={() => commit(item)}

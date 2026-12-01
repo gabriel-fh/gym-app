@@ -1,6 +1,6 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from 'react';
 
-import type { IIconTileContext, TIconTileContext } from "./types";
+import type { IIconTileContext, TIconTileContext } from './types';
 
 const IconTileContext = createContext<IIconTileContext | null>(null);
 

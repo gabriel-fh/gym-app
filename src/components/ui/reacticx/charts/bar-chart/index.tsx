@@ -1,19 +1,6 @@
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  type LayoutChangeEvent,
-  type ViewStyle,
-} from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -24,10 +11,10 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
-} from "react-native-reanimated";
-import { Canvas, LinearGradient, Path, vec } from "@shopify/react-native-skia";
-import { scheduleOnRN } from "react-native-worklets";
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
+} from 'react-native-reanimated';
+import { Canvas, LinearGradient, Path, vec } from '@shopify/react-native-skia';
+import { scheduleOnRN } from 'react-native-worklets';
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
   buildGridPath,
   indexForX,
@@ -38,7 +25,7 @@ import {
   toDomain,
   toSlots,
   valueToHeight,
-} from "./helper";
+} from './helper';
 import {
   AXIS_COLOR,
   BAR_COLOR,
@@ -53,8 +40,8 @@ import {
   STAGGER,
   TICK_COUNT,
   TOP_INSET,
-} from "./const";
-import { BarChartContext, useBarChart } from "./context";
+} from './const';
+import { BarChartContext, useBarChart } from './context';
 import type {
   IBarChartBar,
   IBarChartSlot,
@@ -66,17 +53,15 @@ import type {
   IBarChartTooltip,
   IBarChartXAxis,
   IBarChartYAxis,
-} from "./types";
+} from './types';
 
-const OVERLAY_LAYER = "__barChartOverlay";
+const OVERLAY_LAYER = '__barChartOverlay';
 
 const isOverlayChild = (child: React.ReactNode): boolean =>
   React.isValidElement(child) &&
   (child.type as unknown as Record<string, unknown>)[OVERLAY_LAYER] === true;
 
-const useSelectedIndex = (
-  selectedIndex: IBarChartContext["selectedIndex"],
-): number => {
+const useSelectedIndex = (selectedIndex: IBarChartContext['selectedIndex']): number => {
   const [index, setIndex] = useState<number>(-1);
   useAnimatedReaction(
     () => selectedIndex.value,
@@ -124,16 +109,11 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
   const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
     setSize((current) =>
-      current.width === width && current.height === height
-        ? current
-        : { width, height },
+      current.width === width && current.height === height ? current : { width, height },
     );
   }, []);
 
-  const domain = useMemo(
-    () => toDomain(data, tickCount, maxY),
-    [data, tickCount, maxY],
-  );
+  const domain = useMemo(() => toDomain(data, tickCount, maxY), [data, tickCount, maxY]);
 
   const plotLeft = leftInset;
   const plotTop = topInset;
@@ -185,9 +165,7 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
     const from = originValues.value;
     const to = targetValues.value;
     const progress = morph.value;
-    originValues.value = values.map((_, i) =>
-      lerp(from[i] ?? 0, to[i] ?? 0, progress),
-    );
+    originValues.value = values.map((_, i) => lerp(from[i] ?? 0, to[i] ?? 0, progress));
     targetValues.value = values;
 
     cancelAnimation(morph);
@@ -218,8 +196,7 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
       const slot = slotList[i]!;
       const value = lerp(origin[i] ?? 0, target[i] ?? 0, morph.value);
       const full = valueToHeight(value, domain.min, domain.max, plotHeight);
-      const height =
-        full * staggerProgress(grow.value, i, slotList.length, stagger);
+      const height = full * staggerProgress(grow.value, i, slotList.length, stagger);
       out.push({
         x: slot.x,
         width: slot.width,
@@ -251,7 +228,7 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
       .enabled(enablePan)
       .minDistance(0)
       .onBegin((event) => {
-        "worklet";
+        'worklet';
         const index = indexForX(slotsShared.value, event.x);
         if (index >= 0 && index !== selectedIndex.value) {
           selectedIndex.value = index;
@@ -261,7 +238,7 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
         scheduleOnRN(handleGestureStart);
       })
       .onUpdate((event) => {
-        "worklet";
+        'worklet';
         const index = indexForX(slotsShared.value, event.x);
         if (index >= 0 && index !== selectedIndex.value) {
           selectedIndex.value = index;
@@ -269,7 +246,7 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
         }
       })
       .onFinalize(() => {
-        "worklet";
+        'worklet';
         isActive.value = withTiming(0, { duration: 220 });
         selectedIndex.value = -1;
         scheduleOnRN(handleGestureEnd);
@@ -336,15 +313,11 @@ const BarChartRoot: React.FC<IBarChartRoot> = ({
         <View style={styles.fill}>
           <Canvas style={styles.fill}>
             {isReady ? (
-              <BarChartContext.Provider value={context}>
-                {canvasChildren}
-              </BarChartContext.Provider>
+              <BarChartContext.Provider value={context}>{canvasChildren}</BarChartContext.Provider>
             ) : null}
           </Canvas>
           {isReady ? (
-            <BarChartContext.Provider value={context}>
-              {overlayChildren}
-            </BarChartContext.Provider>
+            <BarChartContext.Provider value={context}>{overlayChildren}</BarChartContext.Provider>
           ) : null}
         </View>
       </GestureDetector>
@@ -356,19 +329,16 @@ const BarChartGrid: React.FC<IBarChartGrid> = ({
   color = GRID_COLOR,
   thickness = 1,
 }: IBarChartGrid) => {
-  const { domain, plotLeft, plotBottom, plotHeight, width } =
-    useBarChart("Grid");
+  const { domain, plotLeft, plotBottom, plotHeight, width } = useBarChart('Grid');
 
   const path = useMemo(
     () => buildGridPath(domain, plotLeft, width, plotBottom, plotHeight),
     [domain, plotBottom, plotHeight, plotLeft, width],
   );
 
-  if (path === "") return null;
+  if (path === '') return null;
 
-  return (
-    <Path path={path} color={color} style="stroke" strokeWidth={thickness} />
-  );
+  return <Path path={path} color={color} style="stroke" strokeWidth={thickness} />;
 };
 
 const BarChartHighlight: React.FC<IBarChartHighlight> = ({
@@ -376,8 +346,7 @@ const BarChartHighlight: React.FC<IBarChartHighlight> = ({
   radius = 0,
   inset = 14,
 }: IBarChartHighlight) => {
-  const { slots, plotTop, plotHeight, isActive, selectedIndex } =
-    useBarChart("Highlight");
+  const { slots, plotTop, plotHeight, isActive, selectedIndex } = useBarChart('Highlight');
   const bandX = useSharedValue<number>(0);
   const bandWidth = useSharedValue<number>(0);
 
@@ -399,14 +368,8 @@ const BarChartHighlight: React.FC<IBarChartHighlight> = ({
   const path = useDerivedValue<string>(
     () =>
       bandWidth.value <= 0
-        ? "M 0 0"
-        : roundedRect(
-            bandX.value,
-            plotTop,
-            bandWidth.value,
-            plotHeight,
-            radius,
-          ),
+        ? 'M 0 0'
+        : roundedRect(bandX.value, plotTop, bandWidth.value, plotHeight, radius),
     [plotTop, plotHeight, radius],
   );
 
@@ -420,19 +383,12 @@ const BarChartBar: React.FC<{
   readonly radius?: number;
   readonly gradientColors?: readonly string[];
 }> = memo(({ index, color, activeColor, radius, gradientColors }) => {
-  const { bars, plotTop, plotBottom, selectedIndex, isActive } =
-    useBarChart("Bars");
+  const { bars, plotTop, plotBottom, selectedIndex, isActive } = useBarChart('Bars');
 
   const path = useDerivedValue<string>(() => {
     const bar = bars.value[index];
-    if (bar == null || bar.height <= 0.5) return "M 0 0";
-    return roundedRect(
-      bar.x,
-      bar.top,
-      bar.width,
-      bar.height,
-      radius ?? bar.width / 2,
-    );
+    if (bar == null || bar.height <= 0.5) return 'M 0 0';
+    return roundedRect(bar.x, bar.top, bar.width, bar.height, radius ?? bar.width / 2);
   }, [index, radius]);
 
   const selection = useDerivedValue<number>(
@@ -461,7 +417,7 @@ const BarChartBar: React.FC<{
     </Path>
   );
 });
-BarChartBar.displayName = "BarChart.Bar";
+BarChartBar.displayName = 'BarChart.Bar';
 
 const BarChartBars: React.FC<IBarChartBars> = ({
   color = BAR_COLOR,
@@ -469,7 +425,7 @@ const BarChartBars: React.FC<IBarChartBars> = ({
   radius,
   activeColor,
 }: IBarChartBars) => {
-  const { data } = useBarChart("Bars");
+  const { data } = useBarChart('Bars');
 
   return (
     <>
@@ -487,11 +443,8 @@ const BarChartBars: React.FC<IBarChartBars> = ({
   );
 };
 
-const BarChartYAxis: React.FC<IBarChartYAxis> = ({
-  format,
-  style,
-}: IBarChartYAxis) => {
-  const { domain, plotLeft, plotBottom, plotHeight } = useBarChart("YAxis");
+const BarChartYAxis: React.FC<IBarChartYAxis> = ({ format, style }: IBarChartYAxis) => {
+  const { domain, plotLeft, plotBottom, plotHeight } = useBarChart('YAxis');
 
   const span = domain.max - domain.min || 1;
   const step = (domain.ticks[1] ?? 1) - (domain.ticks[0] ?? 0);
@@ -524,8 +477,7 @@ const BarChartXAxis: React.FC<IBarChartXAxis> = ({
   style,
   activeStyle,
 }: IBarChartXAxis) => {
-  const { data, slots, plotBottom, plotWidth, selectedIndex } =
-    useBarChart("XAxis");
+  const { data, slots, plotBottom, plotWidth, selectedIndex } = useBarChart('XAxis');
   const index = useSelectedIndex(selectedIndex);
 
   const slotWidth = data.length > 0 ? plotWidth / data.length : 0;
@@ -570,8 +522,7 @@ const BarChartTooltip: React.FC<IBarChartTooltip> = ({
   nameStyle,
   valueStyle,
 }: IBarChartTooltip) => {
-  const { data, bars, isActive, selectedIndex, width, plotTop } =
-    useBarChart("Tooltip");
+  const { data, bars, isActive, selectedIndex, width, plotTop } = useBarChart('Tooltip');
   const index = useSelectedIndex(selectedIndex);
   const cardWidth = useSharedValue<number>(0);
   const cardHeight = useSharedValue<number>(0);
@@ -584,9 +535,7 @@ const BarChartTooltip: React.FC<IBarChartTooltip> = ({
     [cardHeight, cardWidth],
   );
 
-  const animatedStyle = useAnimatedStyle<
-    Pick<ViewStyle, "transform" | "opacity">
-  >(() => {
+  const animatedStyle = useAnimatedStyle<Pick<ViewStyle, 'transform' | 'opacity'>>(() => {
     const bar = bars.value[selectedIndex.value];
     if (bar == null) return { opacity: 0, transform: [] };
 
@@ -619,12 +568,8 @@ const BarChartTooltip: React.FC<IBarChartTooltip> = ({
           <>
             <Text style={[styles.tooltipLabel, labelStyle]}>{point.label}</Text>
             <View style={styles.tooltipRow}>
-              <View
-                style={[styles.tooltipSwatch, { backgroundColor: swatchColor }]}
-              />
-              {name != null && (
-                <Text style={[styles.tooltipName, nameStyle]}>{name}</Text>
-              )}
+              <View style={[styles.tooltipSwatch, { backgroundColor: swatchColor }]} />
+              {name != null && <Text style={[styles.tooltipName, nameStyle]}>{name}</Text>}
               <Text style={[styles.tooltipValue, valueStyle]}>
                 {format ? format(point, index) : String(point.value)}
               </Text>
@@ -637,52 +582,52 @@ const BarChartTooltip: React.FC<IBarChartTooltip> = ({
 
 const styles = StyleSheet.create({
   root: {
-    width: "100%",
+    width: '100%',
     height: 260,
   },
   fill: {
     flex: 1,
   },
   axisText: {
-    position: "absolute",
+    position: 'absolute',
     color: AXIS_COLOR,
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   yAxisText: {
     left: 0,
-    textAlign: "right",
+    textAlign: 'right',
   },
   xAxisText: {
-    textAlign: "center",
+    textAlign: 'center',
   },
   xAxisTextActive: {
-    color: "#1C1C1E",
-    fontWeight: "700",
+    color: '#1C1C1E',
+    fontWeight: '700',
   },
   tooltip: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
   tooltipLabel: {
-    color: "#1C1C1E",
+    color: '#1C1C1E',
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: '600',
     marginBottom: 6,
   },
   tooltipRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   tooltipSwatch: {
@@ -691,39 +636,34 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   tooltipName: {
-    color: "#6E6E73",
+    color: '#6E6E73',
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: '500',
     marginRight: 16,
   },
   tooltipValue: {
-    color: "#1C1C1E",
+    color: '#1C1C1E',
     fontSize: 15,
-    fontWeight: "700",
-    marginLeft: "auto",
+    fontWeight: '700',
+    marginLeft: 'auto',
   },
 });
 
-const Root = createCompoundComponent("BarChart.Root", memo(BarChartRoot));
-const Grid = createCompoundComponent("BarChart.Grid", memo(BarChartGrid));
-const Highlight = createCompoundComponent(
-  "BarChart.Highlight",
-  memo(BarChartHighlight),
-);
-const Bars = createCompoundComponent("BarChart.Bars", memo(BarChartBars));
-const YAxis = createCompoundComponent("BarChart.YAxis", memo(BarChartYAxis), {
+const Root = createCompoundComponent('BarChart.Root', memo(BarChartRoot));
+const Grid = createCompoundComponent('BarChart.Grid', memo(BarChartGrid));
+const Highlight = createCompoundComponent('BarChart.Highlight', memo(BarChartHighlight));
+const Bars = createCompoundComponent('BarChart.Bars', memo(BarChartBars));
+const YAxis = createCompoundComponent('BarChart.YAxis', memo(BarChartYAxis), {
   [OVERLAY_LAYER]: true,
 });
-const XAxis = createCompoundComponent("BarChart.XAxis", memo(BarChartXAxis), {
+const XAxis = createCompoundComponent('BarChart.XAxis', memo(BarChartXAxis), {
   [OVERLAY_LAYER]: true,
 });
-const Tooltip = createCompoundComponent(
-  "BarChart.Tooltip",
-  memo(BarChartTooltip),
-  { [OVERLAY_LAYER]: true },
-);
+const Tooltip = createCompoundComponent('BarChart.Tooltip', memo(BarChartTooltip), {
+  [OVERLAY_LAYER]: true,
+});
 
-const BarChart = createCompoundComponent("BarChart", Root, {
+const BarChart = createCompoundComponent('BarChart', Root, {
   Root,
   Grid,
   Highlight,
@@ -748,4 +688,4 @@ export type {
   IBarChartSlot,
   IBarChartDomain,
   IBarChartBar,
-} from "./types";
+} from './types';

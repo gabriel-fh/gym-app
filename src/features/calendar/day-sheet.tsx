@@ -28,8 +28,8 @@ type Props = {
   date: LocalDate | null;
   day: Day | undefined;
   onMarkDone: () => void;
-  onHabit: (habitId: string, count: number) => void;
-  onWeight: (weightKg: number | null) => void;
+  onHabit: (habitId: string, count: number, shown: number | null) => void;
+  onWeight: (weightKg: number | null, shown: number | null) => void;
   onAssessment: (kind: 'initial' | 'final') => void;
   onDismiss: () => void;
 };
@@ -48,10 +48,15 @@ function Habits({
   onHabit,
 }: {
   habits: Day['habits'];
-  onHabit: (habitId: string, count: number) => void;
+  onHabit: (habitId: string, count: number, shown: number | null) => void;
 }) {
   const [counts, setCounts] = useState<Record<string, number>>(() =>
     Object.fromEntries(habits.map((habit) => [habit.id, habit.count])),
+  );
+  // The version of each count held here, taken with it: a read that lands later changes
+  // neither, so an edit never claims a version whose value it did not see.
+  const [versions] = useState<Record<string, number | null>>(() =>
+    Object.fromEntries(habits.map((habit) => [habit.id, habit.version])),
   );
 
   return (
@@ -66,7 +71,7 @@ function Habits({
             count={counts[habit.id] ?? habit.count}
             onChange={(count) => {
               setCounts((current) => ({ ...current, [habit.id]: count }));
-              onHabit(habit.id, count);
+              onHabit(habit.id, count, habit.id in versions ? versions[habit.id] : habit.version);
             }}
           />
         ))}
@@ -82,10 +87,12 @@ function Habits({
  */
 function Weight({
   weightKg,
+  version,
   onWeight,
 }: {
   weightKg: number | null;
-  onWeight: (weightKg: number | null) => void;
+  version: number | null;
+  onWeight: (weightKg: number | null, shown: number | null) => void;
 }) {
   const colors = useThemeColors();
   const [text, setText] = useState(weightKg === null ? '' : String(weightKg));
@@ -97,6 +104,8 @@ function Weight({
   };
 
   const saved = useRef(weightKg);
+  // Taken with the value the field opened on, for the same reason as the habits.
+  const shown = useRef(version);
   const latest = useRef({ text, onWeight });
 
   useEffect(() => {
@@ -119,7 +128,7 @@ function Weight({
 
     if (kg !== saved.current) {
       saved.current = kg;
-      latest.current.onWeight(kg);
+      latest.current.onWeight(kg, shown.current);
     }
   }, []);
 
@@ -269,7 +278,12 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
           ) : null}
 
           {day && weighable ? (
-            <Weight key={`weight-${date ?? 'none'}`} weightKg={day.weightKg} onWeight={onWeight} />
+            <Weight
+              key={`weight-${date ?? 'none'}`}
+              weightKg={day.weightKg}
+              version={day.weightVersion}
+              onWeight={onWeight}
+            />
           ) : null}
 
           {day && day.habits.length > 0 ? (

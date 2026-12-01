@@ -1,14 +1,10 @@
-import React, { Children, isValidElement, useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
-import { SquircleView } from "@/components/ui/reacticx/base/squircle-view";
-import { fontFamily, typeScale } from "@/theme/tokens";
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
+import React, { Children, isValidElement, useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SquircleView } from '@/components/ui/reacticx/base/squircle-view';
+import { fontFamily, typeScale } from '@/theme/tokens';
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
   ListContext,
   ListItemContentContext,
@@ -18,7 +14,7 @@ import {
   useList,
   useListItem,
   useListRow,
-} from "./context";
+} from './context';
 import {
   LIST_CORNER_RADIUS,
   LIST_ICON_GAP,
@@ -29,7 +25,7 @@ import {
   LIST_SEPARATOR_INSET,
   LIST_SEPARATOR_INSET_ICON,
   LIST_THEME,
-} from "./const";
+} from './const';
 import type {
   IListContextValue,
   IListItem,
@@ -46,21 +42,18 @@ import type {
   IListSectionFooter,
   IListSectionTitle,
   IListSeparator,
-} from "./types";
+} from './types';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const ListRoot: React.FC<IListRoot> = ({
   children,
-  theme = "dark",
+  theme = 'dark',
   style,
 }): React.JSX.Element & React.ReactNode => {
   const palette = LIST_THEME[theme];
 
-  const ctx = useMemo<IListContextValue>(
-    () => ({ theme, palette }),
-    [theme, palette],
-  );
+  const ctx = useMemo<IListContextValue>(() => ({ theme, palette }), [theme, palette]);
 
   return (
     <ListContext.Provider value={ctx}>
@@ -74,7 +67,7 @@ const ListSeparator: React.FC<IListSeparator> = ({
   spacing,
   style,
 }): React.JSX.Element & React.ReactNode => {
-  const { palette } = useList("List.Separator");
+  const { palette } = useList('List.Separator');
 
   if (spacing != null) {
     return <View style={[{ height: spacing }, style]} />;
@@ -82,11 +75,7 @@ const ListSeparator: React.FC<IListSeparator> = ({
 
   return (
     <View
-      style={[
-        styles.separator,
-        { backgroundColor: palette.separator, marginLeft: inset },
-        style,
-      ]}
+      style={[styles.separator, { backgroundColor: palette.separator, marginLeft: inset }, style]}
     />
   );
 };
@@ -95,26 +84,18 @@ const ListSectionTitle: React.FC<IListSectionTitle> = ({
   children,
   style,
 }): React.JSX.Element & React.ReactNode => {
-  const { palette } = useList("List.Section.Title");
+  const { palette } = useList('List.Section.Title');
 
-  return (
-    <Text style={[styles.sectionTitle, { color: palette.header }, style]}>
-      {children}
-    </Text>
-  );
+  return <Text style={[styles.sectionTitle, { color: palette.header }, style]}>{children}</Text>;
 };
 
 const ListSectionFooter: React.FC<IListSectionFooter> = ({
   children,
   style,
 }): React.JSX.Element & React.ReactNode => {
-  const { palette } = useList("List.Section.Footer");
+  const { palette } = useList('List.Section.Footer');
 
-  return (
-    <Text style={[styles.sectionFooter, { color: palette.footer }, style]}>
-      {children}
-    </Text>
-  );
+  return <Text style={[styles.sectionFooter, { color: palette.footer }, style]}>{children}</Text>;
 };
 
 const isSeparator = (node: React.ReactNode): boolean =>
@@ -124,7 +105,7 @@ const ListSectionContent: React.FC<IListSectionContent> = ({
   children,
   style,
 }): React.JSX.Element => {
-  const { palette } = useList("List.Section.Content");
+  const { palette } = useList('List.Section.Content');
   const rows = Children.toArray(children);
 
   return (
@@ -149,27 +130,18 @@ const ListSectionContent: React.FC<IListSectionContent> = ({
   );
 };
 
-const ListSection: React.FC<IListSection> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  useList("List.Section");
+const ListSection: React.FC<IListSection> = ({ children, style }): React.JSX.Element => {
+  useList('List.Section');
   return <View style={[styles.section, style]}>{children}</View>;
 };
 
-const ListItemIcon: React.FC<IListItemIcon> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  useListItem("List.Item.Icon");
+const ListItemIcon: React.FC<IListItemIcon> = ({ children, style }): React.JSX.Element => {
+  useListItem('List.Item.Icon');
   return <View style={[styles.icon, style]}>{children}</View>;
 };
 
-const ListItemContent: React.FC<IListItemContent> = ({
-  children,
-  style,
-}): React.JSX.Element => {
-  useListItem("List.Item.Content");
+const ListItemContent: React.FC<IListItemContent> = ({ children, style }): React.JSX.Element => {
+  useListItem('List.Item.Content');
   return (
     <ListItemContentContext.Provider value={true}>
       <View style={[styles.content, style]}>{children}</View>
@@ -182,8 +154,8 @@ const ListItemTitle: React.FC<IListItemTitle> = ({
   numberOfLines = 1,
   style,
 }): React.JSX.Element => {
-  const { palette } = useList("List.Item.Title");
-  const { destructive } = useListItem("List.Item.Title");
+  const { palette } = useList('List.Item.Title');
+  const { destructive } = useListItem('List.Item.Title');
 
   const inContent = useIsInListItemContent();
 
@@ -207,8 +179,8 @@ const ListItemSubtitle: React.FC<IListItemSubtitle> = ({
   numberOfLines = 1,
   style,
 }): React.JSX.Element => {
-  const { palette } = useList("List.Item.Subtitle");
-  useListItem("List.Item.Subtitle");
+  const { palette } = useList('List.Item.Subtitle');
+  useListItem('List.Item.Subtitle');
 
   return (
     <Text
@@ -225,8 +197,8 @@ const ListItemValue: React.FC<IListItemValue> = ({
   numberOfLines = 1,
   style,
 }): React.JSX.Element => {
-  const { palette } = useList("List.Item.Value");
-  useListItem("List.Item.Value");
+  const { palette } = useList('List.Item.Value');
+  useListItem('List.Item.Value');
 
   return (
     <Text
@@ -243,8 +215,8 @@ const ListItemChevron: React.FC<IListItemChevron> = ({
   color,
   style,
 }): React.JSX.Element => {
-  const { palette } = useList("List.Item.Chevron");
-  useListItem("List.Item.Chevron");
+  const { palette } = useList('List.Item.Chevron');
+  useListItem('List.Item.Chevron');
 
   return (
     <Feather
@@ -268,7 +240,7 @@ const ListItem: React.FC<IListItem> = ({
   destructive = false,
   style,
 }): React.JSX.Element => {
-  const { palette } = useList("List.Item");
+  const { palette } = useList('List.Item');
   const { isLast } = useListRow();
   const active = useSharedValue(0);
 
@@ -297,11 +269,7 @@ const ListItem: React.FC<IListItem> = ({
     >
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.highlight,
-          { backgroundColor: palette.highlight },
-          highlightStyle,
-        ]}
+        style={[styles.highlight, { backgroundColor: palette.highlight }, highlightStyle]}
       />
       {children}
     </AnimatedPressable>
@@ -318,9 +286,7 @@ const ListItem: React.FC<IListItem> = ({
             styles.separator,
             {
               backgroundColor: palette.separator,
-              marginLeft: hasIcon(children)
-                ? LIST_SEPARATOR_INSET_ICON
-                : LIST_SEPARATOR_INSET,
+              marginLeft: hasIcon(children) ? LIST_SEPARATOR_INSET_ICON : LIST_SEPARATOR_INSET,
             },
           ]}
         />
@@ -353,25 +319,29 @@ const styles = StyleSheet.create({
   card: {},
   row: {
     minHeight: LIST_ROW_HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: LIST_ROW_PADDING_X,
     gap: LIST_ICON_GAP,
   },
   highlight: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   disabled: {
     opacity: 0.4,
   },
   icon: {
     width: LIST_ICON_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     flex: 1,
-    justifyContent: "center",
+    justifyContent: 'center',
     paddingVertical: 8,
     gap: 1,
   },
@@ -393,9 +363,9 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 15,
     // Values are read down a column: 18:30 under 178 under 74,5.
-    fontVariant: ["tabular-nums"],
-    textAlign: "right",
-    marginLeft: "auto",
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
+    marginLeft: 'auto',
   },
   chevron: {
     marginLeft: 2,
@@ -405,13 +375,13 @@ const styles = StyleSheet.create({
   },
 });
 
-const Section = createCompoundComponent("List.Section", ListSection, {
+const Section = createCompoundComponent('List.Section', ListSection, {
   Title: ListSectionTitle,
   Content: ListSectionContent,
   Footer: ListSectionFooter,
 });
 
-const Item = createCompoundComponent("List.Item", ListItem, {
+const Item = createCompoundComponent('List.Item', ListItem, {
   Icon: ListItemIcon,
   Content: ListItemContent,
   Title: ListItemTitle,
@@ -420,7 +390,7 @@ const Item = createCompoundComponent("List.Item", ListItem, {
   Chevron: ListItemChevron,
 });
 
-const List = createCompoundComponent("List", ListRoot, {
+const List = createCompoundComponent('List', ListRoot, {
   Root: ListRoot,
   Section,
   Item,
@@ -465,4 +435,4 @@ export type {
   IListItemChevron,
   IListSeparator,
   TListTheme,
-} from "./types";
+} from './types';

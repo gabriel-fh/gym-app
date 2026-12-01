@@ -52,7 +52,9 @@ const persistedSchema = z.object({
   timestamp: z.number(),
   clientState: z.object({
     queries: z.array(
-      z.object({ queryKey: z.array(z.unknown()), queryHash: z.string(), state: z.unknown() }).passthrough(),
+      z
+        .object({ queryKey: z.array(z.unknown()), queryHash: z.string(), state: z.unknown() })
+        .passthrough(),
     ),
     mutations: z.array(z.unknown()),
   }),

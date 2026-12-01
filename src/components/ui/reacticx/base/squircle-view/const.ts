@@ -1,7 +1,7 @@
 const DEFAULT_CORNER_RADIUS = 20;
 const DEFAULT_CORNER_SMOOTHING = 0.6;
-const DEFAULT_BACKGROUND_COLOR = "transparent";
-const DEFAULT_BORDER_COLOR = "transparent";
+const DEFAULT_BACKGROUND_COLOR = 'transparent';
+const DEFAULT_BORDER_COLOR = 'transparent';
 const DEFAULT_BORDER_WIDTH = 0;
 const BEZIER_KAPPA = 0.5519150244935105;
 

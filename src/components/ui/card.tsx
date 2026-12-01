@@ -24,12 +24,7 @@ const PRESS = { scale: 0.985, useSpring: true, damping: 18, stiffness: 320 } as 
  * that matters put a black slab on a paper page, and what it marked it also hid.
  * Weight comes from size, from the photographs and from the one ember action.
  */
-export function Card({
-  children,
-  onPress,
-  accessibilityLabel,
-  className = '',
-}: Props) {
+export function Card({ children, onPress, accessibilityLabel, className = '' }: Props) {
   const body = (
     <View className={`overflow-hidden rounded-lg bg-surface ${className}`}>
       <View className="gap-4 p-4">{children}</View>

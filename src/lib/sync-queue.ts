@@ -5,8 +5,12 @@
  *
  * Each row carries an id generated on the device, so sending the same operation twice
  * is the same as sending it once. A row that was edited while offline overwrites the
- * earlier version of itself in the queue rather than queueing behind it, and the
- * server resolves any remaining conflict by the most recent `updated_at`.
+ * earlier version of itself in the queue rather than queueing behind it.
+ *
+ * The rows kept one per natural key (a weighing, a habit count, an assessment result)
+ * can be written by two phones for the same key. Those carry the server version the
+ * edit was made on, and one made on an older version comes back as a conflict for me
+ * to settle instead of overwriting what the other phone wrote. See docs/spec.md.
  */
 import { z } from 'zod';
 
@@ -36,6 +40,17 @@ export const syncTableSchema = z.enum([
 
 export type SyncTable = z.infer<typeof syncTableSchema>;
 
+/** The tables written by natural key and by version, through `sync_keyed`. */
+export const KEYED_TABLES: readonly SyncTable[] = [
+  'body_metrics',
+  'habit_logs',
+  'assessment_results',
+];
+
+export function isKeyed(table: SyncTable): boolean {
+  return KEYED_TABLES.includes(table);
+}
+
 export const operationSchema = z.object({
   /** The primary key of the row, generated on the device. */
   rowId: z.string(),
@@ -61,6 +76,16 @@ export const operationSchema = z.object({
    * none and go with whoever is signed in, as they always did.
    */
   owner: z.string().optional(),
+  /**
+   * For a keyed table, the server version the edit was made on, or null when the phone
+   * never saw a row for the key. Absent on writes queued before versions existed, which
+   * go out the way they always did.
+   */
+  base: z.number().int().nullable().optional(),
+  /** What the server held when it turned this edit down as made on an older version. */
+  conflict: z
+    .object({ server: z.record(z.string(), z.unknown()), version: z.number().int() })
+    .optional(),
 });
 
 export type SyncOperation = z.infer<typeof operationSchema>;
@@ -170,12 +195,17 @@ export function merge(queue: readonly SyncOperation[], operation: SyncOperation)
     payload.deleted_at = next[index].payload.deleted_at;
   }
 
+  // The server has not seen the waiting edit, so the version it was made on is still
+  // the one this edit stands on too.
+  const base = next[index].base !== undefined ? next[index].base : operation.base;
+
   next[index] = {
     ...operation,
     owner: operation.owner ?? next[index].owner,
     payload,
     queuedAt: next[index].queuedAt,
     revision: next[index].revision + 1,
+    ...(base !== undefined ? { base } : {}),
   };
 
   return next;
@@ -193,7 +223,18 @@ export function onEnqueue(listener: Listener): () => void {
   };
 }
 
-export function enqueue(table: SyncTable, rowId: string, payload: Record<string, unknown>): void {
+/**
+ * `shown` is, for a keyed table, the version of the value the edit was made on, as the
+ * screen had it when it took the value: null when the screen had no row.
+ */
+export function enqueue(
+  table: SyncTable,
+  rowId: string,
+  payload: Record<string, unknown>,
+  shown: number | null = null,
+): void {
+  const account = owner ?? undefined;
+
   writeQueue(
     merge(readQueue(), {
       table,
@@ -202,6 +243,7 @@ export function enqueue(table: SyncTable, rowId: string, payload: Record<string,
       queuedAt: Date.now(),
       revision: 1,
       ...(owner ? { owner } : {}),
+      ...(isKeyed(table) ? { base: standingOn(table, rowId, account, shown) } : {}),
     }),
   );
 
@@ -240,9 +282,82 @@ export function markFailed(
   );
 }
 
-/** Puts every refused row back in line, for when I ask to try again. */
+/**
+ * Puts every refused row back in line, for when I ask to try again. A conflict stays:
+ * sending it again would only be turned down again, it waits for me to choose.
+ */
 export function clearFailures(): void {
-  writeQueue(readQueue().map(({ failed: _failed, ...queued }) => queued));
+  writeQueue(
+    readQueue().map((queued) => {
+      if (queued.conflict) {
+        return queued;
+      }
+      const { failed: _failed, ...rest } = queued;
+      return rest;
+    }),
+  );
+}
+
+/** Sets aside edits the server turned down as made on an older version, with what it holds. */
+export function markConflicts(
+  entries: readonly (Revision & { server: Record<string, unknown>; version: number })[],
+  at = Date.now(),
+): void {
+  if (entries.length === 0) {
+    return;
+  }
+
+  const byKey = new Map(entries.map((entry) => [revisionKey(entry), entry]));
+
+  writeQueue(
+    readQueue().map((queued) => {
+      const entry = byKey.get(revisionKey(queued));
+      return entry
+        ? {
+            ...queued,
+            failed: { message: 'conflict', code: 'conflict', at },
+            conflict: { server: entry.server, version: entry.version },
+          }
+        : queued;
+    }),
+  );
+}
+
+/** The conflicts waiting for me, oldest first. */
+export function conflicts(): SyncOperation[] {
+  return ownQueue().filter((queued) => queued.conflict);
+}
+
+/**
+ * Settles a conflict. Keeping mine sends it again on the version the server holds now,
+ * so it lands unless the other phone moved the row once more. Keeping the server's
+ * drops my edit; the screens read the row again and show what the server holds.
+ */
+export function resolveConflict(target: SyncOperation, keep: 'mine' | 'server'): void {
+  const conflict = target.conflict;
+  if (!conflict) {
+    return;
+  }
+
+  const queue = readQueue();
+  const index = queue.findIndex((queued) => sameRow(queued, target));
+  if (index === -1) {
+    return;
+  }
+
+  if (keep === 'server') {
+    writeQueue(queue.filter((_, at) => at !== index));
+    return;
+  }
+
+  const { failed: _failed, conflict: _conflict, ...rest } = queue[index];
+  const next = [...queue];
+  next[index] = { ...rest, base: conflict.version };
+  writeQueue(next);
+
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function failedCount(): number {
@@ -292,6 +407,105 @@ export function groupByTable(
 
 export function pendingCount(): number {
   return ownQueue().length;
+}
+
+const STEPS_KEY = 'sync.steps';
+
+const stepsSchema = z.record(z.string(), z.record(z.string(), z.number().int()));
+
+function stepKey(table: SyncTable, rowId: string, account: string | undefined): string {
+  return `${account ?? ''}:${table}:${rowId}`;
+}
+
+/** How many of my own steps a row keeps: enough for any burst of edits, not a history. */
+const STEPS_KEPT = 20;
+
+/**
+ * Notes that this phone took a row from one version to the next. A screen still showing
+ * the version from before (its read has not come back yet) stands, in fact, on mine.
+ * Only my own writes are noted: a version another phone made never is.
+ */
+export function recordOwnStep(
+  table: SyncTable,
+  rowId: string,
+  account: string | undefined,
+  from: number | null,
+  to: number,
+): void {
+  if (from === to) {
+    return;
+  }
+
+  const steps = readJson(appStorage, STEPS_KEY, stepsSchema) ?? {};
+  const key = stepKey(table, rowId, account);
+  const entries = Object.entries({ ...steps[key], [String(from)]: to }).slice(-STEPS_KEPT);
+  steps[key] = Object.fromEntries(entries);
+  writeJson(appStorage, STEPS_KEY, steps);
+}
+
+/**
+ * The version an edit stands on: the one the screen showed when the value was taken,
+ * carried forward through the steps this phone took itself since.
+ */
+export function standingOn(
+  table: SyncTable,
+  rowId: string,
+  account: string | undefined,
+  shown: number | null,
+): number | null {
+  const steps = (readJson(appStorage, STEPS_KEY, stepsSchema) ?? {})[
+    stepKey(table, rowId, account)
+  ];
+  let version = shown;
+
+  for (let hop = 0; steps && hop < STEPS_KEPT; hop += 1) {
+    const next: number | undefined = steps[String(version)];
+    if (next === undefined || next === version) {
+      break;
+    }
+    version = next;
+  }
+
+  return version;
+}
+
+/**
+ * Moves an edit still waiting onto the version my last write just made. It was made on
+ * top of that write, so it stands on its version and not on the one before it.
+ */
+export function rebaseWaiting(
+  table: SyncTable,
+  rowId: string,
+  account: string | undefined,
+  from: number | null,
+  to: number,
+): void {
+  const queue = readQueue();
+  let moved = false;
+
+  const next = queue.map((queued) => {
+    if (
+      queued.table === table &&
+      queued.rowId === rowId &&
+      queued.owner === account &&
+      queued.base === from &&
+      !queued.conflict
+    ) {
+      moved = true;
+      return { ...queued, base: to };
+    }
+    return queued;
+  });
+
+  if (moved) {
+    writeQueue(next);
+  }
+}
+
+/** A version on a row read from the server, when the server has them. */
+export function versionOf(row: object): number | null {
+  const value = (row as { version?: unknown }).version;
+  return typeof value === 'number' ? value : null;
 }
 
 export function clearQueue(): void {

@@ -1,25 +1,20 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, useWindowDimensions } from "react-native";
-import type { LayoutChangeEvent } from "react-native";
-import { GestureDetector } from "react-native-gesture-handler";
-import Animated, { withDelay, withTiming } from "react-native-reanimated";
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, useWindowDimensions } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { withDelay, withTiming } from 'react-native-reanimated';
 
-import {
-  commitTiming,
-  COMMIT_MS,
-  EXIT_MS,
-  releaseTiming,
-} from "../toast.animation";
-import { TOAST_VIEWPORT_OFFSET } from "../toast.constants";
-import { useToastTheme } from "../toast.theme";
-import type { IToastItem } from "../Toast.types";
-import { ToastBody } from "./toast-body";
-import { useToastIcon } from "./toast-item.utils";
-import { ToastSwipeAction } from "./toast-swipe-action";
-import { useToastLayout } from "./use-toast-layout";
-import { useToastLifecycle } from "./use-toast-lifecycle";
-import { useToastMotion } from "./use-toast-motion";
-import { useToastSwipe } from "./use-toast-swipe";
+import { commitTiming, COMMIT_MS, EXIT_MS, releaseTiming } from '../toast.animation';
+import { TOAST_VIEWPORT_OFFSET } from '../toast.constants';
+import { useToastTheme } from '../toast.theme';
+import type { IToastItem } from '../Toast.types';
+import { ToastBody } from './toast-body';
+import { useToastIcon } from './toast-item.utils';
+import { ToastSwipeAction } from './toast-swipe-action';
+import { useToastLayout } from './use-toast-layout';
+import { useToastLifecycle } from './use-toast-lifecycle';
+import { useToastMotion } from './use-toast-motion';
+import { useToastSwipe } from './use-toast-swipe';
 
 const ToastItem = memo((props: IToastItem) => {
   const {
@@ -56,21 +51,17 @@ const ToastItem = memo((props: IToastItem) => {
   const [swipeOpen, setSwipeOpen] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const type = toast.type ?? "default";
+  const type = toast.type ?? 'default';
   const dismissible = toast.dismissible !== false;
-  const disabled = type === "loading";
+  const disabled = type === 'loading';
 
-  const action =
-    toast.swipeAction === null ? undefined : (toast.swipeAction ?? swipeAction);
+  const action = toast.swipeAction === null ? undefined : (toast.swipeAction ?? swipeAction);
   const gesturesEnabled = swipeToDismiss && dismissible && !disabled;
   const actionMode = gesturesEnabled && action != null;
 
   // Guarded: this feeds animated `width`, and a non-finite layout value is a
   // native crash rather than a visual glitch.
-  const rowWidth =
-    row.width > 0
-      ? row.width
-      : Math.max(1, screenW - TOAST_VIEWPORT_OFFSET * 2);
+  const rowWidth = row.width > 0 ? row.width : Math.max(1, screenW - TOAST_VIEWPORT_OFFSET * 2);
 
   const layout = useToastLayout({
     toastId: toast.id,
@@ -118,9 +109,9 @@ const ToastItem = memo((props: IToastItem) => {
 
   const commitByPress = useCallback(() => {
     const sign =
-      action?.direction === "right"
+      action?.direction === 'right'
         ? 1
-        : action?.direction === "both"
+        : action?.direction === 'both'
           ? Math.sign(dragX.value) || -1
           : -1;
 
@@ -159,11 +150,7 @@ const ToastItem = memo((props: IToastItem) => {
     (event: LayoutChangeEvent) => {
       const { height, width } = event.nativeEvent.layout;
 
-      setRow((prev) =>
-        prev.height === height && prev.width === width
-          ? prev
-          : { width, height },
-      );
+      setRow((prev) => (prev.height === height && prev.width === width ? prev : { width, height }));
 
       setHeights((prev) => {
         const exists = prev.find((x) => x.toastId === toast.id);
@@ -202,16 +189,11 @@ const ToastItem = memo((props: IToastItem) => {
     <Animated.View
       pointerEvents="box-none"
       onLayout={handleLayout}
-      style={[
-        styles.toastWrapper,
-        anchorStyle,
-        { zIndex },
-        motion.wrapperStyle,
-      ]}
+      style={[styles.toastWrapper, anchorStyle, { zIndex }, motion.wrapperStyle]}
     >
       <GestureDetector gesture={pan}>
         <Animated.View>
-          {actionMode && action && action.direction !== "right" ? (
+          {actionMode && action && action.direction !== 'right' ? (
             <ToastSwipeAction
               action={action}
               toast={toast}
@@ -223,9 +205,7 @@ const ToastItem = memo((props: IToastItem) => {
             />
           ) : null}
 
-          {actionMode &&
-          action &&
-          (action.direction === "right" || action.direction === "both") ? (
+          {actionMode && action && (action.direction === 'right' || action.direction === 'both') ? (
             <ToastSwipeAction
               action={action}
               toast={toast}
@@ -241,9 +221,7 @@ const ToastItem = memo((props: IToastItem) => {
             <Pressable
               onPress={handlePress}
               accessibilityRole="alert"
-              accessibilityLabel={
-                typeof toast.title === "string" ? toast.title : undefined
-              }
+              accessibilityLabel={typeof toast.title === 'string' ? toast.title : undefined}
               style={[styles.toast, toastStyle, toast.style]}
             >
               <Animated.View style={[styles.inner, motion.contentFadeStyle]}>
@@ -269,6 +247,6 @@ const ToastItem = memo((props: IToastItem) => {
   );
 });
 
-ToastItem.displayName = "ToastItem";
+ToastItem.displayName = 'ToastItem';
 
 export { ToastItem };

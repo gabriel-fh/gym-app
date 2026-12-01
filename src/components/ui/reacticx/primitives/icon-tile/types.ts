@@ -1,19 +1,10 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 type TIconTileTone =
-  | "red"
-  | "orange"
-  | "yellow"
-  | "green"
-  | "teal"
-  | "blue"
-  | "indigo"
-  | "purple"
-  | "pink"
-  | "gray";
+  'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink' | 'gray';
 
-type TIconTileContext = "IconTile.Icon" | "IconTile.Gloss";
+type TIconTileContext = 'IconTile.Icon' | 'IconTile.Gloss';
 
 interface IIconTileGradientPoint {
   readonly x: number;

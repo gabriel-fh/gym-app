@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
 import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
+import { versionOf } from '@/lib/sync-queue';
 import type { Enums } from '@/types/database';
 
 import { pendingSessions } from './pending';
@@ -36,6 +37,8 @@ export type DayHabit = {
   minutes: number | null;
   /** How many are in, for this date. */
   count: number;
+  /** The server version of that count; null when there is none or no versions yet. */
+  version: number | null;
 };
 
 export type Day = {
@@ -51,6 +54,8 @@ export type Day = {
   assessmentKind: Enums<'assessment_kind'> | null;
   /** What the scale said on this date, when it was asked. */
   weightKg: number | null;
+  /** The server version of that weighing; null when there is none or no versions yet. */
+  weightVersion: number | null;
 };
 
 /**
@@ -135,11 +140,13 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               .eq('program_id', program.id)
               .order('position', { ascending: true })
           : Promise.resolve({ data: [] }),
-        supabase.from('habit_logs').select('habit_id, count').eq('local_date', on),
+        // Every column, so the version comes along once the server has one and the read
+        // still works on a server that does not.
+        supabase.from('habit_logs').select('*').eq('local_date', on),
         program
           ? supabase.from('program_assessments').select('kind, due_on').eq('program_id', program.id)
           : Promise.resolve({ data: [] }),
-        supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
+        supabase.from('body_metrics').select('*').eq('local_date', on).maybeSingle(),
       ]);
 
       if (sessions.error) {
@@ -150,6 +157,8 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
       const session = { data: sessionOfDay(sessions.data ?? []) };
 
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
+      // Each value with the version it was read at, so an edit says what it was made on.
+      const versions = new Map((logs.data ?? []).map((row) => [row.habit_id, versionOf(row)]));
 
       const entry = override.data ?? weekly.data ?? null;
 
@@ -209,6 +218,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           body.data?.weight_kg === null || body.data?.weight_kg === undefined
             ? null
             : Number(body.data.weight_kg),
+        weightVersion: body.data ? versionOf(body.data) : null,
         habits: (habits.data ?? []).map((row) => ({
           id: row.id,
           name: row.name,
@@ -217,6 +227,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           max: row.times_per_day_max,
           minutes: row.minutes,
           count: counts.get(row.id) ?? 0,
+          version: versions.get(row.id) ?? null,
         })),
         session: session.data
           ? {

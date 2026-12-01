@@ -1,8 +1,8 @@
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { Toaster } from "./Toaster";
-import type { IToastProvider } from "./Toast.types";
+import { Toaster } from './Toaster';
+import type { IToastProvider } from './Toast.types';
 
 function ToastProvider({ children, ...toasterProps }: IToastProvider) {
   return (
