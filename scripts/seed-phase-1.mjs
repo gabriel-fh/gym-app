@@ -1,6 +1,7 @@
-// Loads the Phase 1 contract into the account given on the command line. The seed
-// enters as 'scheduled' because it is a phase I already agreed to.
-// Run: npm run db:seed -- gabriel.f.hermenegildo@gmail.com
+// Loads a phase contract into the account given on the command line, Phase 1 unless a
+// file is named. A seed enters as 'scheduled' because it is a phase I already agreed to.
+// Run `npm test` first: it checks every file in supabase/seed against the contract.
+// Run: npm run db:seed -- gabriel.f.hermenegildo@gmail.com [supabase/seed/phase-N.json]
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -10,9 +11,10 @@ import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, serviceRoleKey } from './supabase-admin.mjs';
 
 const email = process.argv[2];
+const file = process.argv[3] ?? path.join('supabase', 'seed', 'phase-1.json');
 
 if (!email) {
-  process.stderr.write('Usage: npm run db:seed -- <email of the account>\n');
+  process.stderr.write('Usage: npm run db:seed -- <email of the account> [contract file]\n');
   process.exit(1);
 }
 
@@ -52,7 +54,7 @@ if (!user) {
 }
 
 const contract = JSON.parse(
-  await readFile(path.join(process.cwd(), 'supabase', 'seed', 'phase-1.json'), 'utf8'),
+  await readFile(path.resolve(process.cwd(), file), 'utf8'),
 );
 
 const { data, error } = await admin.rpc('import_program', {

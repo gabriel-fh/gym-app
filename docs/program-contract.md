@@ -215,3 +215,17 @@ A avaliação inicial e a final rodam a mesma lista, na mesma ordem.
 - Dois dias com o mesmo `weekday`, ou duas exceções na mesma data.
 
 Erro em qualquer ponto desfaz a fase inteira: nunca sobra meia fase no banco.
+
+## O que o contrato recusa antes da importação
+
+A função no servidor confere menos do que `src/lib/program-contract.ts`. Por isso a fase
+nova entra primeiro em `supabase/seed/` e passa pelo `npm test`, que valida todo JSON dali
+(menos os `*.local.json`) e recusa, além do que a função recusa:
+
+- Treino sem exercício.
+- Exceção de agenda ou data de avaliação fora de `starts_on` a `ends_on`.
+- Dia de avaliação sem a avaliação descrita em `assessment` ou sem nenhum item.
+- Treino que nenhum dia da agenda cita: quase sempre um erro de digitação, que deixa o dia
+  que deveria tê-lo sem treino.
+
+Depois de passar: `npm run db:seed -- <email> supabase/seed/phase-N.json`.
