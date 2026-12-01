@@ -259,9 +259,9 @@ Deno.serve(async (request) => {
   }
 
   // A question that got no answer leaves the history as it was, so sending it again is
-  // a clean second try. Only while this request still holds it.
-  const takeBack = () =>
-    admin.from('coach_messages').delete().eq('id', sendId).eq('attempt', attempt);
+  // a clean second try. Only while this request still holds it and nothing answered it:
+  // after a store whose reply was lost, a stored answer keeps its question.
+  const takeBack = () => admin.rpc('coach_take_back', { p_question: sendId, p_attempt: attempt });
 
   const booking = await bookCall(
     admin,
@@ -350,8 +350,9 @@ Deno.serve(async (request) => {
         });
 
         if (stored.error) {
-          // Shown but not kept, so it is not an answer: the app keeps the question to send
-          // again, and the history shows neither.
+          // Unclear whether it was kept: the reply to the store may be what was lost. The
+          // take back keeps a stored answer, so sending again gets it; otherwise the
+          // history shows neither and sending again is a clean try.
           console.error('coach-chat store', stored.error.message);
           await takeBack();
           fail('a resposta não foi salva');

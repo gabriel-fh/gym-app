@@ -1609,6 +1609,10 @@ export type Database = {
         };
         Returns: boolean;
       };
+      coach_take_back: {
+        Args: { p_attempt: string; p_question: string };
+        Returns: boolean;
+      };
       coach_take_send: {
         Args: {
           p_after_seconds: number;
