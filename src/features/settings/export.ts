@@ -20,6 +20,8 @@ const TABLES = {
   phase_reports: 'id',
   day_changes: 'id',
   exercise_notes: 'exercise_id',
+  coach_threads: 'id',
+  coach_messages: 'id',
 } as const;
 
 type Table = keyof typeof TABLES;

@@ -7,6 +7,7 @@ const mockImages = { done: jest.fn(), cancel: jest.fn() };
 jest.mock('@/lib/supabase', () => ({
   supabase: { auth: { signOut: () => mockSignOut() } },
 }));
+jest.mock('@/features/coach/current-thread', () => ({ startNewThread: jest.fn() }));
 jest.mock('./forget', () => ({ forgetAccount: (id: string) => mockForget(id) }));
 jest.mock('@/features/exercises/image-cache', () => ({
   beginLeavingImages: () => mockImages,

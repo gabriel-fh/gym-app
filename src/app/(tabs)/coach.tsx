@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -14,7 +15,9 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { MAX_QUESTION, askCoach } from '@/features/coach/ask';
-import { useCoach } from '@/features/coach/use-coach';
+import { startNewThread, useCurrentThread } from '@/features/coach/current-thread';
+import { ThreadsSheet } from '@/features/coach/threads-sheet';
+import { useCoach, useCoachThreads } from '@/features/coach/use-coach';
 import { useDictation } from '@/features/coach/use-dictation';
 import { useReading } from '@/features/coach/use-reading';
 import { strings } from '@/strings';
@@ -68,11 +71,19 @@ export default function CoachScreen() {
   const { session } = useSession();
   const colors = useThemeColors();
   const client = useQueryClient();
-  const history = useCoach(session?.user.id);
+  const userId = session?.user.id;
+  const threadId = useCurrentThread();
+  const history = useCoach(userId, threadId);
+  const threads = useCoachThreads(userId);
+  const thread = threads.data?.find((entry) => entry.id === threadId) ?? null;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const list = useRef<BottomSheetModal>(null);
 
   const [text, setText] = useState('');
   const [answer, setAnswer] = useState('');
+  // The question on its way, shown at once instead of after the answer is stored, and
+  // how many turns were stored when it left: past that count the stored ones show.
+  const [pending, setPending] = useState<{ question: string; stored: number } | null>(null);
   const [asking, setAsking] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -109,21 +120,30 @@ export default function CoachScreen() {
     }
 
     setText('');
+    setPending({ question, stored: messages.length });
     setFailure(null);
     setAnswer('');
     setAsking(true);
 
+    // The answer belongs to the conversation it was asked in, even if another opens meanwhile.
+    const asked = threadId;
+
     try {
-      await askCoach(question, (chunk) => setAnswer((current) => current + chunk));
+      await askCoach(question, asked, (chunk) => setAnswer((current) => current + chunk));
     } catch (error) {
       setFailure(error instanceof Error ? error.message : strings.coach.failed);
       // A question that got no answer comes back to the field, unless something new was
       // typed meanwhile.
       setText((current) => (current.trim() ? current : question));
     } finally {
+      // What was shown while it arrived stays until the stored turns replace it.
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['coach', userId, asked] }),
+        client.invalidateQueries({ queryKey: ['coach-threads', userId] }),
+      ]);
       setAsking(false);
       setAnswer('');
-      await client.invalidateQueries({ queryKey: ['coach'] });
+      setPending(null);
     }
   };
 
@@ -201,9 +221,49 @@ export default function CoachScreen() {
     </View>
   );
 
+  const blank = messages.length === 0 && !asking;
+  const arrived = pending !== null && messages.length > pending.stored;
+
+  const actions = (
+    <View className="flex-row items-center gap-1">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={strings.coach.threads}
+        accessibilityState={{ disabled: asking }}
+        onPress={() => list.current?.present()}
+        disabled={asking}
+        className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
+        style={{ opacity: asking ? 0.4 : 1 }}
+      >
+        <MaterialCommunityIcons name="history" size={24} color={colors.text} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={strings.coach.newThread}
+        accessibilityState={{ disabled: asking || blank }}
+        onPress={() => {
+          setFailure(null);
+          startNewThread();
+        }}
+        disabled={asking || blank}
+        className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
+        style={{ opacity: asking || blank ? 0.4 : 1 }}
+      >
+        <MaterialCommunityIcons name="square-edit-outline" size={22} color={colors.text} />
+      </Pressable>
+    </View>
+  );
+
   return (
-    <Screen title={strings.tabs.coach} scroll={false} fill footer={field}>
-      {messages.length === 0 && !asking ? (
+    <Screen
+      title={strings.tabs.coach}
+      subtitle={thread?.title}
+      headerRight={actions}
+      scroll={false}
+      fill
+      footer={field}
+    >
+      {blank ? (
         <EmptyState title={strings.coach.empty} body={strings.coach.emptyHint} items={[]} />
       ) : (
         <ScrollView
@@ -227,11 +287,15 @@ export default function CoachScreen() {
             />
           ))}
 
-          {answer ? <Turn role="assistant" content={answer} /> : null}
+          {/* Until the stored turns arrive; once they do, they are the ones shown. */}
+          {pending && !arrived ? <Turn role="user" content={pending.question} /> : null}
+          {answer && !arrived ? <Turn role="assistant" content={answer} /> : null}
           {asking && !answer ? <Caption>{strings.coach.thinking}</Caption> : null}
           {failure ? <Caption className="text-danger">{failure}</Caption> : null}
         </ScrollView>
       )}
+
+      <ThreadsSheet ref={list} />
     </Screen>
   );
 }

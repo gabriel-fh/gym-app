@@ -1,3 +1,4 @@
+import { startNewThread } from '@/features/coach/current-thread';
 import { beginLeavingImages } from '@/features/exercises/image-cache';
 import { supabase } from '@/lib/supabase';
 
@@ -31,6 +32,8 @@ async function leave(userId: string | undefined): Promise<boolean> {
   }
 
   forgetAccount(userId);
+  // The next account starts on a conversation of its own, not on an id of this one.
+  startNewThread();
   images.done();
   return true;
 }
