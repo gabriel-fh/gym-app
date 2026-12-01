@@ -186,12 +186,19 @@ export async function exportData(onProgress?: (rows: number) => void): Promise<E
  * belongs to is still the one signed in.
  */
 export async function shareExport(result: ExportResult): Promise<void> {
+  const available = await Sharing.isAvailableAsync();
+
+  // Checked after every wait, right before the file leaves: the account can change
+  // during any of them.
   if (queueOwner() !== result.account) {
-    new FileSystem.File(result.path).delete();
+    const file = new FileSystem.File(result.path);
+    if (file.exists) {
+      file.delete();
+    }
     throw new ExportInterrupted();
   }
 
-  if (!(await Sharing.isAvailableAsync())) {
+  if (!available) {
     return;
   }
 
