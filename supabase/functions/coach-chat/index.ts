@@ -15,6 +15,7 @@ import {
   settleUsage,
 } from '../_shared/claude.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
+import { threadIdFrom, threadTitle } from '../_shared/threads.ts';
 
 /** Messages a day. A personal app with one user needs a ceiling, not a quota system. */
 const DAILY_LIMIT = 40;
@@ -70,6 +71,7 @@ Deno.serve(async (request) => {
     message?: unknown;
     localDate?: unknown;
     stream?: unknown;
+    thread_id?: unknown;
   } | null;
   // An app that reads the failure marker says so; an older one gets the failure the way
   // it has always read it, as a line of text, so neither shows the other's format raw.
@@ -85,6 +87,43 @@ Deno.serve(async (request) => {
   }
 
   const today = dayFrom(body?.localDate);
+  const named = threadIdFrom(body?.thread_id);
+
+  if (named === 'invalid') {
+    return json({ error: 'conversa inválida' }, 400);
+  }
+
+  // The conversation is settled before anything is spent. One the app names is read
+  // through the person's own access, so another account's is never found; a new one is
+  // made the same way, named after its first question. An app that names none writes
+  // to the legacy conversation, which the database picks.
+  let threadId: string | null = null;
+  let madeHere = false;
+
+  if (named) {
+    const found = await db.from('coach_threads').select('id').eq('id', named).maybeSingle();
+
+    if (!found.data) {
+      const made = await db
+        .from('coach_threads')
+        .insert({ id: named, user_id: user.id, title: threadTitle(message) });
+
+      madeHere = !made.error;
+
+      if (made.error) {
+        // Made meanwhile by a second send of the same question, or the id is someone else's.
+        const again = await db.from('coach_threads').select('id').eq('id', named).maybeSingle();
+        if (!again.data) {
+          return json({ error: 'conversa não encontrada' }, 404);
+        }
+      }
+    }
+
+    threadId = named;
+  } else {
+    const legacy = await db.from('coach_threads').select('id').eq('legacy', true).maybeSingle();
+    threadId = legacy.data?.id ?? null;
+  }
 
   // The service role writes what the person is not allowed to write themselves: the
   // coach's own messages and the usage line.
@@ -93,13 +132,23 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
+  // A conversation made for a question that was not taken would sit empty in the list.
+  const dropMade = async () => {
+    if (madeHere && threadId) {
+      await db.from('coach_threads').delete().eq('id', threadId);
+    }
+  };
+
   const [context, history] = await Promise.all([
     trainingContext(db, user.id, today),
-    db
-      .from('coach_messages')
-      .select('role, content')
-      .order('created_at', { ascending: false })
-      .limit(20),
+    threadId
+      ? db
+          .from('coach_messages')
+          .select('role, content')
+          .eq('thread_id', threadId)
+          .order('created_at', { ascending: false })
+          .limit(20)
+      : Promise.resolve({ data: [] as { role: string; content: string }[] }),
   ]);
 
   const turns = (history.data ?? [])
@@ -111,6 +160,7 @@ Deno.serve(async (request) => {
   try {
     anthropic = client();
   } catch {
+    await dropMade();
     return json({ error: 'o coach ainda não tem chave configurada' }, 503);
   }
 
@@ -130,6 +180,7 @@ Deno.serve(async (request) => {
   );
 
   if ('refused' in booking) {
+    await dropMade();
     return booking.refused === 'budget'
       ? json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429)
       : booking.refused === 'daily'
@@ -142,6 +193,7 @@ Deno.serve(async (request) => {
     user_id: user.id,
     role: 'user',
     content: message,
+    ...(threadId ? { thread_id: threadId } : {}),
   });
 
   const stream = new ReadableStream({
@@ -178,6 +230,7 @@ Deno.serve(async (request) => {
           user_id: user.id,
           role: 'assistant',
           content: answer,
+          ...(threadId ? { thread_id: threadId } : {}),
         });
 
         await settleUsage(admin, 'ai_usage', booking.id, {

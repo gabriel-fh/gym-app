@@ -219,6 +219,7 @@ export type Database = {
           created_at: string;
           id: string;
           role: Database['public']['Enums']['coach_role'];
+          thread_id: string;
           updated_at: string;
           user_id: string;
         };
@@ -228,6 +229,7 @@ export type Database = {
           created_at?: string;
           id: string;
           role: Database['public']['Enums']['coach_role'];
+          thread_id: string;
           updated_at?: string;
           user_id: string;
         };
@@ -236,10 +238,19 @@ export type Database = {
           created_at?: string;
           id?: string;
           role?: Database['public']['Enums']['coach_role'];
+          thread_id?: string;
           updated_at?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'coach_messages_thread_owner_fkey';
+            columns: ['thread_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'coach_threads';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
       };
       coach_state: {
         Row: {
@@ -261,6 +272,37 @@ export type Database = {
           created_at?: string;
           summarized_through?: string | null;
           summary?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      coach_threads: {
+        Row: {
+          created_at: string;
+          id: string;
+          last_message_at: string;
+          legacy: boolean;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id: string;
+          last_message_at?: string;
+          legacy?: boolean;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          last_message_at?: string;
+          legacy?: boolean;
+          title?: string;
           updated_at?: string;
           user_id?: string;
         };
@@ -343,6 +385,41 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      exercise_media_lock: {
+        Row: {
+          holder: string;
+          name: string;
+          taken_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          holder?: string;
+          name: string;
+          taken_at?: string;
+        };
+        Update: {
+          holder?: string;
+          name?: string;
+          taken_at?: string;
+        };
+        Relationships: [];
+      };
+      exercise_media_retired: {
+        Row: {
+          path: string;
+          retired_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          path: string;
+          retired_at?: string;
+        };
+        Update: {
+          path?: string;
+          retired_at?: string;
+        };
+        Relationships: [];
       };
       exercise_notes: {
         Row: {
