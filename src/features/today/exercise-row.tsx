@@ -36,7 +36,12 @@ export function ExerciseRow({ exercise, workoutId, date, thumbSize = 48 }: Props
       }
       className="min-h-12 flex-row items-center gap-3.5 active:opacity-70"
     >
-      <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={thumbSize} />
+      <ExerciseThumb
+        path={exercise.imagePath}
+        uri={exercise.imageUrl}
+        label={exercise.name}
+        size={thumbSize}
+      />
       <View className="flex-1 gap-0.5">
         <Body numberOfLines={2}>{exercise.name}</Body>
         <Caption>{exercise.prescription}</Caption>

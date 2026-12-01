@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { useExerciseImage } from '@/features/exercises/exercise-image';
+import { MovementMedia } from '@/features/exercises/movement-media';
 import { restShown } from '@/features/exercises/rest-shown';
 import { useMovement } from '@/features/exercises/use-movement';
 import { usePlan, workoutOn } from '@/features/today/use-today';
@@ -19,6 +21,8 @@ import { useThemeColors } from '@/theme';
 
 /** The stills are portrait: a short header cuts off the head and the feet. */
 const HEADER_IMAGE_HEIGHT = 340;
+
+const CREDIT_LABEL = { animation: strings.movement.animationBy, image: strings.movement.imageBy };
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -65,7 +69,12 @@ export default function MovementScreen() {
 
   const data = movement.data;
   const name = data?.name ?? planned?.name ?? '';
-  const imageUrl = data?.imageUrl ?? planned?.imageUrl ?? null;
+  // The catalog's answer is the fresher one; the plan's is there at once and offline.
+  const imagePath = data ? (data.imagePath ?? null) : (planned?.imagePath ?? null);
+  const imageUrl = imagePath ? null : (data?.imageUrl ?? planned?.imageUrl ?? null);
+  const animationPath = data?.animationPath ?? null;
+  const blur = useExerciseImage(imagePath, imageUrl);
+  const credits = data?.credits ?? [];
   const rest = restShown({
     fromWorkout: Boolean(workout),
     planned,
@@ -87,9 +96,9 @@ export default function MovementScreen() {
 
   const navBar = (
     <View style={{ height: navHeight }} className="overflow-hidden">
-      {imageUrl ? (
+      {blur ? (
         <Image
-          source={{ uri: imageUrl }}
+          source={blur.source}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           blurRadius={30}
@@ -126,18 +135,17 @@ export default function MovementScreen() {
   return (
     <View className="flex-1 bg-background">
       <AnimatedScrollView
-        headerImage={imageUrl ? { uri: imageUrl } : undefined}
         headerMaxHeight={HEADER_IMAGE_HEIGHT}
         topBarHeight={navHeight}
         HeaderComponent={
-          imageUrl ? undefined : (
-            <View
-              style={{ height: HEADER_IMAGE_HEIGHT }}
-              className="w-full items-center justify-center bg-surface-muted"
-            >
-              <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
-            </View>
-          )
+          <MovementMedia
+            animationPath={animationPath}
+            imagePath={imagePath}
+            imageUrl={imageUrl}
+            ownImage={data?.ownImage}
+            height={HEADER_IMAGE_HEIGHT}
+            label={name}
+          />
         }
         HeaderNavbarComponent={
           <View style={{ paddingTop: insets.top + 6 }} className="px-5">
@@ -204,6 +212,25 @@ export default function MovementScreen() {
               icon="play-circle-outline"
               onPress={() => void WebBrowser.openBrowserAsync(data.videoUrl as string)}
             />
+          ) : null}
+
+          {credits.length > 0 ? (
+            <View className="gap-1.5">
+              <Caption>{strings.movement.credits}</Caption>
+              {credits.map((credit) => (
+                <Pressable
+                  key={credit.kind}
+                  accessibilityRole={credit.url ? 'link' : undefined}
+                  disabled={!credit.url}
+                  onPress={() => void WebBrowser.openBrowserAsync(credit.url as string)}
+                  className="min-h-8 justify-center active:opacity-70"
+                >
+                  <Muted>
+                    {CREDIT_LABEL[credit.kind]}: {credit.text}
+                  </Muted>
+                </Pressable>
+              ))}
+            </View>
           ) : null}
         </View>
       </AnimatedScrollView>

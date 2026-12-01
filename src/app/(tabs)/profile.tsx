@@ -46,6 +46,7 @@ export default function ProfileScreen() {
   const scheme = useScheme();
   const colors = useThemeColors();
   const [tested, setTested] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const details = useRef<BottomSheetModal>(null);
   const noteBug = useNoteBug();
   const [preference, setPreference] = useState<ThemePreference>(getThemePreference);
@@ -210,7 +211,7 @@ export default function ProfileScreen() {
         <List.Section>
           <List.Section.Title>{strings.profile.account}</List.Section.Title>
           <List.Section.Content>
-            <List.Item destructive onPress={signOut}>
+            <List.Item destructive onPress={async () => setSignOutFailed(!(await signOut()))}>
               <List.Item.Icon>
                 <MaterialCommunityIcons name="logout" size={19} color={colors.danger} />
               </List.Item.Icon>
@@ -221,6 +222,12 @@ export default function ProfileScreen() {
           </List.Section.Content>
         </List.Section>
       </List>
+
+      {signOutFailed ? (
+        <Caption accessibilityLiveRegion="polite" className="text-danger">
+          {strings.auth.signOutFailed}
+        </Caption>
+      ) : null}
 
       <ProfileDetailsSheet ref={details} />
 

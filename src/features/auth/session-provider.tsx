@@ -11,7 +11,9 @@ import {
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 
-import { forgetAccount, profileKey } from '@/features/auth/forget';
+import { profileKey } from '@/features/auth/forget';
+import { leaveAccount } from '@/features/auth/leave';
+import { finishOwedEmptying } from '@/features/exercises/image-cache';
 import { useSessionStore } from '@/features/session/store';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { storedSession, supabase } from '@/lib/supabase';
@@ -19,6 +21,9 @@ import { setQueueOwner } from '@/lib/sync-queue';
 import type { Tables } from '@/types/database';
 
 type Profile = Tables<'profiles'>;
+
+// Before any screen asks for a picture: one the last account left behind goes first.
+finishOwedEmptying();
 
 /**
  * The profile as last read, kept per account. Without it a start in flight mode would
@@ -48,7 +53,8 @@ type SessionState = {
   /** True until the stored session has been read, so no screen flashes first. */
   loading: boolean;
   refreshProfile: () => Promise<void>;
-  signOut: () => Promise<void>;
+  /** False when the account could not be left, and is still signed in. */
+  signOut: () => Promise<boolean>;
 };
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -185,11 +191,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       profile,
       loading,
       refreshProfile: () => loadProfile(session?.user.id),
-      signOut: async () => {
-        const leaving = session?.user.id;
-        await supabase.auth.signOut();
-        forgetAccount(leaving);
-      },
+      signOut: () => leaveAccount(session?.user.id),
     }),
     [session, profile, loading, loadProfile],
   );

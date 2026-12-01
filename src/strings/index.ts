@@ -48,6 +48,7 @@ export const strings = {
     ruleCase: 'Uma maiúscula e uma minúscula',
     ruleDigit: 'Um número',
     signIn: 'Entrar',
+    signOutFailed: 'Não deu para sair da conta. Confira a conexão e tente de novo.',
     signUp: 'Criar conta',
     noAccount: 'Ainda não tenho conta',
     hasAccount: 'Já tenho conta',
@@ -639,6 +640,9 @@ export const strings = {
     lineNotes: 'Observação da ficha',
     myNote: 'Sua nota',
     video: 'Ver vídeo',
+    credits: 'Créditos',
+    animationBy: 'Animação',
+    imageBy: 'Imagem',
     missing: 'Este exercício não está no aparelho. Abra com internet uma vez para guardar.',
   },
   soon: {

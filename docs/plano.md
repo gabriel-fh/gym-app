@@ -36,7 +36,7 @@ Branch `etapa-1/dados-e-conta`.
 - [x] Tipos gerados em `src/types/database.ts` (`npm run db:types`)
 - [x] `import_program` e `docs/program-contract.md`
 - [x] Fase 1 em `supabase/seed/phase-1.json`, entrando como `scheduled` (`npm run db:seed`)
-- [x] Imagens dos exercícios no bucket privado `exercise-media` (`npm run db:media`)
+- [x] Imagens dos exercícios no bucket privado `exercise-media` (`npm run db:media:build`)
 - [x] Autenticação com e-mail e senha, confirmação e redefinição por deep link
 - [x] Primeiro uso: perfil, equipamento, horário do lembrete, tema, tela de permissão e
       "Testar alarme"
@@ -48,7 +48,7 @@ Branch `etapa-2/treino`. É a etapa que me deixa treinar com o app.
 
 - [x] Tela Hoje com fase, item do dia e ação principal
 - [x] Sessão de treino completa: aquecimento, séries, stepper sem teclado, por lado, por tempo,
-  série máxima, pular com motivo, desfazer, editar, série extra, carga extra
+      série máxima, pular com motivo, desfazer, editar, série extra, carga extra
 - [x] "Tive um problema" com tipo, região, intensidade e texto
 - [x] Timer de descanso baseado em `restEndsAt` no MMKV, nunca em `setInterval` acumulado
 - [x] Notificação local com alarme exato, canal `rest-timer`, som e vibração, ação "+30 s"

@@ -20,39 +20,41 @@ desenvolvimento.
 
 ## Comandos
 
-| Comando                | O que faz                                                    |
-| ---------------------- | ------------------------------------------------------------ |
-| `npm start`            | servidor de desenvolvimento para o dev client                |
-| `npm run android`      | compila e instala o build de desenvolvimento                 |
-| `npm run lint`         | ESLint                                                       |
-| `npm run typecheck`    | TypeScript                                                   |
-| `npm test`             | Jest                                                         |
-| `npm run format`       | Prettier                                                     |
-| `npm run doctor`       | `expo-doctor`, antes de cada build                           |
-| `npm run brand:assets` | regera ícones e splashes a partir de `assets/brand/mark.svg` |
-| `npm run brand:sounds` | regera os sons do alarme                                     |
-| `npm run db:types`     | regera `src/types/database.ts` a partir do banco             |
-| `npm run db:seed`      | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>` |
-| `npm run db:media`     | copia as imagens dos exercícios para o Storage               |
-| `npm run test:rls`     | prova de RLS com duas contas descartáveis                    |
+| Comando                   | O que faz                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `npm start`               | servidor de desenvolvimento para o dev client                                                 |
+| `npm run android`         | compila e instala o build de desenvolvimento                                                  |
+| `npm run lint`            | ESLint                                                                                        |
+| `npm run typecheck`       | TypeScript                                                                                    |
+| `npm test`                | Jest                                                                                          |
+| `npm run format`          | Prettier                                                                                      |
+| `npm run doctor`          | `expo-doctor`, antes de cada build                                                            |
+| `npm run brand:assets`    | regera ícones e splashes a partir de `assets/brand/mark.svg`                                  |
+| `npm run brand:sounds`    | regera os sons do alarme                                                                      |
+| `npm run db:types`        | regera `src/types/database.ts` a partir do banco                                              |
+| `npm run db:seed`         | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>`                                |
+| `npm run db:media:build`  | gera animações e imagens de fontes abertas (`supabase/media`) e sobe ao Storage               |
+| `npm run db:media:prune`  | apaga do Storage arquivos que o catálogo deixou de usar há mais de 30 dias                    |
+| `npm run db:media:unlock` | libera a trava deixada por uma publicação ou poda que morreu (confira antes que nenhuma roda) |
+| `npm run test:rls`        | prova de RLS com duas contas descartáveis                                                     |
 
 ## O que tem dentro
 
-| Tela       | O que faz                                                                 |
-| ---------- | ------------------------------------------------------------------------- |
-| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme       |
-| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações       |
-| Progresso  | aderência, ritmo, escada da fase, peso, formato da fase e recordes         |
-| Coach      | conversa com streaming que lê o treino, com teto diário                    |
-| Perfil     | conta, aparência, alarme e a tela de configurações completa                |
-| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório     |
+| Tela       | O que faz                                                              |
+| ---------- | ---------------------------------------------------------------------- |
+| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme   |
+| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações   |
+| Progresso  | aderência, ritmo, escada da fase, peso, formato da fase e recordes     |
+| Coach      | conversa com streaming que lê o treino, com teto diário                |
+| Perfil     | conta, aparência, alarme e a tela de configurações completa            |
+| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório |
 
 ## Edge Functions
 
-| Função         | O que faz                                                                |
-| -------------- | ------------------------------------------------------------------------ |
-| `coach-chat`   | conversa com streaming, contexto compacto e limite de 40 mensagens por dia |
-| `phase-review` | lê o relatório da fase e devolve o veredito em saída estruturada          |
+| Função         | O que faz                                                                    |
+| -------------- | ---------------------------------------------------------------------------- |
+| `coach-chat`   | conversa com streaming, contexto compacto e limite de 40 mensagens por dia   |
+| `phase-review` | lê o relatório da fase e devolve o veredito em saída estruturada             |
 | `coach-speak`  | transforma a resposta do coach em áudio pt-BR, com teto de caracteres no mês |
 
 As duas precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
@@ -71,12 +73,12 @@ npx supabase functions deploy coach-chat phase-review --project-ref zhmkabeapfji
 por mês e não cobra sozinho. Sem os secrets a função responde 503 e o app lê a resposta com
 a voz do próprio Android, que é pior mas não depende de nada.
 
-| Secret                | Para que serve                                                   |
-| --------------------- | ---------------------------------------------------------------- |
-| `AZURE_SPEECH_KEY`    | a chave do recurso de fala                                       |
-| `AZURE_SPEECH_REGION` | a região do recurso, por exemplo `brazilsouth`                   |
+| Secret                | Para que serve                                                             |
+| --------------------- | -------------------------------------------------------------------------- |
+| `AZURE_SPEECH_KEY`    | a chave do recurso de fala                                                 |
+| `AZURE_SPEECH_REGION` | a região do recurso, por exemplo `brazilsouth`                             |
 | `AZURE_SPEECH_VOICE`  | opcional, troca a voz sem deploy; padrão `pt-BR-ThalitaMultilingualNeural` |
-| `TTS_MONTHLY_CHARS`   | opcional, teto de caracteres no mês; padrão 400 mil               |
+| `TTS_MONTHLY_CHARS`   | opcional, teto de caracteres no mês; padrão 400 mil                        |
 
 ```sh
 npx supabase secrets set AZURE_SPEECH_KEY=... AZURE_SPEECH_REGION=brazilsouth --project-ref zhmkabeapfjiltvdaecj

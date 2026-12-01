@@ -2,11 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
-import {
-  resolveImagePaths,
-  SESSION_URL_SECONDS,
-  signExerciseImages,
-} from '@/features/exercises/media';
+import { ownImagePaths } from '@/features/exercises/media';
 import { queryClient } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
@@ -130,7 +126,7 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
     throw new Error('O treino não tem exercícios.');
   }
 
-  const [overrides, workout, noteRows] = await Promise.all([
+  const [overrides, workout, noteRows, ownImages] = await Promise.all([
     supabase
       .from('program_week_overrides')
       .select(
@@ -148,6 +144,7 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
         'exercise_id',
         rows.map((row) => row.exercise_id),
       ),
+    ownImagePaths(),
   ]);
 
   // A copy missing the week's exceptions would be saved as if it were whole.
@@ -156,8 +153,8 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
     throw failed;
   }
 
-  const imagePaths = await resolveImagePaths(
-    rows.map((row) => ({ exerciseId: row.exercise.id, imagePath: row.exercise.image_path })),
+  const imagePaths = Object.fromEntries(
+    rows.map((row) => [row.exercise.id, ownImages[row.exercise.id] ?? row.exercise.image_path]),
   );
 
   return {
@@ -247,27 +244,6 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
   const prescription = await loadPrescription(options.userId, options.programWorkoutId);
   const { rows } = prescription;
 
-  // Pictures are a nicety: without a network the workout starts with none.
-  let signed: Record<string, string> = {};
-  try {
-    signed = await withTimeout(
-      signExerciseImages(
-        rows.map((row) => prescription.imagePaths[row.exercise.id] ?? null),
-        SESSION_URL_SECONDS,
-      ),
-      NETWORK_WAIT_MS,
-    );
-  } catch {
-    signed = {};
-  }
-
-  const imageUrls = Object.fromEntries(
-    rows.map((row) => {
-      const path = prescription.imagePaths[row.exercise.id];
-      return [row.exercise_id, path ? (signed[path] ?? null) : null];
-    }),
-  );
-
   return buildDraft(rows, prescription.overrides, {
     sessionId: randomUUID(),
     userId: options.userId,
@@ -280,7 +256,7 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     startedAt: new Date().toISOString(),
     warmup: prescription.warmup,
     exerciseIds: rows.map(() => randomUUID()),
-    imageUrls,
+    imagePaths: prescription.imagePaths,
     notes: prescription.notes,
   });
 }

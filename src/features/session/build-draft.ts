@@ -59,7 +59,8 @@ export type DraftContext = {
   warmup?: string[];
   /** One id per workout exercise, in the same order, generated on the device. */
   exerciseIds: string[];
-  imageUrls?: Record<string, string | null>;
+  /** The storage path of each movement's picture, by movement. */
+  imagePaths?: Record<string, string | null>;
   notes?: Record<string, string>;
 };
 
@@ -108,7 +109,8 @@ export function buildDraft(
       programWorkoutExerciseId: row.id,
       name: row.exercise.name,
       cues: row.exercise.cues,
-      imageUrl: context.imageUrls?.[row.exercise_id] ?? null,
+      imagePath: context.imagePaths?.[row.exercise_id] ?? null,
+      imageUrl: null,
       tracking: row.exercise.tracking,
       perSide: row.exercise.per_side,
       position: index,

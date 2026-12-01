@@ -128,14 +128,18 @@ describe('buildDraft', () => {
   });
 
   it('carries the exercise itself, not just its numbers', () => {
-    const draft = buildDraft([exerciseRow()], [], context({ imageUrls: { 'ex-1': 'https://x' } }));
+    const draft = buildDraft(
+      [exerciseRow()],
+      [],
+      context({ imagePaths: { 'ex-1': 'catalog/x.webp' } }),
+    );
 
     expect(draft.exercises[0]).toMatchObject({
       name: 'Barra pronada',
       cues: ['Queixo acima da barra'],
       tracking: 'reps',
       perSide: false,
-      imageUrl: 'https://x',
+      imagePath: 'catalog/x.webp',
       status: 'pending',
       sets: [],
     });

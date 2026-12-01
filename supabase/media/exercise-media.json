@@ -1,0 +1,96 @@
+{
+  "sources": {
+    "everkinetic": {
+      "author": "Everkinetic",
+      "license": "CC BY-SA 4.0",
+      "url": "https://github.com/everkinetic/data"
+    },
+    "commons-calf": {
+      "author": "Everkinetic, via Wikimedia Commons",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Calf-raises-1.png"
+    },
+    "commons-squats": {
+      "author": "Wensceslao, via Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Squats.gif"
+    },
+    "commons-gripper": {
+      "author": "Santeri Viinamäki, via Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Hand_gripper.jpg"
+    },
+    "commons-plank": {
+      "author": "Pk0001, via Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Plank_exercise.svg"
+    },
+    "commons-glute-bridge": {
+      "author": "Marianne Gilbak, via Wikimedia Commons",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Glute-bridge.png"
+    }
+  },
+  "exercises": {
+    "bench-dip": { "animation": { "source": "everkinetic", "svg": "0162" } },
+    "bodyweight-squat": {
+      "animation": {
+        "source": "commons-squats",
+        "gif": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Squats.gif",
+        "invert": true
+      }
+    },
+    "bulgarian-split-squat": { "animation": { "source": "everkinetic", "svg": "0132" } },
+    "chin-over-bar-hold": {
+      "image": { "source": "everkinetic", "svg": "0087", "frame": "tension" }
+    },
+    "chin-up": {
+      "animation": {
+        "source": "everkinetic",
+        "png": ["src/images-web/chin-ups-1.png", "src/images-web/chin-ups-2.png"]
+      }
+    },
+    "close-grip-push-up": { "animation": { "source": "everkinetic", "svg": "0188" } },
+    "dead-hang": { "image": { "source": "everkinetic", "svg": "0087", "frame": "relaxation" } },
+    "gripper": {
+      "image": {
+        "source": "commons-gripper",
+        "photo": "https://upload.wikimedia.org/wikipedia/commons/1/11/Hand_gripper.jpg"
+      }
+    },
+    "hanging-knee-raise": { "none": true },
+    "lateral-raise": { "animation": { "source": "everkinetic", "svg": "0018" } },
+    "neutral-grip-pull-up": { "animation": { "source": "everkinetic", "svg": "0090" } },
+    "pike-push-up": { "none": true },
+    "plank": {
+      "image": {
+        "source": "commons-plank",
+        "drawing": "https://upload.wikimedia.org/wikipedia/commons/3/35/Plank_exercise.svg"
+      }
+    },
+    "pull-up-negative": {
+      "animation": { "source": "everkinetic", "svg": "0087", "order": ["tension", "relaxation"] }
+    },
+    "pull-up-pronated": { "animation": { "source": "everkinetic", "svg": "0087" } },
+    "push-up": { "animation": { "source": "everkinetic", "svg": "0077" } },
+    "reverse-lunge": { "animation": { "source": "everkinetic", "svg": "0129" } },
+    "scapular-pull": { "image": { "source": "everkinetic", "svg": "0087", "frame": "relaxation" } },
+    "side-plank": { "animation": { "source": "everkinetic", "svg": "0113" } },
+    "single-leg-calf-raise": {
+      "animation": {
+        "source": "commons-calf",
+        "png": [
+          "https://upload.wikimedia.org/wikipedia/commons/3/30/Calf-raises-1.png",
+          "https://upload.wikimedia.org/wikipedia/commons/b/bb/Calf-raises-2.png"
+        ]
+      }
+    },
+    "single-leg-glute-bridge": {
+      "image": {
+        "source": "commons-glute-bridge",
+        "photo": "https://upload.wikimedia.org/wikipedia/commons/3/34/Glute-bridge.png",
+        "crop": { "left": 360, "top": 60, "width": 716, "height": 380 }
+      }
+    }
+  }
+}

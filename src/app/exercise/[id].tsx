@@ -11,7 +11,8 @@ import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
-import { SESSION_URL_SECONDS, signExerciseImages } from '@/features/exercises/media';
+import { useExerciseImage } from '@/features/exercises/exercise-image';
+import { MovementMedia } from '@/features/exercises/movement-media';
 import {
   hasOwnImage,
   replaceExerciseImage,
@@ -127,6 +128,8 @@ export default function ExerciseScreen() {
     setValue(exercise ? defaultValue(exercise) : 0);
   }
 
+  const blur = useExerciseImage(exercise?.imagePath, exercise?.imageUrl);
+
   if (!draft || !exercise) {
     return null;
   }
@@ -179,8 +182,7 @@ export default function ExerciseScreen() {
       }
 
       if (result.status === 'done') {
-        const signed = await signExerciseImages([result.path], SESSION_URL_SECONDS);
-        store.changeImage(exercise.id, signed[result.path] ?? null);
+        store.changeImage(exercise.id, result.path);
         setOwn(true);
       }
     } finally {
@@ -203,11 +205,7 @@ export default function ExerciseScreen() {
         return;
       }
 
-      const signed = result.path
-        ? await signExerciseImages([result.path], SESSION_URL_SECONDS)
-        : {};
-
-      store.changeImage(exercise.id, result.path ? (signed[result.path] ?? null) : null);
+      store.changeImage(exercise.id, result.path);
       setOwn(false);
     } finally {
       setSwapping(false);
@@ -250,9 +248,9 @@ export default function ExerciseScreen() {
    */
   const navBar = (
     <View style={{ height: navHeight }} className="overflow-hidden">
-      {exercise.imageUrl ? (
+      {blur ? (
         <Image
-          source={{ uri: exercise.imageUrl }}
+          source={blur.source}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           blurRadius={30}
@@ -273,18 +271,15 @@ export default function ExerciseScreen() {
   return (
     <View className="flex-1 bg-background">
       <AnimatedScrollView
-        headerImage={exercise.imageUrl ? { uri: exercise.imageUrl } : undefined}
         headerMaxHeight={HEADER_IMAGE_HEIGHT}
         topBarHeight={navHeight}
         HeaderComponent={
-          exercise.imageUrl ? undefined : (
-            <View
-              style={{ height: HEADER_IMAGE_HEIGHT }}
-              className="w-full items-center justify-center bg-surface-muted"
-            >
-              <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
-            </View>
-          )
+          <MovementMedia
+            imagePath={exercise.imagePath}
+            imageUrl={exercise.imageUrl}
+            height={HEADER_IMAGE_HEIGHT}
+            label={exercise.name}
+          />
         }
         HeaderNavbarComponent={
           <View style={{ paddingTop: insets.top + 6 }} className="px-5">
