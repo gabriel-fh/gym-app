@@ -185,4 +185,33 @@ describe('workout queue', () => {
     expect(queue.behind).toEqual([]);
     expect(queue.offers[0]).toMatchObject({ on: '2026-12-07', date: '2026-12-07' });
   });
+
+  it('resolves the same sessions the same way whatever order they are read in', () => {
+    // Thursday: one session names Tuesday's B, one from an older build names nothing.
+    const named = {
+      id: 's2',
+      localDate: '2026-12-10',
+      occurrenceDate: '2026-12-08',
+      workoutId: 'B',
+    };
+    const legacy = { id: 's1', localDate: '2026-12-10', occurrenceDate: null, workoutId: 'B' };
+    const base = [done('2026-12-07', '2026-12-07', 'A'), done('2026-12-09', '2026-12-09', 'C')];
+    const one = run('2026-12-11', [...base, named, legacy]);
+    const other = run('2026-12-11', [legacy, ...base, named]);
+
+    expect([...one.done.keys()].sort()).toEqual([...other.done.keys()].sort());
+    expect(one.done.has('2026-12-08')).toBe(true);
+    expect(one.done.has('2026-12-10')).toBe(true);
+  });
+
+  it('does not let a session take an occurrence of another workout or a later day', () => {
+    const queue = run('2026-12-09', [
+      done('2026-12-07', '2026-12-07', 'A'),
+      // Names Wednesday's C while doing B on Tuesday: read as Tuesday's B instead.
+      { localDate: '2026-12-08', occurrenceDate: '2026-12-09', workoutId: 'B' },
+    ]);
+
+    expect(queue.done.has('2026-12-09')).toBe(false);
+    expect(queue.done.get('2026-12-08')).toBe('2026-12-08');
+  });
 });

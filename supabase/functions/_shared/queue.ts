@@ -57,6 +57,8 @@ export type QueueProgram = {
 };
 
 export type FinishedSession = {
+  /** Breaks a tie between sessions of one day, so every read resolves them the same way. */
+  id?: string;
   localDate: LocalDate;
   workoutId: string | null;
   /** The occurrence the session was started for. Null for one from before the queue. */
@@ -121,27 +123,50 @@ export function queueOf(input: {
   const from = program.queue_from ?? program.starts_on;
   const all = occurrencesOf(program, input.weekly, input.overrides);
   const held = all.filter((occurrence) => occurrence.date >= from);
-  const known = new Set(held.map((occurrence) => occurrence.date));
   const skipped = new Set(input.skipped);
   const done = new Map<LocalDate, LocalDate>();
 
-  // Oldest first, so a session with no occurrence takes the oldest of its workout.
+  // Oldest first, then by id, so every read and every phone resolves them alike.
   const finished = [...input.finished]
     .filter((session) => session.localDate >= from)
-    .sort((a, b) => (a.localDate < b.localDate ? -1 : a.localDate > b.localDate ? 1 : 0));
+    .sort((a, b) =>
+      a.localDate !== b.localDate
+        ? a.localDate < b.localDate
+          ? -1
+          : 1
+        : (a.id ?? '') < (b.id ?? '')
+          ? -1
+          : (a.id ?? '') > (b.id ?? '')
+            ? 1
+            : 0,
+    );
+  const byDate = new Map(held.map((occurrence) => [occurrence.date, occurrence]));
+  const inferred: FinishedSession[] = [];
 
+  // A session that names its occurrence takes it, and before any is inferred, so the order
+  // the sessions are read in never changes what is done. It names it only if the workout
+  // is the one planned there and the day is not before it; otherwise it is read like one
+  // from before the queue. A second session for the same occurrence is extra.
   for (const session of finished) {
-    if (session.occurrenceDate) {
-      // A second session for the same occurrence is extra: it never takes the next one.
-      if (known.has(session.occurrenceDate) && !done.has(session.occurrenceDate)) {
-        done.set(session.occurrenceDate, session.localDate);
-      }
-      continue;
-    }
+    const named = session.occurrenceDate ? byDate.get(session.occurrenceDate) : undefined;
+    const fits =
+      named !== undefined &&
+      named.date <= session.localDate &&
+      (session.workoutId === null || session.workoutId === named.workoutId);
 
-    // From an older build, or logged after the fact without one: it stands for the oldest
-    // of its workout still open on or before its day, and for nothing if there is none.
-    // With no workout named either, for its own day's occurrence, else the oldest open.
+    if (named && fits) {
+      if (!done.has(named.date)) {
+        done.set(named.date, session.localDate);
+      }
+    } else {
+      inferred.push(session);
+    }
+  }
+
+  // From an older build, or logged after the fact without one: it stands for the oldest
+  // of its workout still open on or before its day, and for nothing if there is none.
+  // With no workout named either, for its own day's occurrence, else the oldest open.
+  for (const session of inferred) {
     const open = (occurrence: Occurrence) =>
       occurrence.date <= session.localDate &&
       !done.has(occurrence.date) &&
@@ -159,11 +184,11 @@ export function queueOf(input: {
     (occurrence) => !done.has(occurrence.date) && !skipped.has(occurrence.date),
   );
 
-  // Today's workout day is taken once something was finished on it.
-  const trainedToday = input.finished.some((session) => session.localDate === today);
+  // A day is taken once something was finished on it, today's included.
+  const trained = new Set(input.finished.map((session) => session.localDate));
   const days = all
     .map((occurrence) => occurrence.date)
-    .filter((date) => date >= from && (date > today || (date === today && !trainedToday)));
+    .filter((date) => date >= from && date >= today && !trained.has(date));
 
   const offers = days.slice(0, pending.length).map((on, index) => ({ ...pending[index], on }));
 
