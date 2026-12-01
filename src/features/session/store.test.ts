@@ -362,6 +362,16 @@ describe('starting the rest from the list', () => {
     expect(useSessionStore.getState().draft?.exercises[0].sets[1].addedLoadKg).toBe(5);
   });
 
+  it('only rests for an exercise closed by hand', async () => {
+    await useSessionStore.getState().markDone('se-a');
+
+    await useSessionStore.getState().logPlanned('se-a');
+
+    const state = useSessionStore.getState();
+    expect(state.draft?.exercises[0].sets).toHaveLength(0);
+    expect(state.draft?.rest.status).toBe('running');
+  });
+
   it('only rests once every set the phase asks for is in', async () => {
     for (let index = 0; index < 3; index += 1) {
       await useSessionStore.getState().logPlanned('se-a');

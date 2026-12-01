@@ -34,9 +34,10 @@ import {
   undoLastSet,
   writeNote,
   DOUBLE_TAP_GUARD_MS,
+  plannedLog,
   type LogInput,
 } from './actions';
-import { defaultValue, sessionDraftSchema, setsDone, type SessionDraft } from './model';
+import { defaultValue, sessionDraftSchema, type SessionDraft } from './model';
 import { queueAll, queueUndoneSet, type CheckIn, type FinishStatus } from './persist';
 import { isClockImplausible, read as readRest, skipRest } from './rest-timer';
 
@@ -247,9 +248,9 @@ type Actions = {
   /** Starts the rest that belongs to one exercise, without logging anything. */
   restFor: (exerciseId: string) => Promise<void>;
   /**
-   * Logs the next set as the phase asks for it, with the load of the set before, and
-   * starts its rest: the list has no stepper, so its rest button stands for the set just
-   * done. Once every set asked for is in, it only rests.
+   * Logs the next set (or side) as the phase asks for it, with the load of the set
+   * before, and starts its rest: the list has no stepper, so its rest row stands for the
+   * set just done. When `plannedLog` has nothing to record, it only rests.
    */
   logPlanned: (exerciseId: string) => Promise<void>;
   resume: (exerciseId: string) => void;
@@ -549,8 +550,7 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       const exercise = draft?.exercises.find((entry) => entry.id === exerciseId);
       if (!draft || !exercise) return;
 
-      const asked = exercise.target.sets;
-      if (asked !== null && setsDone(exercise) >= asked) {
+      if (plannedLog(exercise) === null) {
         await get().restFor(exerciseId);
         return;
       }

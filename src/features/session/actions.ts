@@ -40,6 +40,24 @@ export function nextSet(exercise: SessionExercise): NextSet {
   return { setNumber: setsDone(exercise) + 1, side: 'left' };
 }
 
+/**
+ * What a tap on an exercise's rest row in the list records: a set, or one side of it, as
+ * the phase asks for it. Nothing once every set asked for is in, or once the exercise was
+ * closed by hand, until it is opened again: then the row only rests.
+ */
+export function plannedLog(exercise: SessionExercise): 'set' | 'left' | 'right' | null {
+  if (exercise.status !== 'pending') {
+    return null;
+  }
+  if (exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets) {
+    return null;
+  }
+  if (!exercise.perSide) {
+    return 'set';
+  }
+  return nextSet(exercise).side === 'right' ? 'right' : 'left';
+}
+
 /** True once both sides of the current set number are in, or for a plain exercise. */
 export function closesTheSet(exercise: SessionExercise): boolean {
   return !exercise.perSide || nextSet(exercise).side === 'right';
