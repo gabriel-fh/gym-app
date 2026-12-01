@@ -2,11 +2,11 @@ import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
-import { ExerciseThumb } from '@/components/ui/exercise-thumb';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Label, Muted } from '@/components/ui/typography';
+import { Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
+import { ExerciseRow } from '@/features/today/exercise-row';
 import { usePlan, workoutOn } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
 import { localDateToday } from '@/lib/local-date';
@@ -55,13 +55,13 @@ export default function WorkoutPreviewScreen() {
 
         <View className="gap-4 rounded-lg bg-surface p-4">
           {workout.exercises.map((exercise) => (
-            <View key={exercise.id} className="flex-row items-center gap-3.5">
-              <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={56} />
-              <View className="flex-1 gap-0.5">
-                <Body numberOfLines={2}>{exercise.name}</Body>
-                <Caption>{exercise.prescription}</Caption>
-              </View>
-            </View>
+            <ExerciseRow
+              key={exercise.id}
+              exercise={exercise}
+              workoutId={workout.id}
+              date={date || localDateToday()}
+              thumbSize={56}
+            />
           ))}
         </View>
       </View>

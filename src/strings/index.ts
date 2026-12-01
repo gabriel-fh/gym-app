@@ -630,6 +630,17 @@ export const strings = {
     startOffline:
       'Sem conexão e sem o treino guardado no aparelho. Abra o app com internet uma vez.',
   },
+  movement: {
+    prescription: 'Pedido do dia',
+    rest: 'Descanso',
+    equipment: 'Equipamento',
+    noEquipment: 'Só o corpo',
+    about: 'Sobre o movimento',
+    lineNotes: 'Observação da ficha',
+    myNote: 'Sua nota',
+    video: 'Ver vídeo',
+    missing: 'Este exercício não está no aparelho. Abra com internet uma vez para guardar.',
+  },
   soon: {
     calendarTitle: 'Seu mês de treino',
     calendarBody:

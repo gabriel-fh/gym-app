@@ -23,7 +23,7 @@ const CACHE_VERSION = 2;
 const CACHE_KEY = 'query.cache';
 
 /** Only what training needs. Every key carries the account, so one never reads another's. */
-const PERSISTED = new Set(['today', 'prescription', 'month']);
+const PERSISTED = new Set(['today', 'prescription', 'month', 'movement']);
 
 export const queryClient = new QueryClient({
   defaultOptions: {

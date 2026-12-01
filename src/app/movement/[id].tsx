@@ -1,0 +1,212 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Image } from 'expo-image';
+import * as WebBrowser from 'expo-web-browser';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/ui/button';
+import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
+import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typography';
+import { useSession } from '@/features/auth/session-provider';
+import { restShown } from '@/features/exercises/rest-shown';
+import { useMovement } from '@/features/exercises/use-movement';
+import { usePlan, workoutOn } from '@/features/today/use-today';
+import { formatClock } from '@/lib/duration';
+import { localDateToday } from '@/lib/local-date';
+import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
+
+/** The stills are portrait: a short header cuts off the head and the feet. */
+const HEADER_IMAGE_HEIGHT = 340;
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-1 gap-1 rounded-md bg-surface-muted p-3.5">
+      <Caption numberOfLines={1}>{label}</Caption>
+      <Body numberOfLines={2} className="font-medium" style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </Body>
+    </View>
+  );
+}
+
+/**
+ * A movement read before or outside the workout: how it is done and what this day's
+ * line asks of it. Recording sets stays in the session, where the day is being run.
+ */
+export default function MovementScreen() {
+  // The id is the line of the workout the movement was opened from.
+  const { id, workout, date } = useLocalSearchParams<{
+    id: string;
+    workout?: string;
+    date?: string;
+  }>();
+  const colors = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const { session } = useSession();
+  const userId = session?.user.id;
+
+  const movement = useMovement(userId, id);
+  const plan = usePlan(userId);
+
+  // The plan is on the phone already, so the name, the picture and the numbers of the
+  // day show at once, even before the catalog answers or without signal.
+  const planned =
+    plan.data && workout
+      ? (workoutOn(plan.data, workout, date || localDateToday())?.exercises.find(
+          (entry) => entry.id === id,
+        ) ?? null)
+      : null;
+
+  const data = movement.data;
+  const name = data?.name ?? planned?.name ?? '';
+  const imageUrl = data?.imageUrl ?? planned?.imageUrl ?? null;
+  const rest = restShown({
+    fromWorkout: Boolean(workout),
+    planned,
+    baseRest: data?.restSeconds,
+  });
+
+  const navHeight = insets.top + 52;
+
+  const back = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.common.back}
+      onPress={() => router.back()}
+      className="h-11 w-11 items-center justify-center rounded-full bg-surface active:opacity-70"
+    >
+      <MaterialCommunityIcons name="chevron-left" size={26} color={colors.text} />
+    </Pressable>
+  );
+
+  const navBar = (
+    <View style={{ height: navHeight }} className="overflow-hidden">
+      {imageUrl ? (
+        <Image
+          source={{ uri: imageUrl }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          blurRadius={30}
+        />
+      ) : null}
+
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
+
+      <View style={{ paddingTop: insets.top }} className="flex-1 flex-row items-center gap-3 px-5">
+        {back}
+        <Body numberOfLines={1} className="text-on-ink flex-1 font-medium">
+          {name}
+        </Body>
+      </View>
+    </View>
+  );
+
+  if (!data && !planned) {
+    return (
+      <View className="flex-1 bg-background px-5" style={{ paddingTop: insets.top + 6 }}>
+        {back}
+        {movement.isError ? <Muted className="pt-6">{strings.movement.missing}</Muted> : null}
+      </View>
+    );
+  }
+
+  const equipment =
+    data && data.equipment.length > 0
+      ? data.equipment.map(capitalize).join(', ')
+      : data
+        ? strings.movement.noEquipment
+        : null;
+
+  return (
+    <View className="flex-1 bg-background">
+      <AnimatedScrollView
+        headerImage={imageUrl ? { uri: imageUrl } : undefined}
+        headerMaxHeight={HEADER_IMAGE_HEIGHT}
+        topBarHeight={navHeight}
+        HeaderComponent={
+          imageUrl ? undefined : (
+            <View
+              style={{ height: HEADER_IMAGE_HEIGHT }}
+              className="w-full items-center justify-center bg-surface-muted"
+            >
+              <MaterialCommunityIcons name="arm-flex-outline" size={56} color={colors.textMuted} />
+            </View>
+          )
+        }
+        HeaderNavbarComponent={
+          <View style={{ paddingTop: insets.top + 6 }} className="px-5">
+            {back}
+          </View>
+        }
+        TopNavBarComponent={navBar}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <View className="gap-6 px-5 pt-5">
+          <ScreenTitle numberOfLines={3}>{name}</ScreenTitle>
+
+          {planned || rest || equipment ? (
+            <View className="gap-3">
+              {planned || rest ? (
+                <View className="flex-row gap-3">
+                  {planned ? (
+                    <Fact label={strings.movement.prescription} value={planned.prescription} />
+                  ) : null}
+                  {rest ? <Fact label={strings.movement.rest} value={formatClock(rest)} /> : null}
+                </View>
+              ) : null}
+              {equipment ? <Fact label={strings.movement.equipment} value={equipment} /> : null}
+            </View>
+          ) : null}
+
+          {data?.notes ? (
+            <View className="gap-2.5">
+              <Label>{strings.movement.lineNotes}</Label>
+              <Body>{data.notes}</Body>
+            </View>
+          ) : null}
+
+          {data && data.cues.length > 0 ? (
+            <View className="gap-2.5">
+              <Label>{strings.session.cues}</Label>
+              <View className="gap-2.5 rounded-lg bg-surface p-4">
+                {data.cues.map((cue) => (
+                  <Body key={cue}>{cue}</Body>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {data?.description ? (
+            <View className="gap-2.5">
+              <Label>{strings.movement.about}</Label>
+              <Body>{data.description}</Body>
+            </View>
+          ) : null}
+
+          {data?.note ? (
+            <View className="gap-2.5">
+              <Label>{strings.movement.myNote}</Label>
+              <Body>{data.note}</Body>
+            </View>
+          ) : null}
+
+          {data?.videoUrl ? (
+            <Button
+              label={strings.movement.video}
+              variant="secondary"
+              icon="play-circle-outline"
+              onPress={() => void WebBrowser.openBrowserAsync(data.videoUrl as string)}
+            />
+          ) : null}
+        </View>
+      </AnimatedScrollView>
+    </View>
+  );
+}

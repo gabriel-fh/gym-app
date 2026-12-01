@@ -8,6 +8,7 @@ import {
 import { forwardRef, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
@@ -45,7 +46,7 @@ export const BugEditSheet = forwardRef<BottomSheetModal, Props>(function BugEdit
   );
 
   return (
-    <BottomSheetModal
+    <Sheet
       ref={ref}
       enablePanDownToClose
       backdropComponent={backdrop}
@@ -66,7 +67,7 @@ export const BugEditSheet = forwardRef<BottomSheetModal, Props>(function BugEdit
           />
         ) : null}
       </BottomSheetView>
-    </BottomSheetModal>
+    </Sheet>
   );
 });
 

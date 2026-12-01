@@ -10,7 +10,6 @@ import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DayStrip, type DayCell } from '@/components/ui/day-strip';
-import { ExerciseThumb } from '@/components/ui/exercise-thumb';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
@@ -26,6 +25,7 @@ import {
 import { useSessionStore } from '@/features/session/store';
 import { parseSettings } from '@/features/settings/settings';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
+import { ExerciseRow } from '@/features/today/exercise-row';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
 import { addDays, daysBetween, fromLocalDate } from '@/lib/local-date';
@@ -344,13 +344,12 @@ export default function TodayScreen() {
 
                   <View className="gap-4">
                     {workout.exercises.slice(0, 3).map((exercise) => (
-                      <View key={exercise.id} className="flex-row items-center gap-3.5">
-                        <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={48} />
-                        <View className="flex-1 gap-0.5">
-                          <Body numberOfLines={1}>{exercise.name}</Body>
-                          <Caption>{exercise.prescription}</Caption>
-                        </View>
-                      </View>
+                      <ExerciseRow
+                        key={exercise.id}
+                        exercise={exercise}
+                        workoutId={workout.id}
+                        date={data?.localDate ?? null}
+                      />
                     ))}
 
                     {workout.exercises.length > 3 ? (
