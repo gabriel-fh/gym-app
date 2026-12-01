@@ -28,11 +28,12 @@ const HOLD_MS = 900;
 const RECIPE = 2;
 const FOLDERS = ['catalog/anim', 'catalog/img'];
 /**
- * A file nobody points at is kept this long before it is removed: plans and sessions
- * saved on phones still name the old paths for a while, and a publication running at the
- * same moment may have just pointed a movement at a file this run did not see.
+ * A file is kept this long after the catalog stops pointing at it: plans and sessions
+ * saved on phones still name the old paths for a while.
  */
 const RETENTION_DAYS = 30;
+/** A lock older than this was left by a run that died; no run takes this long. */
+const LOCK_STALE_MS = 60 * 60 * 1000;
 
 const dry = process.argv.includes('--dry');
 const pruneOnly = process.argv.includes('--prune');
@@ -236,14 +237,60 @@ async function referenced() {
   ]);
 }
 
+/** Only one publication or pruning runs at a time. */
+async function withLock(work) {
+  await admin
+    .from('exercise_media_lock')
+    .delete()
+    .eq('name', 'media')
+    .lt('taken_at', new Date(Date.now() - LOCK_STALE_MS).toISOString());
+
+  const { error } = await admin.from('exercise_media_lock').insert({ name: 'media' });
+  if (error) {
+    throw new Error(
+      error.code === '23505' ? 'outra publicação ou poda está em andamento' : error.message,
+    );
+  }
+
+  try {
+    await work();
+  } finally {
+    await admin.from('exercise_media_lock').delete().eq('name', 'media');
+  }
+}
+
+/** Starts the clock on files the catalog let go of, and stops it on files pointed at again. */
+async function retire(before) {
+  const after = await referenced();
+  const gone = [...before].filter((objectPath) => objectPath && !after.has(objectPath));
+
+  if (gone.length > 0) {
+    const { error } = await admin.from('exercise_media_retired').upsert(
+      gone.map((objectPath) => ({ path: objectPath })),
+      { onConflict: 'path', ignoreDuplicates: true },
+    );
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const back = [...after].filter(Boolean);
+  if (back.length > 0) {
+    const { error } = await admin.from('exercise_media_retired').delete().in('path', back);
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+}
+
 /**
- * Removes files no movement points at once they are older than the retention. The
- * references are read after the listing, so a file pointed at while the listing ran is
- * still seen as used; the first files of the catalog sit at the bucket's root.
+ * Removes files nothing has pointed at for the whole retention. A file found unused with
+ * no record of when it was let go (one left before the record existed) starts its clock
+ * now rather than going at once.
  */
 async function prune() {
   const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
-  const candidates = [];
+  const files = [];
 
   for (const folder of ['', ...FOLDERS]) {
     const listed = await admin.storage.from(BUCKET).list(folder, { limit: 1000 });
@@ -252,122 +299,141 @@ async function prune() {
     }
     for (const file of listed.data) {
       // Folders come back as entries without an id.
-      if (!file.id) {
-        continue;
-      }
-      const created = Date.parse(file.created_at ?? '');
-      if (Number.isFinite(created) && created < cutoff) {
-        candidates.push(folder ? `${folder}/${file.name}` : file.name);
+      if (file.id) {
+        files.push(folder ? `${folder}/${file.name}` : file.name);
       }
     }
   }
 
   const used = await referenced();
-  const stale = candidates.filter((objectPath) => !used.has(objectPath));
+  const unused = files.filter((objectPath) => !used.has(objectPath));
+  const retired = await admin.from('exercise_media_retired').select('path, retired_at');
+  if (retired.error) {
+    throw new Error(retired.error.message);
+  }
+  const since = new Map(retired.data.map((row) => [row.path, Date.parse(row.retired_at)]));
+
+  const stale = unused.filter((objectPath) => (since.get(objectPath) ?? Infinity) < cutoff);
+  const unrecorded = unused.filter((objectPath) => !since.has(objectPath));
+
+  if (unrecorded.length > 0) {
+    await retire(new Set(unrecorded));
+  }
 
   if (stale.length > 0) {
     const removed = await admin.storage.from(BUCKET).remove(stale);
     if (removed.error) {
       throw new Error(removed.error.message);
     }
+    await admin.from('exercise_media_retired').delete().in('path', stale);
   }
 
   process.stdout.write(
-    `${stale.length} arquivos sem uso removidos (mais de ${RETENTION_DAYS} dias)\n`,
+    `${stale.length} arquivos removidos, ${unrecorded.length} passam a contar ${RETENTION_DAYS} dias\n`,
   );
-}
-
-if (pruneOnly) {
-  await prune();
-  process.exit(0);
 }
 
 let failed = 0;
 
-// A movement the manifest does not name would keep whatever picture it had, checked or not.
-if (!dry) {
-  const { data, error } = await admin.from('exercises').select('slug');
-  if (error) {
-    throw new Error(error.message);
+async function publish() {
+  // A movement the manifest does not name would keep whatever picture it had, checked or not.
+  if (!dry) {
+    const { data, error } = await admin.from('exercises').select('slug');
+    if (error) {
+      throw new Error(error.message);
+    }
+    const missing = data.map((row) => row.slug).filter((slug) => !manifest.exercises[slug]);
+    if (missing.length > 0) {
+      process.stderr.write(`fora do manifesto: ${missing.join(', ')}\n`);
+      failed += missing.length;
+    }
   }
-  const missing = data.map((row) => row.slug).filter((slug) => !manifest.exercises[slug]);
-  if (missing.length > 0) {
-    process.stderr.write(`fora do manifesto: ${missing.join(', ')}
-`);
-    failed += missing.length;
+
+  for (const [slug, entry] of Object.entries(manifest.exercises)) {
+    try {
+      const update = {
+        animation_path: null,
+        animation_credit: null,
+        animation_source_url: null,
+      };
+
+      if (entry.animation) {
+        const built = await animation(entry.animation);
+        const objectPath = recipePath(FOLDERS[0], slug, entry.animation);
+        await store(objectPath, built.body);
+        const made = credit(entry.animation.source, built.changes);
+        Object.assign(update, {
+          animation_path: objectPath,
+          animation_credit: made.text,
+          animation_source_url: made.url,
+        });
+        process.stdout.write(`${slug}: animacao ${objectPath} (${built.body.length} bytes)\n`);
+
+        if (!entry.image) {
+          const posterPath = recipePath(FOLDERS[1], slug, { poster: entry.animation });
+          await store(posterPath, built.poster);
+          const poster = credit(entry.animation.source, built.posterChanges);
+          Object.assign(update, {
+            image_path: posterPath,
+            image_credit: poster.text,
+            image_source_url: poster.url,
+            needs_media: false,
+          });
+          process.stdout.write(`${slug}: imagem ${posterPath} (${built.poster.length} bytes)\n`);
+        }
+      }
+
+      if (entry.image) {
+        const built = await still(entry.image);
+        const objectPath = recipePath(FOLDERS[1], slug, entry.image);
+        await store(objectPath, built.body);
+        const made = credit(entry.image.source, built.changes);
+        Object.assign(update, {
+          image_path: objectPath,
+          image_credit: made.text,
+          image_source_url: made.url,
+          needs_media: false,
+        });
+        process.stdout.write(`${slug}: imagem ${objectPath} (${built.body.length} bytes)\n`);
+      }
+
+      // No open source shows this movement: the picture it had came without a provenance
+      // that could be checked, so it goes and the app draws its mark.
+      if (entry.none) {
+        Object.assign(update, {
+          image_path: null,
+          image_credit: null,
+          image_source_url: null,
+          needs_media: true,
+        });
+        process.stdout.write(`${slug}: sem imagem\n`);
+      }
+
+      if (!dry) {
+        const { error } = await admin.from('exercises').update(update).eq('slug', slug);
+        if (error) {
+          throw new Error(error.message);
+        }
+      }
+    } catch (error) {
+      failed += 1;
+      process.stderr.write(`${slug}: ${error.message}\n`);
+    }
   }
 }
 
-for (const [slug, entry] of Object.entries(manifest.exercises)) {
-  try {
-    const update = {
-      animation_path: null,
-      animation_credit: null,
-      animation_source_url: null,
-    };
-
-    if (entry.animation) {
-      const built = await animation(entry.animation);
-      const objectPath = recipePath(FOLDERS[0], slug, entry.animation);
-      await store(objectPath, built.body);
-      const made = credit(entry.animation.source, built.changes);
-      Object.assign(update, {
-        animation_path: objectPath,
-        animation_credit: made.text,
-        animation_source_url: made.url,
-      });
-      process.stdout.write(`${slug}: animacao ${objectPath} (${built.body.length} bytes)\n`);
-
-      if (!entry.image) {
-        const posterPath = recipePath(FOLDERS[1], slug, { poster: entry.animation });
-        await store(posterPath, built.poster);
-        const poster = credit(entry.animation.source, built.posterChanges);
-        Object.assign(update, {
-          image_path: posterPath,
-          image_credit: poster.text,
-          image_source_url: poster.url,
-          needs_media: false,
-        });
-        process.stdout.write(`${slug}: imagem ${posterPath} (${built.poster.length} bytes)\n`);
-      }
+if (dry) {
+  await publish();
+} else {
+  await withLock(async () => {
+    if (pruneOnly) {
+      await prune();
+      return;
     }
-
-    if (entry.image) {
-      const built = await still(entry.image);
-      const objectPath = recipePath(FOLDERS[1], slug, entry.image);
-      await store(objectPath, built.body);
-      const made = credit(entry.image.source, built.changes);
-      Object.assign(update, {
-        image_path: objectPath,
-        image_credit: made.text,
-        image_source_url: made.url,
-        needs_media: false,
-      });
-      process.stdout.write(`${slug}: imagem ${objectPath} (${built.body.length} bytes)\n`);
-    }
-
-    // No open source shows this movement: the picture it had came without a provenance
-    // that could be checked, so it goes and the app draws its mark.
-    if (entry.none) {
-      Object.assign(update, {
-        image_path: null,
-        image_credit: null,
-        image_source_url: null,
-        needs_media: true,
-      });
-      process.stdout.write(`${slug}: sem imagem\n`);
-    }
-
-    if (!dry) {
-      const { error } = await admin.from('exercises').update(update).eq('slug', slug);
-      if (error) {
-        throw new Error(error.message);
-      }
-    }
-  } catch (error) {
-    failed += 1;
-    process.stderr.write(`${slug}: ${error.message}\n`);
-  }
+    const before = await referenced();
+    await publish();
+    await retire(before);
+  });
 }
 
 process.exit(failed > 0 ? 1 : 0);
