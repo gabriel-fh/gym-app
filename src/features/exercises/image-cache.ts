@@ -38,19 +38,34 @@ function nextChance(): Promise<void> {
   });
 }
 
+/** Writes still running for accounts left, which the emptying waits for. */
+const waitingFor: Promise<void>[] = [];
+/** The one emptying under way; a leaving that comes meanwhile joins it. */
+let emptying: Promise<void> | null = null;
+
 /**
- * Empties the disk and memory caches once the old account's writes are done, trying
- * again until it works, and only then lets image work resume.
+ * Empties the disk and memory caches once the old accounts' writes are done, trying
+ * again until it works, and only then lets image work resume. Writes that join while it
+ * runs are waited for and emptied too before it ends.
  */
-async function finish(settled: Promise<void>): Promise<void> {
-  await settled;
+function finish(settled: Promise<void>): Promise<void> {
+  waitingFor.push(settled);
 
-  while (!(await emptyOnce())) {
-    await nextChance();
-  }
+  emptying ??= (async () => {
+    while (waitingFor.length > 0) {
+      await Promise.all(waitingFor.splice(0));
 
-  appStorage.remove(PENDING_KEY);
-  resumeExerciseImages();
+      while (!(await emptyOnce())) {
+        await nextChance();
+      }
+    }
+
+    appStorage.remove(PENDING_KEY);
+    emptying = null;
+    resumeExerciseImages();
+  })();
+
+  return emptying;
 }
 
 /**
@@ -65,6 +80,10 @@ export function beginLeavingImages(): { done: () => void; cancel: () => void } {
   return {
     done: () => void finish(settled),
     cancel: () => {
+      // An emptying still owed for an account left before keeps its mark and its pause.
+      if (emptying) {
+        return;
+      }
       appStorage.remove(PENDING_KEY);
       resumeExerciseImages();
     },

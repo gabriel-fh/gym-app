@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import { appStorage } from '@/lib/storage';
-import { forgetSignedUrls, imagesPaused } from './exercise-image';
+import { forgetSignedUrls, imagesPaused, trackImageWork } from './exercise-image';
 import { beginLeavingImages, finishOwedEmptying } from './image-cache';
 
 const mockClearDisk = jest.fn();
@@ -16,7 +16,7 @@ jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({}) }))
 jest.mock('./media', () => ({ EXERCISE_BUCKET: 'exercise-media', signExerciseImages: jest.fn() }));
 
 async function flushPromises() {
-  for (let turn = 0; turn < 10; turn += 1) {
+  for (let turn = 0; turn < 40; turn += 1) {
     await Promise.resolve();
   }
 }
@@ -66,5 +66,28 @@ describe('emptying the pictures of an account left', () => {
 
     expect(mockClearDisk).toHaveBeenCalledTimes(1);
     expect(imagesPaused()).toBe(false);
+  });
+
+  it('runs one emptying that a later leaving joins, and a failed one cannot call off', async () => {
+    let finishWrite: () => void = () => undefined;
+    void trackImageWork(new Promise<void>((resolve) => (finishWrite = resolve)));
+
+    beginLeavingImages().done();
+    await flushPromises();
+
+    // A second leaving starts while the first emptying waits on a write, and fails.
+    const second = beginLeavingImages();
+    second.cancel();
+    expect(imagesPaused()).toBe(true);
+    expect(appStorage.getBoolean('images.emptyPending')).toBe(true);
+
+    // A third leaving succeeds and joins the same emptying.
+    beginLeavingImages().done();
+    finishWrite();
+    await flushPromises();
+
+    expect(imagesPaused()).toBe(false);
+    expect(appStorage.getBoolean('images.emptyPending')).toBeUndefined();
+    expect(mockClearDisk.mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 });

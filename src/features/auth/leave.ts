@@ -11,7 +11,17 @@ import { forgetAccount } from './forget';
  * A sign out the server refused keeps the session, so the account is still signed in:
  * nothing of it is forgotten and the pictures come back. False then.
  */
-export async function leaveAccount(userId: string | undefined): Promise<boolean> {
+let leaving: Promise<boolean> | null = null;
+
+/** A second tap while leaving gets the same answer instead of a second leaving. */
+export function leaveAccount(userId: string | undefined): Promise<boolean> {
+  leaving ??= leave(userId).finally(() => {
+    leaving = null;
+  });
+  return leaving;
+}
+
+async function leave(userId: string | undefined): Promise<boolean> {
   const images = beginLeavingImages();
   const { error } = await supabase.auth.signOut().catch((thrown: unknown) => ({ error: thrown }));
 

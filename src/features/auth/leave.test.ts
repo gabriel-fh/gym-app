@@ -40,4 +40,14 @@ describe('leaveAccount', () => {
     expect(mockForget).not.toHaveBeenCalled();
     expect(mockImages.cancel).toHaveBeenCalled();
   });
+
+  it('leaves once when tapped twice', async () => {
+    mockSignOut.mockResolvedValue({ error: null });
+
+    const [first, second] = await Promise.all([leaveAccount('a'), leaveAccount('a')]);
+
+    expect([first, second]).toEqual([true, true]);
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
+    expect(mockImages.done).toHaveBeenCalledTimes(1);
+  });
 });
