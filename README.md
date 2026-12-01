@@ -20,22 +20,23 @@ desenvolvimento.
 
 ## Comandos
 
-| Comando                  | O que faz                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `npm start`              | servidor de desenvolvimento para o dev client                                   |
-| `npm run android`        | compila e instala o build de desenvolvimento                                    |
-| `npm run lint`           | ESLint                                                                          |
-| `npm run typecheck`      | TypeScript                                                                      |
-| `npm test`               | Jest                                                                            |
-| `npm run format`         | Prettier                                                                        |
-| `npm run doctor`         | `expo-doctor`, antes de cada build                                              |
-| `npm run brand:assets`   | regera ícones e splashes a partir de `assets/brand/mark.svg`                    |
-| `npm run brand:sounds`   | regera os sons do alarme                                                        |
-| `npm run db:types`       | regera `src/types/database.ts` a partir do banco                                |
-| `npm run db:seed`        | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>`                  |
-| `npm run db:media:build` | gera animações e imagens de fontes abertas (`supabase/media`) e sobe ao Storage |
-| `npm run db:media:prune` | apaga do Storage arquivos sem uso há mais de 30 dias                            |
-| `npm run test:rls`       | prova de RLS com duas contas descartáveis                                       |
+| Comando                   | O que faz                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `npm start`               | servidor de desenvolvimento para o dev client                                                 |
+| `npm run android`         | compila e instala o build de desenvolvimento                                                  |
+| `npm run lint`            | ESLint                                                                                        |
+| `npm run typecheck`       | TypeScript                                                                                    |
+| `npm test`                | Jest                                                                                          |
+| `npm run format`          | Prettier                                                                                      |
+| `npm run doctor`          | `expo-doctor`, antes de cada build                                                            |
+| `npm run brand:assets`    | regera ícones e splashes a partir de `assets/brand/mark.svg`                                  |
+| `npm run brand:sounds`    | regera os sons do alarme                                                                      |
+| `npm run db:types`        | regera `src/types/database.ts` a partir do banco                                              |
+| `npm run db:seed`         | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>`                                |
+| `npm run db:media:build`  | gera animações e imagens de fontes abertas (`supabase/media`) e sobe ao Storage               |
+| `npm run db:media:prune`  | apaga do Storage arquivos que o catálogo deixou de usar há mais de 30 dias                    |
+| `npm run db:media:unlock` | libera a trava deixada por uma publicação ou poda que morreu (confira antes que nenhuma roda) |
+| `npm run test:rls`        | prova de RLS com duas contas descartáveis                                                     |
 
 ## O que tem dentro
 

@@ -32,11 +32,10 @@ const FOLDERS = ['catalog/anim', 'catalog/img'];
  * saved on phones still name the old paths for a while.
  */
 const RETENTION_DAYS = 30;
-/** A lock older than this was left by a run that died; no run takes this long. */
-const LOCK_STALE_MS = 60 * 60 * 1000;
 
 const dry = process.argv.includes('--dry');
 const pruneOnly = process.argv.includes('--prune');
+const releaseLock = process.argv.includes('--release-lock');
 const manifest = JSON.parse(
   await readFile(path.join('supabase', 'media', 'exercise-media.json'), 'utf8'),
 );
@@ -244,14 +243,12 @@ class LockLost extends Error {}
 /** The id of the lock this run holds. */
 let held = null;
 
-/** Only one publication or pruning runs at a time. */
+/**
+ * Only one publication or pruning runs at a time. A lock is never taken over by age: a
+ * run that only stalled could still remove a file the new run points at. A lock left by
+ * a run that died is released by hand, with --release-lock, once it is sure none runs.
+ */
 async function withLock(work) {
-  await admin
-    .from('exercise_media_lock')
-    .delete()
-    .eq('name', 'media')
-    .lt('taken_at', new Date(Date.now() - LOCK_STALE_MS).toISOString());
-
   const { data, error } = await admin
     .from('exercise_media_lock')
     .insert({ name: 'media' })
@@ -259,7 +256,9 @@ async function withLock(work) {
     .single();
   if (error) {
     throw new Error(
-      error.code === '23505' ? 'outra publicação ou poda está em andamento' : error.message,
+      error.code === '23505'
+        ? 'outra publicação ou poda está em andamento; se nenhuma estiver, rode com --release-lock'
+        : error.message,
     );
   }
   held = data.holder;
@@ -364,6 +363,15 @@ async function prune() {
   process.stdout.write(
     `${stale.length} arquivos removidos, ${unrecorded.length} passam a contar ${RETENTION_DAYS} dias\n`,
   );
+}
+
+if (releaseLock) {
+  const { error } = await admin.from('exercise_media_lock').delete().eq('name', 'media');
+  if (error) {
+    throw new Error(error.message);
+  }
+  process.stdout.write('trava liberada\n');
+  process.exit(0);
 }
 
 let failed = 0;
