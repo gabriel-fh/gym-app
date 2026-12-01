@@ -162,6 +162,8 @@ export const strings = {
     left: 'Esquerda',
     right: 'Direita',
     logSet: 'Série feita',
+    planDone: 'As %s séries previstas estão feitas.',
+    extraSet: 'Série extra',
     undo: 'Desfazer',
     undone: 'Série desfeita',
     rest: 'Descanso',

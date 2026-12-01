@@ -58,6 +58,14 @@ export function plannedLog(exercise: SessionExercise): 'set' | 'left' | 'right' 
   return nextSet(exercise).side === 'right' ? 'right' : 'left';
 }
 
+/** True when the next set logged is the last one the phase asks for, closing the exercise. */
+export function closesExercise(exercise: SessionExercise): boolean {
+  if (exercise.status !== 'pending' || exercise.target.sets === null) {
+    return false;
+  }
+  return closesTheSet(exercise) && setsDone(exercise) + 1 >= exercise.target.sets;
+}
+
 /** True once both sides of the current set number are in, or for a plain exercise. */
 export function closesTheSet(exercise: SessionExercise): boolean {
   return !exercise.perSide || nextSet(exercise).side === 'right';
