@@ -33,11 +33,15 @@ import {
   lastSetOf,
   undoLastSet,
   writeNote,
+  DOUBLE_TAP_GUARD_MS,
   type LogInput,
 } from './actions';
-import { sessionDraftSchema, type SessionDraft } from './model';
+import { defaultValue, sessionDraftSchema, setsDone, type SessionDraft } from './model';
 import { queueAll, queueUndoneSet, type CheckIn, type FinishStatus } from './persist';
 import { isClockImplausible, read as readRest, skipRest } from './rest-timer';
+
+/** When the list last logged a set from its rest row. */
+let lastPlanned = 0;
 
 const DRAFT_KEY = 'session.draft';
 const SOUND_KEY = 'session.sound';
@@ -242,6 +246,12 @@ type Actions = {
   markDone: (exerciseId: string) => Promise<void>;
   /** Starts the rest that belongs to one exercise, without logging anything. */
   restFor: (exerciseId: string) => Promise<void>;
+  /**
+   * Logs the next set as the phase asks for it, with the load of the set before, and
+   * starts its rest: the list has no stepper, so its rest button stands for the set just
+   * done. Once every set asked for is in, it only rests.
+   */
+  logPlanned: (exerciseId: string) => Promise<void>;
   resume: (exerciseId: string) => void;
   /** Saves what I wrote about a movement, against the movement itself. */
   saveNote: (exerciseId: string, note: string) => void;
@@ -527,6 +537,29 @@ export const useSessionStore = create<State & Actions>((set, get) => {
 
       begin(beginRest(draft, seconds, Date.now(), null, exerciseId, nextRestId()), false);
       await settle();
+    },
+
+    logPlanned: async (exerciseId) => {
+      // The rows read as idle while a rest runs, so a second tap would log a second set.
+      const at = Date.now();
+      if (at - lastPlanned < DOUBLE_TAP_GUARD_MS) return;
+      lastPlanned = at;
+
+      const draft = get().draft;
+      const exercise = draft?.exercises.find((entry) => entry.id === exerciseId);
+      if (!draft || !exercise) return;
+
+      const asked = exercise.target.sets;
+      if (asked !== null && setsDone(exercise) >= asked) {
+        await get().restFor(exerciseId);
+        return;
+      }
+
+      await get().completeSet({
+        exerciseId,
+        value: defaultValue(exercise),
+        addedLoadKg: lastSetOf(draft, exerciseId)?.addedLoadKg ?? null,
+      });
     },
 
     resume: (exerciseId) => {

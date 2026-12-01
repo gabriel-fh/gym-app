@@ -48,8 +48,8 @@ function Check({ done, onPress, label }: { done: boolean; onPress: () => void; l
 /**
  * One exercise of the day, as a block you work through rather than a step you are put
  * in. The whole workout is on the screen at once: what is coming, what is in, and how
- * long the rest after each one is. Tapping the block opens it; the rest row starts the
- * clock without opening anything.
+ * long the rest after each one is. Tapping the block opens it; the rest row logs the set
+ * the phase asks for and starts its clock, without opening anything.
  */
 export function ExerciseBlock({
   exercise,

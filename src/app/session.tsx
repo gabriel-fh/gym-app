@@ -198,7 +198,7 @@ export default function SessionScreen() {
                   : void store.markDone(exercise.id)
               }
               rest={resting ? { status: 'idle' } : draft.rest}
-              onStartRest={() => void store.restFor(exercise.id)}
+              onStartRest={() => void store.logPlanned(exercise.id)}
               onStopRest={() => void store.stopRest()}
             />
           ))}

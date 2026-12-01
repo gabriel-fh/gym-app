@@ -324,6 +324,58 @@ describe('session store and the rest alarm', () => {
   });
 });
 
+describe('starting the rest from the list', () => {
+  let clock = 1_000_000;
+  beforeEach(() => {
+    // Each tap of a test comes well apart from the one before.
+    jest.spyOn(Date, 'now').mockImplementation(() => (clock += 10_000));
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('takes two quick taps as one set', async () => {
+    // Both taps land at the same moment.
+    const at = (clock += 10_000);
+    jest.spyOn(Date, 'now').mockImplementation(() => at);
+
+    await useSessionStore.getState().logPlanned('se-a');
+    await useSessionStore.getState().logPlanned('se-a');
+
+    expect(useSessionStore.getState().draft?.exercises[0].sets).toHaveLength(1);
+    clock = at + 10_000;
+  });
+
+  it('logs the set the phase asks for and starts its rest', async () => {
+    await useSessionStore.getState().logPlanned('se-a');
+
+    const state = useSessionStore.getState();
+    expect(state.draft?.exercises[0].sets.map((set) => set.reps)).toEqual([8]);
+    expect(readQueue().some((entry) => entry.table === 'set_logs')).toBe(true);
+    expect(state.draft?.rest.status).toBe('running');
+  });
+
+  it('keeps the load of the set before', async () => {
+    await useSessionStore.getState().completeSet({ ...LOG, addedLoadKg: 5 });
+    await useSessionStore.getState().stopRest();
+
+    await useSessionStore.getState().logPlanned('se-a');
+
+    expect(useSessionStore.getState().draft?.exercises[0].sets[1].addedLoadKg).toBe(5);
+  });
+
+  it('only rests once every set the phase asks for is in', async () => {
+    for (let index = 0; index < 3; index += 1) {
+      await useSessionStore.getState().logPlanned('se-a');
+    }
+    await useSessionStore.getState().stopRest();
+
+    await useSessionStore.getState().logPlanned('se-a');
+
+    const state = useSessionStore.getState();
+    expect(state.draft?.exercises[0].sets).toHaveLength(3);
+    expect(state.draft?.rest.status).toBe('running');
+  });
+});
+
 describe('opening the app', () => {
   it('queues the workout in progress again, sets included', async () => {
     await useSessionStore.getState().completeSet(LOG);
