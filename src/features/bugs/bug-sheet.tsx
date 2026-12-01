@@ -9,6 +9,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
@@ -164,7 +165,7 @@ export function BugSheet() {
   );
 
   return (
-    <BottomSheetModal
+    <Sheet
       ref={ref}
       onDismiss={close}
       enablePanDownToClose
@@ -184,6 +185,6 @@ export function BugSheet() {
           />
         ) : null}
       </BottomSheetView>
-    </BottomSheetModal>
+    </Sheet>
   );
 }

@@ -11,6 +11,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, View } from 'react-native';
 
+import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
@@ -208,7 +209,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
   const canMark = past && owed && !day?.session;
 
   return (
-    <BottomSheetModal
+    <Sheet
       ref={ref}
       onDismiss={onDismiss}
       enablePanDownToClose
@@ -298,6 +299,6 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
           ) : null}
         </View>
       </BottomSheetScrollView>
-    </BottomSheetModal>
+    </Sheet>
   );
 });

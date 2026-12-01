@@ -7,6 +7,7 @@ import {
 import { forwardRef, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Scale } from '@/components/ui/scale';
 import { Caption, Headline, Label } from '@/components/ui/typography';
@@ -152,7 +153,7 @@ export const SetSheet = forwardRef<BottomSheetModal, Props>(function SetSheet(
   );
 
   return (
-    <BottomSheetModal
+    <Sheet
       ref={ref}
       onDismiss={onDismiss}
       enablePanDownToClose
@@ -165,6 +166,6 @@ export const SetSheet = forwardRef<BottomSheetModal, Props>(function SetSheet(
           <SetForm key={set.id} exercise={exercise} set={set} onSave={onSave} onClose={onClose} />
         ) : null}
       </BottomSheetView>
-    </BottomSheetModal>
+    </Sheet>
   );
 });

@@ -9,6 +9,7 @@ import { ptBR } from 'date-fns/locale';
 import { forwardRef, useCallback } from 'react';
 import { View } from 'react-native';
 
+import { Sheet } from '@/components/ui/sheet';
 import { Body, Caption, Headline, ScreenTitle } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { fromLocalDate } from '@/lib/local-date';
@@ -50,7 +51,7 @@ export const ProfileDetailsSheet = forwardRef<BottomSheetModal>(
       : undefined;
 
     return (
-      <BottomSheetModal
+      <Sheet
         ref={ref}
         backdropComponent={backdrop}
         backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radius.lg }}
@@ -81,7 +82,7 @@ export const ProfileDetailsSheet = forwardRef<BottomSheetModal>(
             </View>
           </View>
         </BottomSheetView>
-      </BottomSheetModal>
+      </Sheet>
     );
   },
 );

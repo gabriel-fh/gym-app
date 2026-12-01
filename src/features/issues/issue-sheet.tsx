@@ -9,6 +9,7 @@ import {
 import { forwardRef, useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { Scale } from '@/components/ui/scale';
@@ -111,7 +112,7 @@ export const IssueSheet = forwardRef<BottomSheetModal, Props>(function IssueShee
   const calm = type !== null && needsCalmWord({ type, intensity });
 
   return (
-    <BottomSheetModal
+    <Sheet
       ref={ref}
       onDismiss={reset}
       enablePanDownToClose
@@ -219,6 +220,6 @@ export const IssueSheet = forwardRef<BottomSheetModal, Props>(function IssueShee
           </View>
         )}
       </BottomSheetView>
-    </BottomSheetModal>
+    </Sheet>
   );
 });
