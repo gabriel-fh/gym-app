@@ -6,15 +6,11 @@ import { occurrencesOf, queueOf, type Queue } from '@/features/phase/queue';
 import { pendingSkips, withPendingSkips } from '@/features/phase/skip';
 import { entryOn, phaseForToday } from '@/features/phase/schedule';
 import { pendingSessions } from '@/features/calendar/pending';
-import {
-  calendarWeek,
-  daysBetween,
-  phaseWeek,
-  type LocalDate,
-} from '@/lib/local-date';
+import { calendarWeek, daysBetween, phaseWeek, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
-import { landedSince, readQueue, type SyncOperation } from '@/lib/sync-queue';
+import { currentWrites, writesSince, type SyncOperation, type Writes } from '@/lib/sync-queue';
 import { useLocalDate } from '@/lib/use-local-date';
+import { useWrites } from '@/lib/use-writes';
 import type { Enums, Tables } from '@/types/database';
 
 type Program = Pick<
@@ -691,18 +687,21 @@ export function pendingFinished(queue: readonly SyncOperation[]): FinishedRow[] 
 }
 
 /** The plan with what this phone did and has not sent yet: finished workouts and skips. */
-export function livePlan(plan: TodayPlan): TodayPlan {
+export function livePlan(plan: TodayPlan, from: Writes = currentWrites()): TodayPlan {
   // What landed after the read began, then what still waits: the later write wins.
-  const writes = [...landedSince(plan.readAt ?? 0), ...readQueue()];
+  const writes = writesSince(plan.readAt ?? 0, from);
   return withPendingSkips(withPendingFinished(plan, pendingFinished(writes)), pendingSkips(writes));
 }
 
 /** The plan itself, for a screen that reads a day other than today from it. */
 export function usePlan(userId: string | undefined) {
+  const writes = useWrites();
+
   return useQuery<TodayPlan>({
     queryKey: ['today', userId],
     enabled: Boolean(userId),
     queryFn: fetchPlan,
+    select: (plan) => livePlan(plan, writes),
   });
 }
 
@@ -712,11 +711,12 @@ export function usePlan(userId: string | undefined) {
  */
 export function useToday(userId: string | undefined) {
   const localDate = useLocalDate();
+  const writes = useWrites();
 
   return useQuery<TodayPlan, Error, Today>({
     queryKey: ['today', userId],
     enabled: Boolean(userId),
     queryFn: fetchPlan,
-    select: (plan) => buildToday(livePlan(plan), localDate),
+    select: (plan) => buildToday(livePlan(plan, writes), localDate),
   });
 }

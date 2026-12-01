@@ -173,6 +173,7 @@ function sameRow(a: SyncOperation, b: SyncOperation): boolean {
 
 function writeQueue(queue: SyncOperation[]): void {
   writeJson(appStorage, QUEUE_KEY, queue);
+  changed();
 }
 
 /**
@@ -369,7 +370,11 @@ export function failedCount(): number {
  * Drops the operations the server has accepted, by table, row and revision. A row
  * written again after it was sent has a newer revision and waits for the next flush.
  */
-export function acknowledge(done: readonly Revision[]): void {
+export function acknowledge(
+  done: readonly Revision[],
+  /** The rows the server changed, when it said; one it kept as it was did not land. */
+  applied?: ReadonlySet<string>,
+): void {
   if (done.length === 0) {
     return;
   }
@@ -377,15 +382,22 @@ export function acknowledge(done: readonly Revision[]): void {
   const accepted = new Set(done.map(revisionKey));
   const queue = readQueue();
 
-  keepLanded(queue.filter((queued) => accepted.has(revisionKey(queued))));
+  keepLanded(
+    queue.filter(
+      (queued) => accepted.has(revisionKey(queued)) && (!applied || applied.has(queued.rowId)),
+    ),
+  );
   writeQueue(queue.filter((queued) => !accepted.has(revisionKey(queued))));
 }
 
 /** The writes a saved read of the schedule has to be told about until it is read again. */
 const LANDED_TABLES: readonly SyncTable[] = ['sessions', 'day_changes'];
-/** Long enough for any read to come back; a read is the moment they stop mattering. */
-const LANDED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
-const LANDED_MAX = 200;
+/**
+ * As long as a saved read can live (the screens' cache keeps one 30 days) and a day more,
+ * so a write is never dropped before every read that could miss it is gone.
+ */
+const LANDED_KEEP_MS = 31 * 24 * 60 * 60 * 1000;
+const LANDED_MAX = 1000;
 
 const landedSchema = z.array(z.unknown()).transform((entries) =>
   entries.flatMap((entry) => {
@@ -415,13 +427,54 @@ function keepLanded(accepted: readonly SyncOperation[]): void {
       -LANDED_MAX,
     ),
   );
+  changed();
+}
+
+/** What the phone wrote that a saved read may not hold: what landed, and what still waits. */
+export type Writes = {
+  landed: readonly (SyncOperation & { landedAt: number })[];
+  queue: readonly SyncOperation[];
+};
+
+let writes: Writes | null = null;
+const changeListeners = new Set<Listener>();
+
+function changed(): void {
+  writes = null;
+  for (const listener of changeListeners) {
+    listener();
+  }
+}
+
+/** Called whenever the queue or what landed from it changes, for screens that lay it over a read. */
+export function onWritesChange(listener: Listener): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+/** The same object until something changes, so a screen can subscribe to it. */
+export function currentWrites(): Writes {
+  writes ??= { landed: readLanded(), queue: readQueue() };
+  return writes;
 }
 
 /**
- * Writes of this account the server took after a given moment, oldest first. A read of
- * the schedule that began before they landed does not hold them yet; laid over it with
- * what is still waiting, it shows what the phone did without waiting for the next read.
+ * Writes of this account a read that began at a given moment does not hold, oldest first:
+ * what the server took after it, then what still waits. Laid over the read, they show what
+ * the phone did without waiting for the next one.
  */
+export function writesSince(time: number, from: Writes = currentWrites()): SyncOperation[] {
+  return ownQueue([
+    ...from.landed
+      .filter((entry) => entry.landedAt > time)
+      .map(({ landedAt: _landedAt, ...operation }) => operation),
+    ...from.queue,
+  ]);
+}
+
+/** Writes of this account the server took after a given moment, oldest first. */
 export function landedSince(time: number): SyncOperation[] {
   return ownQueue(
     readLanded()

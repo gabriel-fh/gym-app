@@ -103,7 +103,7 @@ export async function trainingContext(
       db.from('assessment_results').select('kind, item_key, value').eq('program_id', phase.id),
       db
         .from('sessions')
-        .select('local_date, program_workout_id, occurrence_date')
+        .select('id, local_date, program_workout_id, occurrence_date')
         .eq('program_id', phase.id)
         .in('status', ['completed', 'partial']),
       db
@@ -141,6 +141,7 @@ export async function trainingContext(
         weekly: input.weekly,
         overrides: input.exceptions,
         finished: done.map((row) => ({
+          id: row.id,
           localDate: row.local_date,
           workoutId: row.program_workout_id,
           occurrenceDate: row.occurrence_date,

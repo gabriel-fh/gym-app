@@ -17,7 +17,7 @@ import { useDay } from '@/features/calendar/use-day';
 import { emptyMonth, useMonth } from '@/features/calendar/use-month';
 import { unskipWorkout } from '@/features/phase/skip';
 import { offeredCodes, queueDay } from '@/features/today/queue-view';
-import { livePlan, usePlan } from '@/features/today/use-today';
+import { usePlan } from '@/features/today/use-today';
 import { useLocalDate } from '@/lib/use-local-date';
 import {
   addMonths,
@@ -40,7 +40,7 @@ export default function CalendarScreen() {
   // A skip taken back waits in the phone's queue, which the plan is read with.
   const [, refresh] = useReducer((count: number) => count + 1, 0);
   const today = useLocalDate();
-  const live = plan.data ? livePlan(plan.data) : null;
+  const live = plan.data ?? null;
 
   // Ahead, a workout day shows what the queue offers it, which a missed workout moves.
   const offered = live ? offeredCodes(live, today) : null;

@@ -165,6 +165,17 @@ describe('what landed after a read', () => {
     expect(landedSince(Date.now() + 1)).toHaveLength(0);
   });
 
+  it('does not keep a write the server kept its own row over', () => {
+    const before = Date.now() - 1;
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: 'x' });
+    const [sent] = readQueue();
+
+    acknowledge([{ table: 'day_changes', rowId: sent.rowId, revision: sent.revision }], new Set());
+
+    expect(readQueue()).toHaveLength(0);
+    expect(landedSince(before)).toHaveLength(0);
+  });
+
   it('does not keep tables the schedule does not read', () => {
     const before = Date.now() - 1;
     enqueue('set_logs', 'a', { reps: 2 });

@@ -6,8 +6,9 @@ import { tallyOf } from '@/features/phase/tally';
 import { pendingFinished, type FinishedRow } from '@/features/today/use-today';
 import { type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
-import { landedSince, readQueue, type SyncOperation } from '@/lib/sync-queue';
+import { writesSince, type SyncOperation } from '@/lib/sync-queue';
 import { useLocalDate } from '@/lib/use-local-date';
+import { useWrites } from '@/lib/use-writes';
 
 import {
   buildWeeks,
@@ -130,6 +131,7 @@ const EMPTY: Progress = {
  */
 export function useProgress(userId: string | undefined) {
   const today = useLocalDate();
+  const writes = useWrites();
 
   return useQuery<Progress>({
     queryKey: ['progress', userId, today],
@@ -315,10 +317,7 @@ export function useProgress(userId: string | undefined) {
       progress.basis
         ? {
             ...progress,
-            ...scheduleOf(progress.basis, today, [
-              ...landedSince(progress.basis.readAt),
-              ...readQueue(),
-            ]),
+            ...scheduleOf(progress.basis, today, writesSince(progress.basis.readAt, writes)),
           }
         : progress,
   });

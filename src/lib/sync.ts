@@ -60,6 +60,8 @@ type UpsertResult = {
   status?: number;
   /** For a keyed table, what became of each row. */
   answers?: KeyedAnswer[];
+  /** For a table whose server may keep a row as it was, the rows it changed. */
+  applied?: Set<string>;
 };
 
 /**
@@ -95,12 +97,35 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   profiles: 'id',
 };
 
-function upsert(table: SyncTable, operations: readonly SyncOperation[]): Promise<UpsertResult> {
-  return Promise.resolve(
-    supabase.from(table).upsert(operations.map((operation) => operation.payload) as never, {
+async function upsert(
+  table: SyncTable,
+  operations: readonly SyncOperation[],
+): Promise<UpsertResult> {
+  const request = supabase
+    .from(table)
+    .upsert(operations.map((operation) => operation.payload) as never, {
       onConflict: CONFLICT_TARGET[table],
-    }),
-  ) as Promise<UpsertResult>;
+    });
+
+  if (table !== 'day_changes') {
+    return (await Promise.resolve(request)) as UpsertResult;
+  }
+
+  // The server keeps a skip as it is when the write carries an older decision, and says
+  // nothing about it: only the rows it hands back were changed.
+  const result = (await Promise.resolve(request.select('user_id, program_id, local_date'))) as {
+    data: { user_id: string; program_id: string | null; local_date: string }[] | null;
+    error: UpsertResult['error'];
+    status?: number;
+  };
+
+  return {
+    error: result.error,
+    status: result.status,
+    applied: new Set(
+      (result.data ?? []).map((row) => `${row.user_id}:${row.program_id}:${row.local_date}`),
+    ),
+  };
 }
 
 /** PostgREST's answer for a function it does not have. */
@@ -170,7 +195,7 @@ export function settle(
   result: UpsertResult,
 ): void {
   if (!result.answers) {
-    acknowledge(revisionsOf(table, operations));
+    acknowledge(revisionsOf(table, operations), result.applied);
     return;
   }
 

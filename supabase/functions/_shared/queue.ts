@@ -144,22 +144,19 @@ export function queueOf(input: {
   const inferred: FinishedSession[] = [];
 
   // A session that names its occurrence takes it, and before any is inferred, so the order
-  // the sessions are read in never changes what is done. It names it only if the workout
-  // is the one planned there and the day is not before it; otherwise it is read like one
-  // from before the queue. A second session for the same occurrence is extra.
+  // the sessions are read in never changes what is done. It keeps that occurrence even
+  // when the plan changed the workout there afterwards. One that names an occurrence the
+  // plan no longer holds, or a later day than its own, is extra, as is a second session
+  // for the same occurrence: only a session from before the queue is inferred.
   for (const session of finished) {
-    const named = session.occurrenceDate ? byDate.get(session.occurrenceDate) : undefined;
-    const fits =
-      named !== undefined &&
-      named.date <= session.localDate &&
-      (session.workoutId === null || session.workoutId === named.workoutId);
-
-    if (named && fits) {
-      if (!done.has(named.date)) {
-        done.set(named.date, session.localDate);
-      }
-    } else {
+    if (!session.occurrenceDate) {
       inferred.push(session);
+      continue;
+    }
+
+    const named = byDate.get(session.occurrenceDate);
+    if (named && named.date <= session.localDate && !done.has(named.date)) {
+      done.set(named.date, session.localDate);
     }
   }
 

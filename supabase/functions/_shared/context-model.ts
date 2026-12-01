@@ -323,7 +323,8 @@ export function writeContext(input: ContextInput): string {
     const carried = offered && offered.occurrenceDate < today ? offered.occurrenceDate : null;
     const shownWeek = prescribedWeek(input) ?? week;
 
-    if (queue && queue.behind > 0) {
+    // A queue read from missing rows would count a wrong balance, so none is given.
+    if (queue && !queue.unknown && queue.behind > 0) {
       lines.push(
         `Treinos atrasados na fila: ${queue.behind}. Um treino que falta vai para o próximo dia de treino; só sai da fila se a pessoa pular.`,
       );

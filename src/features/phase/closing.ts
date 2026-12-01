@@ -401,6 +401,7 @@ async function writeReport(phase: Phase, comments: string): Promise<PhaseReport>
     weekly: weekly.data ?? [],
     overrides: overrides.data ?? [],
     finished: sessions.map((row) => ({
+      id: row.id,
       localDate: row.local_date,
       workoutId: row.program_workout_id,
       occurrenceDate: row.occurrence_date,

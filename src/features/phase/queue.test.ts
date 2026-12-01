@@ -204,14 +204,27 @@ describe('workout queue', () => {
     expect(one.done.has('2026-12-10')).toBe(true);
   });
 
-  it('does not let a session take an occurrence of another workout or a later day', () => {
-    const queue = run('2026-12-09', [
+  it('lets a named occurrence stand when its workout changed, and never infers from it', () => {
+    const queue = run('2026-12-10', [
       done('2026-12-07', '2026-12-07', 'A'),
-      // Names Wednesday's C while doing B on Tuesday: read as Tuesday's B instead.
-      { localDate: '2026-12-08', occurrenceDate: '2026-12-09', workoutId: 'B' },
+      // Names Tuesday's B, done as C after the plan changed: Tuesday is done all the same.
+      { localDate: '2026-12-08', occurrenceDate: '2026-12-08', workoutId: 'C' },
+      // Names a later day than its own: extra, and it takes nothing else either.
+      { localDate: '2026-12-08', occurrenceDate: '2026-12-09', workoutId: 'C' },
     ]);
 
-    expect(queue.done.has('2026-12-09')).toBe(false);
     expect(queue.done.get('2026-12-08')).toBe('2026-12-08');
+    expect(queue.done.has('2026-12-09')).toBe(false);
+  });
+
+  it('resolves sessions from before the queue by id, whatever order they come in', () => {
+    // Tuesday's B and Wednesday's C are open; Thursday has two old sessions and its own B.
+    const generic = { id: 'a', localDate: '2026-12-10', occurrenceDate: null, workoutId: null };
+    const named = { id: 'b', localDate: '2026-12-10', occurrenceDate: null, workoutId: 'B' };
+    const base = [done('2026-12-07', '2026-12-07', 'A')];
+    const one = run('2026-12-11', [...base, generic, named]);
+    const other = run('2026-12-11', [named, ...base, generic]);
+
+    expect([...one.done.keys()].sort()).toEqual([...other.done.keys()].sort());
   });
 });

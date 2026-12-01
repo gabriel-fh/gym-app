@@ -203,5 +203,14 @@ describe('a context read in part', () => {
 
       expect(text).toContain('Não afirme qual é o treino de hoje.');
     });
+
+    it('gives no balance from a queue that did not load', () => {
+      const text = writeContext({
+        ...base,
+        queue: { offered: null, doneToday: false, behind: 3, unknown: true },
+      });
+
+      expect(text).not.toContain('Treinos atrasados na fila');
+    });
   });
 });
