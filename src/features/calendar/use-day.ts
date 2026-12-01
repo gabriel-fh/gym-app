@@ -269,9 +269,9 @@ export function withPendingSession(day: Day, queue?: Parameters<typeof pendingSe
       status: pending.status,
       startedAt: pending.started_at,
       setsDone: same ? (day.session?.setsDone ?? 0) : 0,
-      minutes: same
-        ? (day.session?.minutes ?? null)
-        : minutesOf(pending.started_at, pending.finished_at),
+      minutes:
+        minutesOf(pending.started_at, pending.finished_at) ??
+        (same ? (day.session?.minutes ?? null) : null),
       effort: pending.effort,
       notes: pending.notes,
     },
