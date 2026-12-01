@@ -1,23 +1,18 @@
-import * as React from "react";
-import { memo, useMemo } from "react";
-import { StyleSheet, useColorScheme, View } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as React from 'react';
+import { memo, useMemo } from 'react';
+import { StyleSheet, useColorScheme, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  TOAST_GAP,
-  TOAST_LIFETIME,
-  TOAST_VIEWPORT_OFFSET,
-  TOAST_VISIBLE,
-} from "./toast.constants";
-import { toastEmitter } from "./toast.store";
+import { TOAST_GAP, TOAST_LIFETIME, TOAST_VIEWPORT_OFFSET, TOAST_VISIBLE } from './toast.constants';
+import { toastEmitter } from './toast.store';
 import {
   createToastStyles,
   darkColors,
   getToastAccent,
   lightColors,
   ToastThemeContext,
-} from "./toast.theme";
+} from './toast.theme';
 import type {
   IToast,
   IToaster,
@@ -26,8 +21,8 @@ import type {
   TToastHeightMap,
   TToastId,
   TToastPosition,
-} from "./Toast.types";
-import { ToastItem } from "./internal/toast-item";
+} from './Toast.types';
+import { ToastItem } from './internal/toast-item';
 
 function isDismiss(value: IToast | IToastToDismiss): value is IToastToDismiss {
   return (value as IToastToDismiss).dismiss === true;
@@ -38,7 +33,7 @@ const EMPTY_HEIGHTS: TToastHeightMap = new Map();
 
 const Toaster = memo(
   ({
-    position = "bottom",
+    position = 'bottom',
     duration = TOAST_LIFETIME,
     gap = TOAST_GAP,
     visibleToasts = TOAST_VISIBLE,
@@ -46,10 +41,10 @@ const Toaster = memo(
     offset = TOAST_VIEWPORT_OFFSET,
     closeButton = false,
     swipeToDismiss = true,
-    swipeDirection = "any",
+    swipeDirection = 'any',
     swipeAction,
     haptics = true,
-    theme = "system",
+    theme = 'system',
     colors: colorOverrides,
     icons,
     style,
@@ -65,8 +60,8 @@ const Toaster = memo(
     const [interacting, setInteracting] = React.useState(false);
 
     const themeValue = useMemo(() => {
-      const resolved = theme === "system" ? (scheme ?? "dark") : theme;
-      const base = resolved === "light" ? lightColors : darkColors;
+      const resolved = theme === 'system' ? (scheme ?? 'dark') : theme;
+      const base = resolved === 'light' ? lightColors : darkColors;
       const merged = colorOverrides ? { ...base, ...colorOverrides } : base;
 
       return {
@@ -79,11 +74,7 @@ const Toaster = memo(
     React.useEffect(() => {
       return toastEmitter.subscribe((incoming) => {
         if (isDismiss(incoming)) {
-          setToasts((prev) =>
-            prev.map((t) =>
-              t.id === incoming.id ? { ...t, delete: true } : t,
-            ),
-          );
+          setToasts((prev) => prev.map((t) => (t.id === incoming.id ? { ...t, delete: true } : t)));
           return;
         }
 
@@ -144,12 +135,9 @@ const Toaster = memo(
 
     return (
       <ToastThemeContext.Provider value={themeValue}>
-        <GestureHandlerRootView
-          pointerEvents="box-none"
-          style={StyleSheet.absoluteFill}
-        >
+        <GestureHandlerRootView pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           {regions.map(({ pos, list: regionToasts }) => {
-            const isBottom = pos === "bottom";
+            const isBottom = pos === 'bottom';
             const regionHeights = heightMaps.get(pos) ?? EMPTY_HEIGHTS;
 
             return (
@@ -158,9 +146,7 @@ const Toaster = memo(
                 pointerEvents="box-none"
                 style={[
                   themeValue.styles.region,
-                  isBottom
-                    ? { bottom: insets.bottom + offset }
-                    : { top: insets.top + offset },
+                  isBottom ? { bottom: insets.bottom + offset } : { top: insets.top + offset },
                   { left: offset, right: offset },
                   style,
                 ]}
@@ -203,6 +189,6 @@ const Toaster = memo(
   },
 );
 
-Toaster.displayName = "Toaster";
+Toaster.displayName = 'Toaster';
 
 export { Toaster };

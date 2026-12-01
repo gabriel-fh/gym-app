@@ -1,29 +1,22 @@
-import { ANGLE_ORIGIN, EPSILON, TAU } from "./const";
-import type {
-  IRadialChartBand,
-  IRadialChartPoint,
-  IRadialChartRing,
-} from "./types";
+import { ANGLE_ORIGIN, EPSILON, TAU } from './const';
+import type { IRadialChartBand, IRadialChartPoint, IRadialChartRing } from './types';
 
 function lerp(from: number, to: number, progress: number): number {
-  "worklet";
+  'worklet';
   return from + (to - from) * progress;
 }
 
 function clamp(value: number, low: number, high: number): number {
-  "worklet";
+  'worklet';
   return Math.min(Math.max(value, low), high);
 }
 
 function toRadians(degrees: number): number {
-  "worklet";
+  'worklet';
   return (degrees * Math.PI) / 180;
 }
 
-function toRings(
-  data: readonly IRadialChartPoint[],
-  maxValue: number,
-): IRadialChartRing[] {
+function toRings(data: readonly IRadialChartPoint[], maxValue: number): IRadialChartRing[] {
   const rings: IRadialChartRing[] = [];
   for (const point of data) {
     const value = Math.max(point.value, 0);
@@ -43,12 +36,7 @@ function maxValueOf(data: readonly IRadialChartPoint[]): number {
   return max;
 }
 
-function toBands(
-  radius: number,
-  barWidth: number,
-  gap: number,
-  count: number,
-): IRadialChartBand[] {
+function toBands(radius: number, barWidth: number, gap: number, count: number): IRadialChartBand[] {
   const pitch = barWidth + gap;
   const bands: IRadialChartBand[] = [];
   for (let i = 0; i < count; i++) {
@@ -64,7 +52,7 @@ function polar(
   radius: number,
   angle: number,
 ): { x: number; y: number } {
-  "worklet";
+  'worklet';
   const theta = ANGLE_ORIGIN + angle;
   return {
     x: centerX + radius * Math.cos(theta),
@@ -79,9 +67,9 @@ function ringPath(
   start: number,
   end: number,
 ): string {
-  "worklet";
+  'worklet';
   const sweep = end - start;
-  if (radius <= 0 || sweep <= EPSILON) return "M 0 0";
+  if (radius <= 0 || sweep <= EPSILON) return 'M 0 0';
 
   if (sweep >= TAU - EPSILON) {
     const top = polar(centerX, centerY, radius, start);
@@ -96,30 +84,17 @@ function ringPath(
   const large = sweep > Math.PI ? 1 : 0;
   const from = polar(centerX, centerY, radius, start);
   const to = polar(centerX, centerY, radius, end);
-  return (
-    `M ${from.x} ${from.y} ` +
-    `A ${radius} ${radius} 0 ${large} 1 ${to.x} ${to.y}`
-  );
+  return `M ${from.x} ${from.y} ` + `A ${radius} ${radius} 0 ${large} 1 ${to.x} ${to.y}`;
 }
 
-function angleForPoint(
-  x: number,
-  y: number,
-  centerX: number,
-  centerY: number,
-): number {
-  "worklet";
+function angleForPoint(x: number, y: number, centerX: number, centerY: number): number {
+  'worklet';
   const angle = Math.atan2(y - centerY, x - centerX) - ANGLE_ORIGIN;
   return ((angle % TAU) + TAU) % TAU;
 }
 
-function distanceFromCenter(
-  x: number,
-  y: number,
-  centerX: number,
-  centerY: number,
-): number {
-  "worklet";
+function distanceFromCenter(x: number, y: number, centerX: number, centerY: number): number {
+  'worklet';
   return Math.hypot(x - centerX, y - centerY);
 }
 
@@ -130,7 +105,7 @@ function ringIndexForDistance(
   gap: number,
   count: number,
 ): number {
-  "worklet";
+  'worklet';
   const pitch = barWidth + gap;
   if (pitch <= 0 || distance > radius + gap / 2) return -1;
 
@@ -141,23 +116,15 @@ function ringIndexForDistance(
   return Math.abs(distance - center) <= barWidth / 2 + gap / 2 ? index : -1;
 }
 
-function isWithinSweep(
-  angle: number,
-  startAngle: number,
-  sweepAngle: number,
-): boolean {
-  "worklet";
+function isWithinSweep(angle: number, startAngle: number, sweepAngle: number): boolean {
+  'worklet';
   if (sweepAngle >= TAU - EPSILON) return true;
   const relative = (((angle - startAngle) % TAU) + TAU) % TAU;
   return relative <= sweepAngle;
 }
 
-function staggeredProgress(
-  progress: number,
-  index: number,
-  stagger: number,
-): number {
-  "worklet";
+function staggeredProgress(progress: number, index: number, stagger: number): number {
+  'worklet';
   const delay = Math.min(index * stagger, 0.8);
   return clamp((progress - delay) / Math.max(1 - delay, 0.2), 0, 1);
 }

@@ -1,16 +1,16 @@
-import type { ReactNode } from "react";
-import { memo, useEffect } from "react";
+import type { ReactNode } from 'react';
+import { memo, useEffect } from 'react';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
-} from "react-native-reanimated";
-import Svg, { Circle, Line, Path } from "react-native-svg";
+} from 'react-native-reanimated';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 
-import { TOAST_ICON_SIZE } from "../toast.constants";
-import type { IIcon, TToastType } from "../Toast.types";
+import { TOAST_ICON_SIZE } from '../toast.constants';
+import type { IIcon, TToastType } from '../Toast.types';
 
 const SuccessIcon = memo(({ size = TOAST_ICON_SIZE, color }: IIcon) => (
   <Svg width={size} height={size} viewBox="0 0 20 20" fill={color}>
@@ -104,11 +104,7 @@ const LoadingIcon = memo(({ size = TOAST_ICON_SIZE, color }: IIcon) => {
   const spin = useSharedValue<number>(0);
 
   useEffect(() => {
-    spin.value = withRepeat(
-      withTiming(360, { duration: 900, easing: Easing.linear }),
-      -1,
-      false,
-    );
+    spin.value = withRepeat(withTiming(360, { duration: 900, easing: Easing.linear }), -1, false);
   }, [spin]);
 
   const style = useAnimatedStyle(() => ({
@@ -144,15 +140,15 @@ const LoadingIcon = memo(({ size = TOAST_ICON_SIZE, color }: IIcon) => {
 
 function getTypeIcon(type: TToastType, color: string): ReactNode {
   switch (type) {
-    case "success":
+    case 'success':
       return <SuccessIcon color={color} />;
-    case "error":
+    case 'error':
       return <ErrorIcon color={color} />;
-    case "info":
+    case 'info':
       return <InfoIcon color={color} />;
-    case "warning":
+    case 'warning':
       return <WarningIcon color={color} />;
-    case "loading":
+    case 'loading':
       return <LoadingIcon color={color} />;
     default:
       return null;

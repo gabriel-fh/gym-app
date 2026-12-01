@@ -26,7 +26,8 @@ import {
   pendingCount,
   queueOwner,
   readQueue,
-  rememberVersions,
+  rebaseWaiting,
+  recordOwnStep,
   type SyncOperation,
   type SyncTable,
 } from './sync-queue';
@@ -102,10 +103,13 @@ function upsert(table: SyncTable, operations: readonly SyncOperation[]): Promise
 }
 
 /**
- * Set once the server says it has no `sync_keyed`, which it does until the migration
- * that brings it lands. Until then the keyed rows go as plain upserts, as before.
+ * When the server last said it has no `sync_keyed`, which it does until the migration
+ * that brings it lands. Until then the keyed rows go as plain upserts, as before; it is
+ * asked again after a while, so the migration is picked up with the app still open.
  */
-let keyedMissing = false;
+let keyedMissingAt: number | null = null;
+
+const ASK_AGAIN_MS = 10 * 60 * 1000;
 
 /** PostgREST's answer for a function it does not have. */
 const NO_FUNCTION = 'PGRST202';
@@ -115,7 +119,7 @@ export async function write(
   table: SyncTable,
   operations: readonly SyncOperation[],
 ): Promise<UpsertResult> {
-  if (!isKeyed(table) || keyedMissing) {
+  if (!isKeyed(table) || (keyedMissingAt !== null && Date.now() - keyedMissingAt < ASK_AGAIN_MS)) {
     return await upsert(table, operations);
   }
 
@@ -133,9 +137,11 @@ export async function write(
   )) as { data: unknown; error: UpsertResult['error']; status?: number };
 
   if (result.error?.code === NO_FUNCTION) {
-    keyedMissing = true;
+    keyedMissingAt = Date.now();
     return await upsert(table, operations);
   }
+
+  keyedMissingAt = null;
 
   if (result.error) {
     return { error: result.error, status: result.status };
@@ -188,7 +194,13 @@ export function settle(
     }
 
     done.push(operation);
-    rememberVersions(table, [{ rowId: operation.rowId, version: answer.version }], operation.owner);
+
+    // My value is now the server's at this version, so whatever I edit next on top of it
+    // stands there, the edit already waiting included.
+    if (operation.base !== undefined) {
+      recordOwnStep(table, operation.rowId, operation.owner, operation.base, answer.version);
+      rebaseWaiting(table, operation.rowId, operation.owner, operation.base, answer.version);
+    }
   }
 
   acknowledge(revisionsOf(table, done));
@@ -197,7 +209,7 @@ export function settle(
 
 /** For tests: forget that the server lacked `sync_keyed`. */
 export function resetKeyedSupport(): void {
-  keyedMissing = false;
+  keyedMissingAt = null;
 }
 
 function revisionsOf(table: SyncTable, operations: readonly SyncOperation[]) {

@@ -112,5 +112,11 @@ export function Caption({ className = '', style, ...rest }: Props) {
 
 /** Any number the eye reads down a column or watches change. */
 export function Numeral({ className = '', style, ...rest }: Props) {
-  return <Text style={[TABULAR, style]} className={`font-bold ${tone('text-text', className)}`} {...rest} />;
+  return (
+    <Text
+      style={[TABULAR, style]}
+      className={`font-bold ${tone('text-text', className)}`}
+      {...rest}
+    />
+  );
 }

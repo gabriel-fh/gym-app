@@ -1,11 +1,11 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from 'react';
 
 import type {
   IListContextValue,
   IListItemContextValue,
   IListRowContextValue,
   TListContext,
-} from "./types";
+} from './types';
 
 const ListContext = createContext<IListContextValue | null>(null);
 
@@ -20,13 +20,10 @@ const useList = <T extends TListContext>(component: T): IListContextValue => {
 const ListRowContext = createContext<IListRowContextValue>({ isLast: true });
 const useListRow = (): IListRowContextValue => useContext(ListRowContext);
 const ListItemContentContext = createContext<boolean>(false);
-const useIsInListItemContent = (): boolean =>
-  useContext(ListItemContentContext);
+const useIsInListItemContent = (): boolean => useContext(ListItemContentContext);
 const ListItemContext = createContext<IListItemContextValue | null>(null);
 
-const useListItem = <T extends TListContext>(
-  component: T,
-): IListItemContextValue => {
+const useListItem = <T extends TListContext>(component: T): IListItemContextValue => {
   const ctx = useContext(ListItemContext);
   if (!ctx) {
     throw new Error(`${component} must be rendered inside <List.Item>.`);

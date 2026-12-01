@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
 import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
-import { rememberVersions, versionOf } from '@/lib/sync-queue';
+import { versionOf } from '@/lib/sync-queue';
 import type { Enums } from '@/types/database';
 
 import { pendingSessions } from './pending';
@@ -37,6 +37,8 @@ export type DayHabit = {
   minutes: number | null;
   /** How many are in, for this date. */
   count: number;
+  /** The server version of that count; null when there is none or no versions yet. */
+  version: number | null;
 };
 
 export type Day = {
@@ -52,6 +54,8 @@ export type Day = {
   assessmentKind: Enums<'assessment_kind'> | null;
   /** What the scale said on this date, when it was asked. */
   weightKg: number | null;
+  /** The server version of that weighing; null when there is none or no versions yet. */
+  weightVersion: number | null;
 };
 
 /**
@@ -152,19 +156,9 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
       // The same rule the month grid reads by, so the sheet never contradicts the dot.
       const session = { data: sessionOfDay(sessions.data ?? []) };
 
-      // An edit made on this sheet says which version of the row it was made on.
-      rememberVersions(
-        'habit_logs',
-        (logs.data ?? []).map((row) => ({
-          rowId: `${row.habit_id}:${on}`,
-          version: versionOf(row),
-        })),
-      );
-      if (body.data) {
-        rememberVersions('body_metrics', [{ rowId: on, version: versionOf(body.data) }]);
-      }
-
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
+      // Each value with the version it was read at, so an edit says what it was made on.
+      const versions = new Map((logs.data ?? []).map((row) => [row.habit_id, versionOf(row)]));
 
       const entry = override.data ?? weekly.data ?? null;
 
@@ -224,6 +218,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           body.data?.weight_kg === null || body.data?.weight_kg === undefined
             ? null
             : Number(body.data.weight_kg),
+        weightVersion: body.data ? versionOf(body.data) : null,
         habits: (habits.data ?? []).map((row) => ({
           id: row.id,
           name: row.name,
@@ -232,6 +227,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           max: row.times_per_day_max,
           minutes: row.minutes,
           count: counts.get(row.id) ?? 0,
+          version: versions.get(row.id) ?? null,
         })),
         session: session.data
           ? {

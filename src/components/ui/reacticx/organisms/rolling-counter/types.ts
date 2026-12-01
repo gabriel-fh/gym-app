@@ -1,9 +1,5 @@
-import { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type {
-  SharedValue,
-  WithSpringConfig,
-  WithTimingConfig,
-} from "react-native-reanimated";
+import { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue, WithSpringConfig, WithTimingConfig } from 'react-native-reanimated';
 
 interface IReusableDigit {
   place: number;

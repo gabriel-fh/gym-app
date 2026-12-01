@@ -1,10 +1,5 @@
-import {
-  Platform,
-  StyleSheet,
-  type TextStyle,
-  type ViewStyle,
-} from "react-native";
-import { type FC, memo, useEffect, useMemo, useState } from "react";
+import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { type FC, memo, useEffect, useMemo, useState } from 'react';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -17,9 +12,9 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
-} from "react-native-reanimated";
-import { BlurView, type BlurViewProps } from "expo-blur";
-import MaskedViewBase from "@react-native-masked-view/masked-view";
+} from 'react-native-reanimated';
+import { BlurView, type BlurViewProps } from 'expo-blur';
+import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 // The published typing does not satisfy React 19's JSX class contract.
 const MaskedView = MaskedViewBase as unknown as React.ComponentType<{
@@ -27,9 +22,9 @@ const MaskedView = MaskedViewBase as unknown as React.ComponentType<{
   maskElement?: React.ReactElement;
   children?: React.ReactNode;
 }>;
-import { LinearGradient } from "expo-linear-gradient";
-import { scheduleOnRN } from "react-native-worklets";
-import type { ICounter, IReusableDigit } from "./types";
+import { LinearGradient } from 'expo-linear-gradient';
+import { scheduleOnRN } from 'react-native-worklets';
+import type { ICounter, IReusableDigit } from './types';
 import {
   EDGE_FADE,
   MASK_COLOR,
@@ -41,37 +36,33 @@ import {
   TILES,
   TIMING_CONFIG,
   WIDTH_TIMING_CONFIG,
-} from "./const";
+} from './const';
 
-const AnimatedBlur =
-  Animated.createAnimatedComponent(
-    // createAnimatedComponent cannot infer this class component in this version.
-    BlurView as unknown as React.ComponentClass<Partial<BlurViewProps>>,
-  );
+const AnimatedBlur = Animated.createAnimatedComponent(
+  // createAnimatedComponent cannot infer this class component in this version.
+  BlurView as unknown as React.ComponentClass<Partial<BlurViewProps>>,
+);
 
-const IS_IOS = Platform.OS === "ios";
+const IS_IOS = Platform.OS === 'ios';
 
 const wrap = <T extends number, M extends number>(num: T, mod: M): number => {
-  "worklet";
+  'worklet';
   return ((num % mod) + mod) % mod;
 };
 
 const clamp = <T extends number>(num: T, min: number, max: number): number => {
-  "worklet";
+  'worklet';
   return Math.min(Math.max(num, min), max);
 };
 
-const getDigitAtPlace = <T extends number, I extends number>(
-  num: T,
-  index: I,
-): number => {
-  "worklet";
+const getDigitAtPlace = <T extends number, I extends number>(num: T, index: I): number => {
+  'worklet';
   const str = Math.abs(Math.floor(num)).toString();
-  return parseInt(str[str.length - 1 - index] || "0", 10);
+  return parseInt(str[str.length - 1 - index] || '0', 10);
 };
 
 const getDigitCount = <T extends number>(num: T): number => {
-  "worklet";
+  'worklet';
   return Math.max(Math.abs(Math.floor(num)).toString().length, 1);
 };
 
@@ -89,9 +80,7 @@ const CounterDigit: FC<IReusableDigit> = memo<IReusableDigit>(
     timingConfig,
     springConfig,
     digitStyle,
-  }: IReusableDigit):
-    | (React.JSX.Element & React.ReactNode & React.ReactElement)
-    | null => {
+  }: IReusableDigit): (React.JSX.Element & React.ReactNode & React.ReactElement) | null => {
     const settled = getDigitAtPlace(counterValue.value, place);
 
     const offset = useSharedValue<number>(settled);
@@ -118,8 +107,7 @@ const CounterDigit: FC<IReusableDigit> = memo<IReusableDigit>(
           ? withSpring<number>(travelTo.value, springConfig)
           : withTiming<number>(travelTo.value, timingConfig);
 
-        offset.value =
-          stagger > 0 ? withDelay<number>(place * stagger, roll) : roll;
+        offset.value = stagger > 0 ? withDelay<number>(place * stagger, roll) : roll;
       },
       [place, stagger, springConfig, timingConfig],
     );
@@ -137,44 +125,36 @@ const CounterDigit: FC<IReusableDigit> = memo<IReusableDigit>(
       return bell * reach;
     });
 
-    const windowStylez = useAnimatedStyle<Pick<ViewStyle, "transform">>(() => ({
-      transform: [
-        { scaleY: 1 - SQUASH_Y * motion.value },
-        { scaleX: 1 - SQUASH_X * motion.value },
-      ],
+    const windowStylez = useAnimatedStyle<Pick<ViewStyle, 'transform'>>(() => ({
+      transform: [{ scaleY: 1 - SQUASH_Y * motion.value }, { scaleX: 1 - SQUASH_X * motion.value }],
     }));
 
-    const stripStylez = useAnimatedStyle<Pick<ViewStyle, "transform">>(() => ({
+    const stripStylez = useAnimatedStyle<Pick<ViewStyle, 'transform'>>(() => ({
       transform: [{ translateY: -height * wrap(offset.value, 10) }],
     }));
 
-    const blurPropz = useAnimatedProps<Pick<BlurViewProps, "intensity">>(
+    const blurPropz = useAnimatedProps<Pick<BlurViewProps, 'intensity'>>(() => ({
+      intensity: interpolate(motion.value, [0, 1], [0, MAX_BLUR_IOS]),
+    }));
+
+    const androidBlurStylez = useAnimatedStyle<Required<Partial<Pick<ViewStyle, 'filter'>>>>(
       () => ({
-        intensity: interpolate(motion.value, [0, 1], [0, MAX_BLUR_IOS]),
+        filter: [{ blur: motion.value * MAX_BLUR_ANDROID }],
       }),
     );
 
-    const androidBlurStylez = useAnimatedStyle<
-      Required<Partial<Pick<ViewStyle, "filter">>>
-    >(() => ({
-      filter: [{ blur: motion.value * MAX_BLUR_ANDROID }],
-    }));
-
-    const windowSize = useMemo<ViewStyle>(
-      () => ({ height, width }),
-      [height, width],
-    );
+    const windowSize = useMemo<ViewStyle>(() => ({ height, width }), [height, width]);
 
     const tileStyle = useMemo<TextStyle>(
       () => ({
         height,
         width,
         lineHeight: height,
-        textAlign: "center",
+        textAlign: 'center',
         fontSize,
-        fontWeight: "bold",
+        fontWeight: 'bold',
         color,
-        fontVariant: ["tabular-nums"],
+        fontVariant: ['tabular-nums'],
       }),
       [height, width, fontSize, color],
     );
@@ -205,7 +185,7 @@ const CounterDigit: FC<IReusableDigit> = memo<IReusableDigit>(
             style={windowSize}
             maskElement={
               <LinearGradient
-                colors={["transparent", MASK_COLOR, MASK_COLOR, "transparent"]}
+                colors={['transparent', MASK_COLOR, MASK_COLOR, 'transparent']}
                 locations={[0, EDGE_FADE, 1 - EDGE_FADE, 1]}
                 style={styles.fill}
               />
@@ -236,7 +216,7 @@ const RollingCounter: FC<ICounter> = memo(
     height = 60,
     width = 40,
     fontSize = 48,
-    color = "#000",
+    color = '#000',
     springConfig,
     timingConfig = TIMING_CONFIG,
     stagger = STAGGER,
@@ -244,26 +224,20 @@ const RollingCounter: FC<ICounter> = memo(
     motionBlur = true,
     digitStyle,
     style,
-  }: ICounter):
-    | (React.JSX.Element & React.ReactNode & React.ReactElement)
-    | null => {
-    const initialValue = typeof value === "number" ? value : value.value;
+  }: ICounter): (React.JSX.Element & React.ReactNode & React.ReactElement) | null => {
+    const initialValue = typeof value === 'number' ? value : value.value;
 
-    const internalCounter = useSharedValue<number>(
-      typeof value === "number" ? value : 0,
-    );
-    const animatedValue = typeof value === "number" ? internalCounter : value;
+    const internalCounter = useSharedValue<number>(typeof value === 'number' ? value : 0);
+    const animatedValue = typeof value === 'number' ? internalCounter : value;
 
     const [totalDigits, setTotalDigits] = useState<number>(() =>
       getDigitCount<number>(initialValue),
     );
 
-    const rowWidth = useSharedValue<number>(
-      getDigitCount<number>(initialValue) * width,
-    );
+    const rowWidth = useSharedValue<number>(getDigitCount<number>(initialValue) * width);
 
     useEffect(() => {
-      if (typeof value === "number") internalCounter.value = value;
+      if (typeof value === 'number') internalCounter.value = value;
     }, [value, internalCounter]);
 
     useAnimatedReaction<number>(
@@ -276,9 +250,9 @@ const RollingCounter: FC<ICounter> = memo(
       [animatedValue, width],
     );
 
-    const rowStylez = useAnimatedStyle<Partial<Pick<ViewStyle, "width">>>(
-      () => ({ width: rowWidth.value }),
-    );
+    const rowStylez = useAnimatedStyle<Partial<Pick<ViewStyle, 'width'>>>(() => ({
+      width: rowWidth.value,
+    }));
 
     return (
       <Animated.View style={[styles.rowContainer, rowStylez, style]}>
@@ -309,11 +283,11 @@ const RollingCounter: FC<ICounter> = memo(
 
 const styles = StyleSheet.create({
   rowContainer: {
-    flexDirection: "row",
-    overflow: "hidden",
+    flexDirection: 'row',
+    overflow: 'hidden',
   },
   window: {
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   fill: {
     flex: 1,

@@ -279,8 +279,8 @@ function Closing({
                 : reason === 'refused'
                   ? strings.phase.closeRefused
                   : reason === 'changed'
-                  ? strings.phase.closeChanged
-                  : strings.phase.closeFailed,
+                    ? strings.phase.closeChanged
+                    : strings.phase.closeFailed,
             );
           } finally {
             setClosing(false);

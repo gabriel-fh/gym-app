@@ -1,10 +1,5 @@
-import React, { memo, useCallback, useEffect, useRef } from "react";
-import {
-  Dimensions,
-  StyleSheet,
-  TouchableOpacity,
-  ViewStyle,
-} from "react-native";
+import React, { memo, useCallback, useEffect, useRef } from 'react';
+import { Dimensions, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -14,28 +9,27 @@ import Animated, {
   withSequence,
   Easing,
   runOnJS,
-} from "react-native-reanimated";
-import { SegmentedControlPresets, SHADOW } from "./presets";
-import type { ISegmentedControl } from "./types";
-import { GestureDetector, Gesture } from "react-native-gesture-handler";
-import { BlurView, type BlurViewProps } from "expo-blur";
-import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
-import { scheduleOnRN } from "react-native-worklets";
+} from 'react-native-reanimated';
+import { SegmentedControlPresets, SHADOW } from './presets';
+import type { ISegmentedControl } from './types';
+import { GestureDetector, Gesture } from 'react-native-gesture-handler';
+import { BlurView, type BlurViewProps } from 'expo-blur';
+import { impactAsync, ImpactFeedbackStyle } from 'expo-haptics';
+import { scheduleOnRN } from 'react-native-worklets';
 
-const AnimatedBlurView =
-  Animated.createAnimatedComponent(
-    // createAnimatedComponent cannot infer this class component in this version.
-    BlurView as unknown as React.ComponentClass<Partial<BlurViewProps>>,
-  );
+const AnimatedBlurView = Animated.createAnimatedComponent(
+  // createAnimatedComponent cannot infer this class component in this version.
+  BlurView as unknown as React.ComponentClass<Partial<BlurViewProps>>,
+);
 
-const DEFAULT_WIDTH = Dimensions.get("screen").width - 32;
+const DEFAULT_WIDTH = Dimensions.get('screen').width - 32;
 
 const SegmentedControl: React.FC<ISegmentedControl> &
   React.FunctionComponent<ISegmentedControl> = ({
   children,
   onChange,
   currentIndex,
-  preset = "ios",
+  preset = 'ios',
   segmentedControlBackgroundColor,
   activeSegmentBackgroundColor,
   paddingVertical = 12,
@@ -43,9 +37,7 @@ const SegmentedControl: React.FC<ISegmentedControl> &
   borderRadius = 8,
   disableScaleEffect = false,
   width = DEFAULT_WIDTH,
-}: ISegmentedControl):
-  | (React.ReactNode & React.JSX.Element & React.ReactElement)
-  | null => {
+}: ISegmentedControl): (React.ReactNode & React.JSX.Element & React.ReactElement) | null => {
   const theme = SegmentedControlPresets[preset];
   const finalSegmentedControlBackgroundColor =
     segmentedControlBackgroundColor ?? theme.segmentedControlBackgroundColor;
@@ -105,20 +97,13 @@ const SegmentedControl: React.FC<ISegmentedControl> &
     });
   }, [currentIndex, translateValue]);
 
-  const animatedTabStyle = useAnimatedStyle<
-    Partial<Pick<ViewStyle, "transform">>
-  >(() => {
+  const animatedTabStyle = useAnimatedStyle<Partial<Pick<ViewStyle, 'transform'>>>(() => {
     return {
-      transform: [
-        { translateX: tabTranslate.value },
-        { scale: activeScale.value },
-      ],
+      transform: [{ translateX: tabTranslate.value }, { scale: activeScale.value }],
     };
   });
 
-  const animatedBlurViewProps = useAnimatedProps<
-    Required<Pick<BlurViewProps, "intensity">>
-  >(() => {
+  const animatedBlurViewProps = useAnimatedProps<Required<Pick<BlurViewProps, 'intensity'>>>(() => {
     return {
       intensity: blurAmount.value,
     };
@@ -179,7 +164,7 @@ const SegmentedControl: React.FC<ISegmentedControl> &
         <Animated.View
           style={[
             {
-              position: "absolute",
+              position: 'absolute',
               width: (width - 4) / tabsCount,
               top: 0,
               bottom: 0,
@@ -221,9 +206,13 @@ const SegmentedControl: React.FC<ISegmentedControl> &
         <AnimatedBlurView
           style={[
             {
-              overflow: "hidden",
+              overflow: 'hidden',
               borderRadius,
-              position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
             },
           ]}
           animatedProps={animatedBlurViewProps}
@@ -243,8 +232,7 @@ const AnimatedDivider: React.FC<{
   const opacity = useSharedValue(1);
 
   useEffect(() => {
-    const shouldFadeOut =
-      dividerIndex === currentIndex || dividerIndex === currentIndex - 1;
+    const shouldFadeOut = dividerIndex === currentIndex || dividerIndex === currentIndex - 1;
 
     opacity.value = withTiming(shouldFadeOut ? 0 : 1, {
       duration: 200,
@@ -258,17 +246,15 @@ const AnimatedDivider: React.FC<{
   });
 
   return (
-    <Animated.View
-      style={[styles.divider, { backgroundColor: color }, animatedDividerStyle]}
-    />
+    <Animated.View style={[styles.divider, { backgroundColor: color }, animatedDividerStyle]} />
   );
 };
 
 const styles = StyleSheet.create({
   segmentedControlWrapper: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
     marginVertical: 20,
   },
   textWrapper: {
@@ -278,8 +264,8 @@ const styles = StyleSheet.create({
   },
   divider: {
     width: 1,
-    height: "60%",
-    alignSelf: "center",
+    height: '60%',
+    alignSelf: 'center',
   },
 });
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import type { LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
-import { rememberVersions, versionOf } from '@/lib/sync-queue';
+import { versionOf } from '@/lib/sync-queue';
 import type { Enums } from '@/types/database';
 
 export type AssessmentItem = {
@@ -13,6 +13,8 @@ export type AssessmentItem = {
   restAfterSeconds: number | null;
   /** What was measured, when it already was. */
   value: number | null;
+  /** The server version of that result; null when there is none or no versions yet. */
+  version: number | null;
 };
 
 export type Assessment = {
@@ -73,15 +75,8 @@ export function useAssessment(
         return null;
       }
 
-      rememberVersions(
-        'assessment_results',
-        (results.data ?? []).map((row) => ({
-          rowId: `${id}:${which}:${row.item_key}`,
-          version: versionOf(row),
-        })),
-      );
-
       const byKey = new Map((results.data ?? []).map((row) => [row.item_key, row.value]));
+      const versions = new Map((results.data ?? []).map((row) => [row.item_key, versionOf(row)]));
 
       const list: AssessmentItem[] = (items.data ?? []).map((row) => {
         const value = byKey.get(row.key);
@@ -92,6 +87,7 @@ export function useAssessment(
           unit: row.unit,
           restAfterSeconds: row.rest_after_seconds,
           value: value === undefined || value === null ? null : Number(value),
+          version: versions.get(row.key) ?? null,
         };
       });
 

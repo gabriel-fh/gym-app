@@ -135,6 +135,7 @@ describe('the calendar with the phone on top', () => {
       workout: null,
       assessmentKind: null,
       weightKg: null,
+      weightVersion: null,
       habits: [],
       session: null,
     });
@@ -155,6 +156,7 @@ describe('the sheet and the month choose the same session', () => {
       workout: null,
       assessmentKind: null,
       weightKg: null,
+      weightVersion: null,
       habits: [],
       session: {
         id: 'open',
@@ -190,6 +192,7 @@ describe('the sheet and the month choose the same session', () => {
       workout: null,
       assessmentKind: null,
       weightKg: null,
+      weightVersion: null,
       habits: [],
       session: later,
     });

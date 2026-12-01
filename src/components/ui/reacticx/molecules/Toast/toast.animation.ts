@@ -1,4 +1,4 @@
-import { Easing, withSpring, withTiming } from "react-native-reanimated";
+import { Easing, withSpring, withTiming } from 'react-native-reanimated';
 
 const spring = {
   glide: { damping: 32, stiffness: 170, mass: 1 },
@@ -29,12 +29,10 @@ const commitTiming = { duration: COMMIT_MS, easing: SWIPE_CURVE } as const;
 const animation = {
   spring: {
     glide: <T extends number>(toValue: T) => withSpring(toValue, spring.glide),
-    snappy: <T extends number>(toValue: T) =>
-      withSpring(toValue, spring.snappy),
+    snappy: <T extends number>(toValue: T) => withSpring(toValue, spring.snappy),
   },
   timing: {
-    normal: <T extends number>(toValue: T) =>
-      withTiming(toValue, timing.normal),
+    normal: <T extends number>(toValue: T) => withTiming(toValue, timing.normal),
   },
 } as const;
 

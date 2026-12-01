@@ -1,8 +1,5 @@
-import { Easing } from "react-native-reanimated";
-import type {
-  WithSpringConfig,
-  WithTimingConfig,
-} from "react-native-reanimated";
+import { Easing } from 'react-native-reanimated';
+import type { WithSpringConfig, WithTimingConfig } from 'react-native-reanimated';
 
 const SPRING_CONFIG: WithSpringConfig = {
   stiffness: 150,
@@ -44,7 +41,7 @@ const SQUASH_X = 0.035;
 
 const TILES = 11;
 
-const MASK_COLOR = "#000";
+const MASK_COLOR = '#000';
 
 export {
   EASING,

@@ -1,16 +1,15 @@
-import { useEffect, useRef } from "react";
-import type { ViewStyle } from "react-native";
-import { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { useEffect, useRef } from 'react';
+import type { ViewStyle } from 'react-native';
+import { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
-import { useAnimation } from "../toast.animation";
-import type { IToastMotion } from "../Toast.types";
+import { useAnimation } from '../toast.animation';
+import type { IToastMotion } from '../Toast.types';
 
 /** How long to wait for a measurement before entering on the fallback height. */
 const MEASURE_GRACE_MS = 100;
 
 function useToastMotion({ toast, layout, actionMode }: IToastMotion) {
-  const { dir, targetY, targetScale, targetOpacity, enterDistance, measured } =
-    layout;
+  const { dir, targetY, targetScale, targetOpacity, enterDistance, measured } = layout;
   const { timing, spring } = useAnimation();
 
   const presence = useSharedValue<number>(0);
@@ -64,14 +63,7 @@ function useToastMotion({ toast, layout, actionMode }: IToastMotion) {
     }
     contentFade.value = 0;
     contentFade.value = timing.normal<number>(1);
-  }, [
-    toast.type,
-    toast.title,
-    toast.description,
-    toast.icon,
-    contentFade,
-    timing,
-  ]);
+  }, [toast.type, toast.title, toast.description, toast.icon, contentFade, timing]);
 
   useEffect(() => {
     ty.value = spring.glide(targetY);
@@ -79,9 +71,7 @@ function useToastMotion({ toast, layout, actionMode }: IToastMotion) {
     op.value = timing.normal(targetOpacity);
   }, [targetY, targetScale, targetOpacity, ty, sc, op, spring, timing]);
 
-  const wrapperStyle = useAnimatedStyle<
-    Pick<ViewStyle, "opacity" | "transform">
-  >(() => {
+  const wrapperStyle = useAnimatedStyle<Pick<ViewStyle, 'opacity' | 'transform'>>(() => {
     const enter = 1 - presence.value;
     const enterY = -dir * enterTravel.value * enter;
     const travel = actionMode
@@ -99,11 +89,11 @@ function useToastMotion({ toast, layout, actionMode }: IToastMotion) {
     };
   });
 
-  const surfaceStyle = useAnimatedStyle<Pick<ViewStyle, "transform">>(() => ({
+  const surfaceStyle = useAnimatedStyle<Pick<ViewStyle, 'transform'>>(() => ({
     transform: [{ translateX: actionMode ? dragX.value : 0 }],
   }));
 
-  const contentFadeStyle = useAnimatedStyle<Pick<ViewStyle, "opacity">>(() => ({
+  const contentFadeStyle = useAnimatedStyle<Pick<ViewStyle, 'opacity'>>(() => ({
     opacity: contentFade.value,
   }));
 

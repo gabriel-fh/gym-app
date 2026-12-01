@@ -1,30 +1,23 @@
-import React, { memo, useCallback, useMemo, useState } from "react";
-import {
-  ScaledSize,
-  StyleSheet,
-  View,
-  ViewStyle,
-  type LayoutChangeEvent,
-} from "react-native";
-import { Canvas, Path } from "@shopify/react-native-skia";
+import React, { memo, useCallback, useMemo, useState } from 'react';
+import { ScaledSize, StyleSheet, View, ViewStyle, type LayoutChangeEvent } from 'react-native';
+import { Canvas, Path } from '@shopify/react-native-skia';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
   isSharedValue,
   type SharedValue,
-} from "react-native-reanimated";
-import type { ISquircleView } from "./types";
+} from 'react-native-reanimated';
+import type { ISquircleView } from './types';
 import {
   DEFAULT_BACKGROUND_COLOR,
   DEFAULT_BORDER_COLOR,
   DEFAULT_BORDER_WIDTH,
   DEFAULT_CORNER_RADIUS,
   DEFAULT_CORNER_SMOOTHING,
-} from "./const";
-import { buildSquirclePath } from "./helper";
+} from './const';
+import { buildSquirclePath } from './helper';
 
-export const SquircleView: React.FC<ISquircleView> &
-  React.FunctionComponent<ISquircleView> = memo<
+export const SquircleView: React.FC<ISquircleView> & React.FunctionComponent<ISquircleView> = memo<
   ISquircleView & React.ComponentProps<typeof SquircleView>
 >(
   ({
@@ -38,8 +31,7 @@ export const SquircleView: React.FC<ISquircleView> &
     children,
     style,
   }: Partial<ISquircleView> & React.ComponentProps<typeof SquircleView>):
-    | (React.ReactNode & React.JSX.Element & React.ReactNode)
-    | null => {
+    (React.ReactNode & React.JSX.Element & React.ReactNode) | null => {
     const [measured, setMeasured] = useState({ w: 0, h: 0 });
 
     const handleLayout = useCallback(<T extends LayoutChangeEvent>(e: T) => {
@@ -58,8 +50,8 @@ export const SquircleView: React.FC<ISquircleView> &
     const csIsShared = isSharedValue<number>(cornerSmoothingProp);
 
     const animatedPath = useDerivedValue<string>(() => {
-      "worklet";
-      if (!hasSize) return "";
+      'worklet';
+      if (!hasSize) return '';
 
       const cr = crIsShared
         ? (cornerRadiusProp as SharedValue<number>).value
@@ -72,8 +64,8 @@ export const SquircleView: React.FC<ISquircleView> &
       return buildSquirclePath(width, height, cr, cs);
     });
 
-    const clipStyle = useAnimatedStyle<Pick<ViewStyle, "borderRadius">>(() => {
-      "worklet";
+    const clipStyle = useAnimatedStyle<Pick<ViewStyle, 'borderRadius'>>(() => {
+      'worklet';
       return {
         borderRadius: crIsShared
           ? (cornerRadiusProp as SharedValue<number>).value
@@ -87,18 +79,13 @@ export const SquircleView: React.FC<ISquircleView> &
     );
 
     return (
-      <View
-        onLayout={isDynamic ? handleLayout : undefined}
-        style={[containerStyle, style]}
-      >
+      <View onLayout={isDynamic ? handleLayout : undefined} style={[containerStyle, style]}>
         {hasSize ? (
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
             <Path path={animatedPath} color={backgroundColor} />
           </Canvas>
         ) : null}
-        <Animated.View style={[styles.clip, clipStyle]}>
-          {children}
-        </Animated.View>
+        <Animated.View style={[styles.clip, clipStyle]}>{children}</Animated.View>
 
         {hasSize && borderWidth > 0 ? (
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -117,7 +104,7 @@ export const SquircleView: React.FC<ISquircleView> &
 
 const styles = StyleSheet.create({
   clip: {
-    overflow: "hidden",
+    overflow: 'hidden',
   },
 });
 

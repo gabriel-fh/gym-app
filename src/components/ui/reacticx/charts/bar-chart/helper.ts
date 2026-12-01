@@ -1,13 +1,13 @@
-import { TICK_STEPS } from "./const";
-import type { IBarChartDomain, IBarChartPoint, IBarChartSlot } from "./types";
+import { TICK_STEPS } from './const';
+import type { IBarChartDomain, IBarChartPoint, IBarChartSlot } from './types';
 
 function lerp(from: number, to: number, progress: number): number {
-  "worklet";
+  'worklet';
   return from + (to - from) * progress;
 }
 
 function clamp(value: number, low: number, high: number): number {
-  "worklet";
+  'worklet';
   return Math.min(Math.max(value, low), high);
 }
 
@@ -32,20 +32,18 @@ function toDomain(
   for (const point of data) if (point.value > highest) highest = point.value;
   if (maxY != null) highest = maxY;
 
-  const step =
-    maxY != null ? maxY / (ticks - 1) : niceStep(highest / (ticks - 1));
+  const step = maxY != null ? maxY / (ticks - 1) : niceStep(highest / (ticks - 1));
   const max = maxY != null ? maxY : step * (ticks - 1);
 
   const values: number[] = [];
-  for (let i = 0; i < ticks; i++)
-    values.push(Math.round(step * i * 1e10) / 1e10);
+  for (let i = 0; i < ticks; i++) values.push(Math.round(step * i * 1e10) / 1e10);
   return { min: 0, max: max || 1, ticks: values };
 }
 
 function tickDecimals(step: number): number {
   if (!Number.isFinite(step) || step <= 0 || step >= 1) return 0;
-  const text = step.toPrecision(12).replace(/0+$/, "");
-  const dot = text.indexOf(".");
+  const text = step.toPrecision(12).replace(/0+$/, '');
+  const dot = text.indexOf('.');
   return dot < 0 ? 0 : Math.min(text.length - dot - 1, 6);
 }
 
@@ -71,13 +69,8 @@ function toSlots(
   return slots;
 }
 
-function staggerProgress(
-  progress: number,
-  index: number,
-  count: number,
-  spread: number,
-): number {
-  "worklet";
+function staggerProgress(progress: number, index: number, count: number, spread: number): number {
+  'worklet';
   if (count < 2 || spread <= 0) return clamp(progress, 0, 1);
 
   const window = 1 / (1 + (count - 1) * spread);
@@ -85,14 +78,8 @@ function staggerProgress(
   return clamp((progress - start) / window, 0, 1);
 }
 
-function roundedRect(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-): string {
-  "worklet";
+function roundedRect(x: number, y: number, width: number, height: number, radius: number): string {
+  'worklet';
   const r = Math.min(radius, width / 2, height / 2);
   const right = x + width;
   const bottom = y + height;
@@ -111,10 +98,10 @@ function buildGridPath(
   plotBottom: number,
   plotHeight: number,
 ): string {
-  if (domain.ticks.length === 0 || plotRight <= plotLeft) return "";
+  if (domain.ticks.length === 0 || plotRight <= plotLeft) return '';
 
   const span = domain.max - domain.min || 1;
-  let path = "";
+  let path = '';
   for (const tick of domain.ticks) {
     const y = plotBottom - ((tick - domain.min) / span) * plotHeight;
     path += `M ${plotLeft} ${y} L ${plotRight} ${y} `;
@@ -128,13 +115,13 @@ function valueToHeight(
   domainMax: number,
   plotHeight: number,
 ): number {
-  "worklet";
+  'worklet';
   const span = domainMax - domainMin || 1;
   return clamp(((value - domainMin) / span) * plotHeight, 0, plotHeight);
 }
 
 function indexForX(slots: IBarChartSlot[], x: number): number {
-  "worklet";
+  'worklet';
   if (slots.length === 0) return -1;
 
   let nearest = 0;

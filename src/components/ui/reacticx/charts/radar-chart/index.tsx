@@ -6,15 +6,9 @@ import React, {
   useRef,
   useState,
   type ReactNode,
-} from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  type LayoutChangeEvent,
-  type ViewStyle,
-} from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+} from 'react';
+import { View, Text, StyleSheet, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -25,7 +19,7 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
-} from "react-native-reanimated";
+} from 'react-native-reanimated';
 import {
   Canvas,
   Circle,
@@ -33,9 +27,9 @@ import {
   LinearGradient,
   Path,
   vec,
-} from "@shopify/react-native-skia";
-import { scheduleOnRN } from "react-native-worklets";
-import { createCompoundComponent } from "@/shared/utils/create-compound-component";
+} from '@shopify/react-native-skia';
+import { scheduleOnRN } from 'react-native-worklets';
+import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
   buildAxesPath,
   buildGridPath,
@@ -49,7 +43,7 @@ import {
   toDomain,
   toRadians,
   valueToRadius,
-} from "./helper";
+} from './helper';
 import {
   ACTIVE_DOT_RADIUS,
   AXIS_COLOR,
@@ -74,8 +68,8 @@ import {
   TOOLTIP_BUMP_SCALE,
   TOOLTIP_MIN_SCALE,
   TOOLTIP_SPRING_CONFIG,
-} from "./const";
-import { RadarChartContext, useRadarChart } from "./context";
+} from './const';
+import { RadarChartContext, useRadarChart } from './context';
 import type {
   IRadarChartAxes,
   IRadarChartContext,
@@ -85,17 +79,15 @@ import type {
   IRadarChartShapes,
   IRadarChartTooltip,
   IRadarChartVertex,
-} from "./types";
+} from './types';
 
-const OVERLAY_LAYER = "__radarChartOverlay";
+const OVERLAY_LAYER = '__radarChartOverlay';
 
 const isOverlayChild = (child: React.ReactNode): boolean =>
   React.isValidElement(child) &&
   (child.type as unknown as Record<string, unknown>)[OVERLAY_LAYER] === true;
 
-const useSelectedIndex = (
-  selectedIndex: IRadarChartContext["selectedIndex"],
-): number => {
+const useSelectedIndex = (selectedIndex: IRadarChartContext['selectedIndex']): number => {
   const [index, setIndex] = useState<number>(-1);
   useAnimatedReaction(
     () => selectedIndex.value,
@@ -145,22 +137,14 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
   const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
     const { width, height } = nativeEvent.layout;
     setSize((current) =>
-      current.width === width && current.height === height
-        ? current
-        : { width, height },
+      current.width === width && current.height === height ? current : { width, height },
     );
   }, []);
 
-  const domain = useMemo(
-    () => toDomain(data, levels, maxValue),
-    [data, levels, maxValue],
-  );
+  const domain = useMemo(() => toDomain(data, levels, maxValue), [data, levels, maxValue]);
 
   const startRadians = useMemo(() => toRadians(startAngle), [startAngle]);
-  const angles = useMemo(
-    () => toAngles(axes.length, startRadians),
-    [axes.length, startRadians],
-  );
+  const angles = useMemo(() => toAngles(axes.length, startRadians), [axes.length, startRadians]);
 
   useEffect(() => {
     anglesShared.value = angles;
@@ -169,8 +153,7 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
   const centerX = size.width / 2;
   const centerY = size.height / 2;
   const radius = Math.max(
-    radiusProp ??
-      Math.min(size.width, size.height) / 2 - labelInset - RADIUS_INSET,
+    radiusProp ?? Math.min(size.width, size.height) / 2 - labelInset - RADIUS_INSET,
     0,
   );
 
@@ -179,9 +162,7 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
   useEffect(() => {
     if (!isMeasured || data.length === 0 || axes.length === 0) return;
 
-    const values = data.map((series) =>
-      axes.map((_, i) => series.values[i] ?? 0),
-    );
+    const values = data.map((series) => axes.map((_, i) => series.values[i] ?? 0));
     const isEntrance = !hasEntered.current;
     hasEntered.current = true;
 
@@ -220,9 +201,7 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
     const from = originValues.value;
     const progress = morph.value;
     originValues.value = values.map((row, s) =>
-      row.map((_, i) =>
-        lerp(from[s]?.[i] ?? 0, previous[s]?.[i] ?? 0, progress),
-      ),
+      row.map((_, i) => lerp(from[s]?.[i] ?? 0, previous[s]?.[i] ?? 0, progress)),
     );
     targetValues.value = values;
     originMax.value = lerp(originMax.value, targetMax.value, progress);
@@ -263,13 +242,8 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
       const entrance = staggerProgress(grow.value, s, count, stagger);
       const row: IRadarChartVertex[] = [];
       for (let i = 0; i < angleList.length; i++) {
-        const value = lerp(
-          origin[s]?.[i] ?? 0,
-          target[s]?.[i] ?? 0,
-          morph.value,
-        );
-        const distance =
-          valueToRadius(value, domain.min, max, radius) * entrance;
+        const value = lerp(origin[s]?.[i] ?? 0, target[s]?.[i] ?? 0, morph.value);
+        const distance = valueToRadius(value, domain.min, max, radius) * entrance;
         row.push(polar(centerX, centerY, distance, angleList[i]!));
       }
       out.push(row);
@@ -300,15 +274,8 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
       .enabled(enableGesture)
       .minDistance(0)
       .onBegin((event) => {
-        "worklet";
-        const index = indexForPoint(
-          event.x,
-          event.y,
-          centerX,
-          centerY,
-          axisCount,
-          startRadians,
-        );
+        'worklet';
+        const index = indexForPoint(event.x, event.y, centerX, centerY, axisCount, startRadians);
         if (index >= 0 && index !== selectedIndex.value) {
           selectedIndex.value = index;
           scheduleOnRN(reportAxis, index);
@@ -317,22 +284,15 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
         scheduleOnRN(handleGestureStart);
       })
       .onUpdate((event) => {
-        "worklet";
-        const index = indexForPoint(
-          event.x,
-          event.y,
-          centerX,
-          centerY,
-          axisCount,
-          startRadians,
-        );
+        'worklet';
+        const index = indexForPoint(event.x, event.y, centerX, centerY, axisCount, startRadians);
         if (index >= 0 && index !== selectedIndex.value) {
           selectedIndex.value = index;
           scheduleOnRN(reportAxis, index);
         }
       })
       .onFinalize(() => {
-        "worklet";
+        'worklet';
         isActive.value = withTiming(0, { duration: 220 });
         selectedIndex.value = -1;
         scheduleOnRN(handleGestureEnd);
@@ -394,8 +354,7 @@ const RadarChartRoot: React.FC<IRadarChartRoot> = ({
     return [canvas, overlay];
   }, [children]);
 
-  const isReady =
-    isMeasured && data.length > 0 && axes.length > 2 && radius > 0;
+  const isReady = isMeasured && data.length > 0 && axes.length > 2 && radius > 0;
 
   return (
     <View style={[styles.root, style]} onLayout={onLayout}>
@@ -424,14 +383,14 @@ const RadarChartGrid: React.FC<IRadarChartGrid> = ({
   thickness = THICKNESS,
   dash = DASH,
 }: IRadarChartGrid) => {
-  const { domain, angles, centerX, centerY, radius } = useRadarChart("Grid");
+  const { domain, angles, centerX, centerY, radius } = useRadarChart('Grid');
 
   const path = useMemo(
     () => buildGridPath(domain, centerX, centerY, radius, angles),
     [angles, centerX, centerY, domain, radius],
   );
 
-  if (path === "") return null;
+  if (path === '') return null;
 
   return (
     <Path path={path} color={color} style="stroke" strokeWidth={thickness}>
@@ -445,14 +404,14 @@ const RadarChartAxes: React.FC<IRadarChartAxes> = ({
   thickness = THICKNESS,
   dash = DASH,
 }: IRadarChartAxes) => {
-  const { angles, centerX, centerY, radius } = useRadarChart("Axes");
+  const { angles, centerX, centerY, radius } = useRadarChart('Axes');
 
   const path = useMemo(
     () => buildAxesPath(centerX, centerY, radius, angles),
     [angles, centerX, centerY, radius],
   );
 
-  if (path === "") return null;
+  if (path === '') return null;
 
   return (
     <Path path={path} color={color} style="stroke" strokeWidth={thickness}>
@@ -469,43 +428,31 @@ const RadarChartDot: React.FC<{
   readonly activeRadius: number;
   readonly fillColor: string;
   readonly thickness: number;
-}> = memo(
-  ({ series, index, color, radius, activeRadius, fillColor, thickness }) => {
-    const { vertices, selectedIndex, isActive } = useRadarChart("Shapes");
+}> = memo(({ series, index, color, radius, activeRadius, fillColor, thickness }) => {
+  const { vertices, selectedIndex, isActive } = useRadarChart('Shapes');
 
-    const cx = useDerivedValue<number>(
-      () => vertices.value[series]?.[index]?.x ?? 0,
-      [series, index],
-    );
-    const cy = useDerivedValue<number>(
-      () => vertices.value[series]?.[index]?.y ?? 0,
-      [series, index],
-    );
+  const cx = useDerivedValue<number>(
+    () => vertices.value[series]?.[index]?.x ?? 0,
+    [series, index],
+  );
+  const cy = useDerivedValue<number>(
+    () => vertices.value[series]?.[index]?.y ?? 0,
+    [series, index],
+  );
 
-    const dotRadius = useDerivedValue<number>(() => {
-      const selected = selectedIndex.value === index ? 1 : 0;
-      return withSpring(
-        radius + (activeRadius - radius) * selected * isActive.value,
-        SPRING_CONFIG,
-      );
-    }, [index, radius, activeRadius]);
+  const dotRadius = useDerivedValue<number>(() => {
+    const selected = selectedIndex.value === index ? 1 : 0;
+    return withSpring(radius + (activeRadius - radius) * selected * isActive.value, SPRING_CONFIG);
+  }, [index, radius, activeRadius]);
 
-    return (
-      <>
-        <Circle cx={cx} cy={cy} r={dotRadius} color={fillColor} />
-        <Circle
-          cx={cx}
-          cy={cy}
-          r={dotRadius}
-          color={color}
-          style="stroke"
-          strokeWidth={thickness}
-        />
-      </>
-    );
-  },
-);
-RadarChartDot.displayName = "RadarChart.Dot";
+  return (
+    <>
+      <Circle cx={cx} cy={cy} r={dotRadius} color={fillColor} />
+      <Circle cx={cx} cy={cy} r={dotRadius} color={color} style="stroke" strokeWidth={thickness} />
+    </>
+  );
+});
+RadarChartDot.displayName = 'RadarChart.Dot';
 
 const RadarChartShape: React.FC<{
   readonly index: number;
@@ -531,11 +478,11 @@ const RadarChartShape: React.FC<{
     dotFillColor,
     axisCount,
   }) => {
-    const { vertices, centerX, centerY, radius } = useRadarChart("Shapes");
+    const { vertices, centerX, centerY, radius } = useRadarChart('Shapes');
 
     const path = useDerivedValue<string>(() => {
       const row = vertices.value[index];
-      if (row == null) return "M 0 0";
+      if (row == null) return 'M 0 0';
       return polygonPath(row);
     }, [index]);
 
@@ -550,13 +497,7 @@ const RadarChartShape: React.FC<{
             />
           )}
         </Path>
-        <Path
-          path={path}
-          color={color}
-          style="stroke"
-          strokeWidth={thickness}
-          strokeJoin="round"
-        />
+        <Path path={path} color={color} style="stroke" strokeWidth={thickness} strokeJoin="round" />
         {showDots &&
           Array.from({ length: axisCount }, (_, axis) => (
             <RadarChartDot
@@ -574,7 +515,7 @@ const RadarChartShape: React.FC<{
     );
   },
 );
-RadarChartShape.displayName = "RadarChart.Shape";
+RadarChartShape.displayName = 'RadarChart.Shape';
 
 const RadarChartShapes: React.FC<IRadarChartShapes> = ({
   colors = SERIES_COLORS,
@@ -586,7 +527,7 @@ const RadarChartShapes: React.FC<IRadarChartShapes> = ({
   activeDotRadius = ACTIVE_DOT_RADIUS,
   dotFillColor = DOT_FILL_COLOR,
 }: IRadarChartShapes) => {
-  const { data, axes } = useRadarChart("Shapes");
+  const { data, axes } = useRadarChart('Shapes');
 
   return (
     <>
@@ -614,16 +555,8 @@ const RadarChartLabels: React.FC<IRadarChartLabels> = ({
   style,
   activeStyle,
 }: IRadarChartLabels) => {
-  const {
-    axes,
-    angles,
-    centerX,
-    centerY,
-    radius,
-    labelInset,
-    width,
-    selectedIndex,
-  } = useRadarChart("Labels");
+  const { axes, angles, centerX, centerY, radius, labelInset, width, selectedIndex } =
+    useRadarChart('Labels');
   const index = useSelectedIndex(selectedIndex);
 
   const labelWidth = Math.max(Math.min(width / 2, 120), 40);
@@ -662,31 +595,21 @@ const RadarChartTooltipRow: React.FC<{
   readonly index: number;
   readonly children: ReactNode;
 }> = memo(({ index, children }) => {
-  const { isActive } = useRadarChart("Tooltip");
+  const { isActive } = useRadarChart('Tooltip');
 
   const entrance = useDerivedValue<number>(
-    () =>
-      withDelay(
-        index * ROW_STAGGER,
-        withSpring(isActive.value, TOOLTIP_SPRING_CONFIG),
-      ),
+    () => withDelay(index * ROW_STAGGER, withSpring(isActive.value, TOOLTIP_SPRING_CONFIG)),
     [index],
   );
 
-  const animatedStyle = useAnimatedStyle<
-    Pick<ViewStyle, "transform" | "opacity">
-  >(() => ({
+  const animatedStyle = useAnimatedStyle<Pick<ViewStyle, 'transform' | 'opacity'>>(() => ({
     opacity: entrance.value,
     transform: [{ translateY: (1 - entrance.value) * 10 }],
   }));
 
-  return (
-    <Animated.View style={[styles.tooltipRow, animatedStyle]}>
-      {children}
-    </Animated.View>
-  );
+  return <Animated.View style={[styles.tooltipRow, animatedStyle]}>{children}</Animated.View>;
 });
-RadarChartTooltipRow.displayName = "RadarChart.TooltipRow";
+RadarChartTooltipRow.displayName = 'RadarChart.TooltipRow';
 
 const RadarChartTooltip: React.FC<IRadarChartTooltip> = ({
   children,
@@ -697,18 +620,8 @@ const RadarChartTooltip: React.FC<IRadarChartTooltip> = ({
   nameStyle,
   valueStyle,
 }: IRadarChartTooltip) => {
-  const {
-    data,
-    axes,
-    angles,
-    centerX,
-    centerY,
-    radius,
-    isActive,
-    selectedIndex,
-    width,
-    height,
-  } = useRadarChart("Tooltip");
+  const { data, axes, angles, centerX, centerY, radius, isActive, selectedIndex, width, height } =
+    useRadarChart('Tooltip');
   const index = useSelectedIndex(selectedIndex);
   const cardWidth = useSharedValue<number>(0);
   const cardHeight = useSharedValue<number>(0);
@@ -737,13 +650,9 @@ const RadarChartTooltip: React.FC<IRadarChartTooltip> = ({
     [],
   );
 
-  const presence = useDerivedValue<number>(() =>
-    withSpring(isActive.value, TOOLTIP_SPRING_CONFIG),
-  );
+  const presence = useDerivedValue<number>(() => withSpring(isActive.value, TOOLTIP_SPRING_CONFIG));
 
-  const animatedStyle = useAnimatedStyle<
-    Pick<ViewStyle, "transform" | "opacity">
-  >(() => {
+  const animatedStyle = useAnimatedStyle<Pick<ViewStyle, 'transform' | 'opacity'>>(() => {
     const angle = anglesShared.value[selectedIndex.value];
     if (angle == null) return { opacity: 0, transform: [] };
 
@@ -797,9 +706,7 @@ const RadarChartTooltip: React.FC<IRadarChartTooltip> = ({
                       },
                     ]}
                   />
-                  <Text style={[styles.tooltipName, nameStyle]}>
-                    {series.name}
-                  </Text>
+                  <Text style={[styles.tooltipName, nameStyle]}>{series.name}</Text>
                   <Text style={[styles.tooltipValue, valueStyle]}>
                     {format ? format(series, value, index) : String(value)}
                   </Text>
@@ -814,46 +721,46 @@ const RadarChartTooltip: React.FC<IRadarChartTooltip> = ({
 
 const styles = StyleSheet.create({
   root: {
-    width: "100%",
+    width: '100%',
     height: 300,
   },
   fill: {
     flex: 1,
   },
   label: {
-    position: "absolute",
-    textAlign: "center",
+    position: 'absolute',
+    textAlign: 'center',
     color: LABEL_COLOR,
     fontSize: 13,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   labelActive: {
-    color: "#1C1C1E",
-    fontWeight: "700",
+    color: '#1C1C1E',
+    fontWeight: '700',
   },
   tooltip: {
-    position: "absolute",
+    position: 'absolute',
     top: 0,
     left: 0,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
     shadowOpacity: 0.12,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
   tooltipLabel: {
-    color: "#1C1C1E",
+    color: '#1C1C1E',
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: '600',
     marginBottom: 6,
   },
   tooltipRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     marginTop: 2,
   },
@@ -863,38 +770,31 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   tooltipName: {
-    color: "#6E6E73",
+    color: '#6E6E73',
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: '500',
     marginRight: 24,
   },
   tooltipValue: {
-    color: "#1C1C1E",
+    color: '#1C1C1E',
     fontSize: 15,
-    fontWeight: "700",
-    marginLeft: "auto",
+    fontWeight: '700',
+    marginLeft: 'auto',
   },
 });
 
-const Root = createCompoundComponent("RadarChart.Root", memo(RadarChartRoot));
-const Grid = createCompoundComponent("RadarChart.Grid", memo(RadarChartGrid));
-const Axes = createCompoundComponent("RadarChart.Axes", memo(RadarChartAxes));
-const Shapes = createCompoundComponent(
-  "RadarChart.Shapes",
-  memo(RadarChartShapes),
-);
-const Labels = createCompoundComponent(
-  "RadarChart.Labels",
-  memo(RadarChartLabels),
-  { [OVERLAY_LAYER]: true },
-);
-const Tooltip = createCompoundComponent(
-  "RadarChart.Tooltip",
-  memo(RadarChartTooltip),
-  { [OVERLAY_LAYER]: true },
-);
+const Root = createCompoundComponent('RadarChart.Root', memo(RadarChartRoot));
+const Grid = createCompoundComponent('RadarChart.Grid', memo(RadarChartGrid));
+const Axes = createCompoundComponent('RadarChart.Axes', memo(RadarChartAxes));
+const Shapes = createCompoundComponent('RadarChart.Shapes', memo(RadarChartShapes));
+const Labels = createCompoundComponent('RadarChart.Labels', memo(RadarChartLabels), {
+  [OVERLAY_LAYER]: true,
+});
+const Tooltip = createCompoundComponent('RadarChart.Tooltip', memo(RadarChartTooltip), {
+  [OVERLAY_LAYER]: true,
+});
 
-const RadarChart = createCompoundComponent("RadarChart", Root, {
+const RadarChart = createCompoundComponent('RadarChart', Root, {
   Root,
   Grid,
   Axes,
@@ -916,4 +816,4 @@ export type {
   IRadarChartSeries,
   IRadarChartDomain,
   IRadarChartVertex,
-} from "./types";
+} from './types';

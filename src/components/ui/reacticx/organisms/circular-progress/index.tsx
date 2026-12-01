@@ -1,8 +1,8 @@
-import React, { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedProps } from "react-native-reanimated";
-import { Circle, Svg, type CircleProps } from "react-native-svg";
-import type { ICircularProgress } from "./types";
+import React, { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedProps } from 'react-native-reanimated';
+import { Circle, Svg, type CircleProps } from 'react-native-svg';
+import type { ICircularProgress } from './types';
 
 // Animated.createAnimatedComponent cannot infer a react-native-svg class
 // component's props in this version; the cast restores the Circle API.
@@ -10,15 +10,15 @@ const AnimatedCircle = Animated.createAnimatedComponent(
   Circle as React.ComponentClass<CircleProps>,
 );
 
-export const CircularProgress: React.FC<ICircularProgress> =
-  memo<ICircularProgress>((props: ICircularProgress): React.ReactNode => {
+export const CircularProgress: React.FC<ICircularProgress> = memo<ICircularProgress>(
+  (props: ICircularProgress): React.ReactNode => {
     const {
       progress,
       size = 50,
       strokeWidth = 3,
-      outerCircleColor = "rgba(255, 255, 255, 0.3)",
-      progressCircleColor = "white",
-      backgroundColor = "#502314",
+      outerCircleColor = 'rgba(255, 255, 255, 0.3)',
+      progressCircleColor = 'white',
+      backgroundColor = '#502314',
       gap: _gap = 2,
       onPress,
       renderIcon,
@@ -27,9 +27,7 @@ export const CircularProgress: React.FC<ICircularProgress> =
     const radius = (size - strokeWidth) / 2;
     const circum = radius * 2 * Math.PI;
 
-    const circleAnimatedProps = useAnimatedProps<
-      Pick<CircleProps, "strokeDashoffset">
-    >(() => {
+    const circleAnimatedProps = useAnimatedProps<Pick<CircleProps, 'strokeDashoffset'>>(() => {
       const progressValue = Math.min(Math.max(progress.value, 0), 100);
       const strokeDashoffset = circum * (1 - progressValue / 100);
       return {
@@ -85,7 +83,7 @@ export const CircularProgress: React.FC<ICircularProgress> =
                 style={{
                   width: innerCircleSize * 0.5,
                   height: innerCircleSize * 0.5,
-                  backgroundColor: "#fff",
+                  backgroundColor: '#fff',
                 }}
               />
             )}
@@ -93,13 +91,14 @@ export const CircularProgress: React.FC<ICircularProgress> =
         </View>
       </Pressable>
     );
-  });
+  },
+);
 
 const styles = StyleSheet.create({
   innerCircle: {
-    position: "absolute",
+    position: 'absolute',
     borderRadius: 100,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

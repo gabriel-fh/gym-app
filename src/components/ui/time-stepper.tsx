@@ -41,10 +41,7 @@ export function TimeStepper({ hour, minute, onChange, label }: Props) {
             label="Mais uma hora"
             onPress={() => onChange({ hour: (hour + 1) % 24, minute })}
           />
-          <Text
-            className="font-bold text-5xl text-text"
-            style={{ fontVariant: ['tabular-nums'] }}
-          >
+          <Text className="font-bold text-5xl text-text" style={{ fontVariant: ['tabular-nums'] }}>
             {pad(hour)}
           </Text>
           <Step
@@ -62,10 +59,7 @@ export function TimeStepper({ hour, minute, onChange, label }: Props) {
             label="Mais quinze minutos"
             onPress={() => onChange({ hour, minute: (minute + MINUTE_STEP) % 60 })}
           />
-          <Text
-            className="font-bold text-5xl text-text"
-            style={{ fontVariant: ['tabular-nums'] }}
-          >
+          <Text className="font-bold text-5xl text-text" style={{ fontVariant: ['tabular-nums'] }}>
             {pad(minute)}
           </Text>
           <Step

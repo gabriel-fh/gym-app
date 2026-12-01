@@ -223,7 +223,18 @@ export function onEnqueue(listener: Listener): () => void {
   };
 }
 
-export function enqueue(table: SyncTable, rowId: string, payload: Record<string, unknown>): void {
+/**
+ * `shown` is, for a keyed table, the version of the value the edit was made on, as the
+ * screen had it when it took the value: null when the screen had no row.
+ */
+export function enqueue(
+  table: SyncTable,
+  rowId: string,
+  payload: Record<string, unknown>,
+  shown: number | null = null,
+): void {
+  const account = owner ?? undefined;
+
   writeQueue(
     merge(readQueue(), {
       table,
@@ -232,7 +243,7 @@ export function enqueue(table: SyncTable, rowId: string, payload: Record<string,
       queuedAt: Date.now(),
       revision: 1,
       ...(owner ? { owner } : {}),
-      ...(isKeyed(table) ? { base: knownVersion(table, rowId, owner ?? undefined) } : {}),
+      ...(isKeyed(table) ? { base: standingOn(table, rowId, account, shown) } : {}),
     }),
   );
 
@@ -320,7 +331,7 @@ export function conflicts(): SyncOperation[] {
 /**
  * Settles a conflict. Keeping mine sends it again on the version the server holds now,
  * so it lands unless the other phone moved the row once more. Keeping the server's
- * drops my edit and records that version as the one this phone has seen.
+ * drops my edit; the screens read the row again and show what the server holds.
  */
 export function resolveConflict(target: SyncOperation, keep: 'mine' | 'server'): void {
   const conflict = target.conflict;
@@ -335,11 +346,6 @@ export function resolveConflict(target: SyncOperation, keep: 'mine' | 'server'):
   }
 
   if (keep === 'server') {
-    rememberVersions(
-      target.table,
-      [{ rowId: target.rowId, version: conflict.version }],
-      target.owner,
-    );
     writeQueue(queue.filter((_, at) => at !== index));
     return;
   }
@@ -403,52 +409,103 @@ export function pendingCount(): number {
   return ownQueue().length;
 }
 
-const VERSIONS_KEY = 'sync.versions';
+const STEPS_KEY = 'sync.steps';
 
-const versionsSchema = z.record(z.string(), z.number().int());
+const stepsSchema = z.record(z.string(), z.record(z.string(), z.number().int()));
 
-function versionKey(table: SyncTable, rowId: string, account: string | undefined): string {
+function stepKey(table: SyncTable, rowId: string, account: string | undefined): string {
   return `${account ?? ''}:${table}:${rowId}`;
 }
 
+/** How many of my own steps a row keeps: enough for any burst of edits, not a history. */
+const STEPS_KEPT = 20;
+
 /**
- * Notes the server versions of keyed rows as they are read, so an edit made later says
- * which one it was made on. A row read without a version (before the server had them)
- * notes nothing.
+ * Notes that this phone took a row from one version to the next. A screen still showing
+ * the version from before (its read has not come back yet) stands, in fact, on mine.
+ * Only my own writes are noted: a version another phone made never is.
  */
-export function rememberVersions(
+export function recordOwnStep(
   table: SyncTable,
-  rows: readonly { rowId: string; version: number | undefined }[],
-  account: string | undefined = owner ?? undefined,
+  rowId: string,
+  account: string | undefined,
+  from: number | null,
+  to: number,
 ): void {
-  const known = rows.filter(
-    (row): row is { rowId: string; version: number } => typeof row.version === 'number',
-  );
-  if (known.length === 0) {
+  if (from === to) {
     return;
   }
 
-  const versions = readJson(appStorage, VERSIONS_KEY, versionsSchema) ?? {};
-  for (const row of known) {
-    versions[versionKey(table, row.rowId, account)] = row.version;
-  }
-  writeJson(appStorage, VERSIONS_KEY, versions);
+  const steps = readJson(appStorage, STEPS_KEY, stepsSchema) ?? {};
+  const key = stepKey(table, rowId, account);
+  const entries = Object.entries({ ...steps[key], [String(from)]: to }).slice(-STEPS_KEPT);
+  steps[key] = Object.fromEntries(entries);
+  writeJson(appStorage, STEPS_KEY, steps);
 }
 
-/** The version this phone last saw for a keyed row, or null when it saw none. */
-export function knownVersion(
+/**
+ * The version an edit stands on: the one the screen showed when the value was taken,
+ * carried forward through the steps this phone took itself since.
+ */
+export function standingOn(
   table: SyncTable,
   rowId: string,
-  account: string | undefined = owner ?? undefined,
+  account: string | undefined,
+  shown: number | null,
 ): number | null {
-  const versions = readJson(appStorage, VERSIONS_KEY, versionsSchema) ?? {};
-  return versions[versionKey(table, rowId, account)] ?? null;
+  const steps = (readJson(appStorage, STEPS_KEY, stepsSchema) ?? {})[
+    stepKey(table, rowId, account)
+  ];
+  let version = shown;
+
+  for (let hop = 0; steps && hop < STEPS_KEPT; hop += 1) {
+    const next: number | undefined = steps[String(version)];
+    if (next === undefined || next === version) {
+      break;
+    }
+    version = next;
+  }
+
+  return version;
+}
+
+/**
+ * Moves an edit still waiting onto the version my last write just made. It was made on
+ * top of that write, so it stands on its version and not on the one before it.
+ */
+export function rebaseWaiting(
+  table: SyncTable,
+  rowId: string,
+  account: string | undefined,
+  from: number | null,
+  to: number,
+): void {
+  const queue = readQueue();
+  let moved = false;
+
+  const next = queue.map((queued) => {
+    if (
+      queued.table === table &&
+      queued.rowId === rowId &&
+      queued.owner === account &&
+      queued.base === from &&
+      !queued.conflict
+    ) {
+      moved = true;
+      return { ...queued, base: to };
+    }
+    return queued;
+  });
+
+  if (moved) {
+    writeQueue(next);
+  }
 }
 
 /** A version on a row read from the server, when the server has them. */
-export function versionOf(row: object): number | undefined {
+export function versionOf(row: object): number | null {
   const value = (row as { version?: unknown }).version;
-  return typeof value === 'number' ? value : undefined;
+  return typeof value === 'number' ? value : null;
 }
 
 export function clearQueue(): void {

@@ -1,10 +1,7 @@
-import { useMemo } from "react";
+import { useMemo } from 'react';
 
-import {
-  TOAST_COLLAPSE_OFFSET,
-  TOAST_COLLAPSE_SCALE_STEP,
-} from "../toast.constants";
-import type { IToastGeometry, IToastLayout } from "../Toast.types";
+import { TOAST_COLLAPSE_OFFSET, TOAST_COLLAPSE_SCALE_STEP } from '../toast.constants';
+import type { IToastGeometry, IToastLayout } from '../Toast.types';
 
 function useToastLayout({
   toastId,
@@ -18,7 +15,7 @@ function useToastLayout({
   gap,
   visibleToasts,
 }: IToastLayout): IToastGeometry {
-  const isBottom = position === "bottom";
+  const isBottom = position === 'bottom';
   const dir = isBottom ? -1 : 1;
 
   // The row measures itself a render before the parent's height map catches up,
@@ -36,17 +33,13 @@ function useToastLayout({
   }, [toasts, index, heightMap, measured]);
 
   const layoutExpanded = expanded || expandByDefault;
-  const magnitude = layoutExpanded
-    ? heightsBefore + index * gap
-    : index * TOAST_COLLAPSE_OFFSET;
+  const magnitude = layoutExpanded ? heightsBefore + index * gap : index * TOAST_COLLAPSE_OFFSET;
 
   return {
     isBottom,
     dir,
     targetY: dir * magnitude,
-    targetScale: layoutExpanded
-      ? 1
-      : Math.max(0.8, 1 - index * TOAST_COLLAPSE_SCALE_STEP),
+    targetScale: layoutExpanded ? 1 : Math.max(0.8, 1 - index * TOAST_COLLAPSE_SCALE_STEP),
     targetOpacity: index < visibleToasts ? 1 : 0,
     enterDistance: (measured || 56) + 16,
     measured: measured > 0,

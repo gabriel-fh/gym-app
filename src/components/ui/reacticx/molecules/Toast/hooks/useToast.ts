@@ -1,10 +1,5 @@
-import { toast, toastEmitter } from "../toast.store";
-import type {
-  IToastLegacyOptions,
-  TCreateInput,
-  TToastContent,
-  TToastId,
-} from "../Toast.types";
+import { toast, toastEmitter } from '../toast.store';
+import type { IToastLegacyOptions, TCreateInput, TToastContent, TToastId } from '../Toast.types';
 
 type TToastApi = typeof toast & {
   show: (content: TToastContent, options?: IToastLegacyOptions) => TToastId;
@@ -20,9 +15,7 @@ function fromLegacyOptions(options?: IToastLegacyOptions): TCreateInput {
     style: backgroundColor ? [{ backgroundColor }, style] : style,
     onDismiss: onClose,
     onAutoClose: onClose,
-    action: action
-      ? { label: action.label, onPress: () => action.onPress() }
-      : undefined,
+    action: action ? { label: action.label, onPress: () => action.onPress() } : undefined,
   };
 }
 

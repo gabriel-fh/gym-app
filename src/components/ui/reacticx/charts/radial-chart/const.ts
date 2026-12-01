@@ -1,4 +1,4 @@
-import type { WithSpringConfig } from "react-native-reanimated";
+import type { WithSpringConfig } from 'react-native-reanimated';
 
 const SPRING_CONFIG: WithSpringConfig = {
   damping: 20,
@@ -10,17 +10,11 @@ const GROW_DURATION = 900;
 const MORPH_DURATION = 550;
 const STAGGER = 0.08;
 
-const BAR_COLORS = [
-  "#7C8394",
-  "#8F7BE8",
-  "#E0A343",
-  "#3FBF93",
-  "#4B90F0",
-] as const;
+const BAR_COLORS = ['#7C8394', '#8F7BE8', '#E0A343', '#3FBF93', '#4B90F0'] as const;
 
-const TRACK_COLOR = "#F2F2F4";
-const LABEL_COLOR = "#8A8A8E";
-const VALUE_COLOR = "#1C1C1E";
+const TRACK_COLOR = '#F2F2F4';
+const LABEL_COLOR = '#8A8A8E';
+const VALUE_COLOR = '#1C1C1E';
 
 const BAR_WIDTH = 11;
 const RING_GAP = 7;

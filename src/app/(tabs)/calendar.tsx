@@ -122,14 +122,14 @@ export default function CalendarScreen() {
           });
           sheet.current?.dismiss();
         }}
-        onWeight={(weightKg) => {
+        onWeight={(weightKg, shown) => {
           if (session && picked) {
-            queueWeight({ userId: session.user.id, date: picked, weightKg });
+            queueWeight({ userId: session.user.id, date: picked, weightKg, shown });
           }
         }}
-        onHabit={(habitId, count) => {
+        onHabit={(habitId, count, shown) => {
           if (session && picked) {
-            queueHabit({ userId: session.user.id, habitId, date: picked, count });
+            queueHabit({ userId: session.user.id, habitId, date: picked, count, shown });
           }
         }}
         onDismiss={() => setPicked(null)}

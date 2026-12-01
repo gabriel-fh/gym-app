@@ -62,13 +62,20 @@ export function queueHabit(input: {
   habitId: string;
   date: LocalDate;
   count: number;
+  /** The version of the count the edit was made on. */
+  shown: number | null;
 }): void {
-  enqueue('habit_logs', `${input.habitId}:${input.date}`, {
-    user_id: input.userId,
-    habit_id: input.habitId,
-    local_date: input.date,
-    count: input.count,
-  });
+  enqueue(
+    'habit_logs',
+    `${input.habitId}:${input.date}`,
+    {
+      user_id: input.userId,
+      habit_id: input.habitId,
+      local_date: input.date,
+      count: input.count,
+    },
+    input.shown,
+  );
 }
 
 /**
@@ -80,10 +87,13 @@ export function queueWeight(input: {
   userId: string;
   date: LocalDate;
   weightKg: number | null;
+  /** The version of the weighing the edit was made on. */
+  shown: number | null;
 }): void {
-  enqueue('body_metrics', input.date, {
-    user_id: input.userId,
-    local_date: input.date,
-    weight_kg: input.weightKg,
-  });
+  enqueue(
+    'body_metrics',
+    input.date,
+    { user_id: input.userId, local_date: input.date, weight_kg: input.weightKg },
+    input.shown,
+  );
 }

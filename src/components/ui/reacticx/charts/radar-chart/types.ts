@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 interface IRadarChartSeries {
   readonly name: string;
@@ -88,11 +88,7 @@ interface IRadarChartLabels {
 interface IRadarChartTooltip {
   children?: ReactNode;
   readonly colors?: readonly string[];
-  readonly format?: (
-    series: IRadarChartSeries,
-    value: number,
-    index: number,
-  ) => string;
+  readonly format?: (series: IRadarChartSeries, value: number, index: number) => string;
   readonly style?: StyleProp<ViewStyle>;
   readonly labelStyle?: StyleProp<TextStyle>;
   readonly nameStyle?: StyleProp<TextStyle>;

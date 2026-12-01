@@ -1,6 +1,6 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from 'react';
 
-import type { ISwitchContextValue, TSwitchContext } from "./types";
+import type { ISwitchContextValue, TSwitchContext } from './types';
 
 const SwitchContext = createContext<ISwitchContextValue | null>(null);
 

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 interface ISquircleView {
   readonly width?: number;
   readonly height?: number;

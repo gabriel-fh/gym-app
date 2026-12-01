@@ -6,12 +6,8 @@ import React, {
   useRef,
   useEffect,
   ReactNode,
-} from "react";
-import {
-  Pressable as RNPressable,
-  StyleSheet,
-  type ViewStyle,
-} from "react-native";
+} from 'react';
+import { Pressable as RNPressable, StyleSheet, type ViewStyle } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -19,20 +15,18 @@ import Animated, {
   withTiming,
   interpolate,
   useAnimatedProps,
-} from "react-native-reanimated";
-import { BlurView } from "expo-blur";
-import * as Haptics from "expo-haptics";
+} from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import type {
   PressableProviderProps,
   PressableContextType,
   PressableProps,
   AnimationConfig,
-} from "./types";
+} from './types';
 const AnimatedBlurView = Animated.createAnimatedComponent(BlurView);
 
-const PressableContext = createContext<PressableContextType | undefined>(
-  undefined,
-);
+const PressableContext = createContext<PressableContextType | undefined>(undefined);
 
 export const usePressableContext = (): PressableContextType => {
   const context = useContext(PressableContext);
@@ -78,11 +72,7 @@ export const PressableProvider = React.memo<PressableProviderProps>(
       ],
     );
 
-    return (
-      <PressableContext.Provider value={contextValue}>
-        {children}
-      </PressableContext.Provider>
-    );
+    return <PressableContext.Provider value={contextValue}>{children}</PressableContext.Provider>;
   },
 );
 
@@ -106,7 +96,7 @@ export const Pressable = React.memo<PressableProps>(
     testID,
     accessibilityLabel,
     accessibilityHint,
-    accessibilityRole = "button",
+    accessibilityRole = 'button',
     hitSlop,
   }) => {
     const context = usePressableContext();
@@ -150,7 +140,7 @@ export const Pressable = React.memo<PressableProps>(
     const finalFeedback = useMemo(
       () => ({
         haptic: false,
-        hapticType: "light" as const,
+        hapticType: 'light' as const,
         sound: false,
         ...context.defaultFeedback,
         ...feedback,
@@ -162,7 +152,7 @@ export const Pressable = React.memo<PressableProps>(
       () => ({
         enabled: false,
         intensity: 10,
-        tint: "default" as const,
+        tint: 'default' as const,
         animateOnPress: false,
         pressedIntensity: 20,
         ...context.defaultBlur,
@@ -171,32 +161,31 @@ export const Pressable = React.memo<PressableProps>(
       [context.defaultBlur, blur],
     );
 
-    const finalLongPressDuration =
-      longPressDuration ?? context.defaultLongPressDuration ?? 500;
+    const finalLongPressDuration = longPressDuration ?? context.defaultLongPressDuration ?? 500;
     const animationsDisabled = disableAnimations || context.disableAnimations;
 
     const triggerHaptic = useCallback(() => {
       if (finalFeedback.haptic && !disabled) {
         switch (finalFeedback.hapticType) {
-          case "light":
+          case 'light':
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             break;
-          case "medium":
+          case 'medium':
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             break;
-          case "heavy":
+          case 'heavy':
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             break;
-          case "selection":
+          case 'selection':
             Haptics.selectionAsync();
             break;
-          case "success":
+          case 'success':
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             break;
-          case "warning":
+          case 'warning':
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             break;
-          case "error":
+          case 'error':
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             break;
         }
@@ -315,50 +304,21 @@ export const Pressable = React.memo<PressableProps>(
         return customAnimation(progress, isPressed);
       }
 
-      const activeAnimation = isLongPressed.value
-        ? finalLongPressAnimation
-        : finalPressAnimation;
-      const activeProgress = isLongPressed.value
-        ? longPressProgress.value
-        : progress.value;
+      const activeAnimation = isLongPressed.value ? finalLongPressAnimation : finalPressAnimation;
+      const activeProgress = isLongPressed.value ? longPressProgress.value : progress.value;
 
-      const scale = interpolate(
-        activeProgress,
-        [0, 1],
-        [1, activeAnimation.scale ?? 1],
-      );
+      const scale = interpolate(activeProgress, [0, 1], [1, activeAnimation.scale ?? 1]);
 
-      const rotate = interpolate(
-        activeProgress,
-        [0, 1],
-        [0, activeAnimation.rotate ?? 0],
-      );
+      const rotate = interpolate(activeProgress, [0, 1], [0, activeAnimation.rotate ?? 0]);
 
-      const opacity = interpolate(
-        activeProgress,
-        [0, 1],
-        [1, activeAnimation.opacity ?? 1],
-      );
+      const opacity = interpolate(activeProgress, [0, 1], [1, activeAnimation.opacity ?? 1]);
 
-      const translateX = interpolate(
-        activeProgress,
-        [0, 1],
-        [0, activeAnimation.translateX ?? 0],
-      );
+      const translateX = interpolate(activeProgress, [0, 1], [0, activeAnimation.translateX ?? 0]);
 
-      const translateY = interpolate(
-        activeProgress,
-        [0, 1],
-        [0, activeAnimation.translateY ?? 0],
-      );
+      const translateY = interpolate(activeProgress, [0, 1], [0, activeAnimation.translateY ?? 0]);
 
       return {
-        transform: [
-          { scale },
-          { rotate: `${rotate}deg` },
-          { translateX },
-          { translateY },
-        ],
+        transform: [{ scale }, { rotate: `${rotate}deg` }, { translateX }, { translateY }],
         opacity,
       } as any;
     }, [customAnimation, finalPressAnimation, finalLongPressAnimation]);
@@ -440,9 +400,7 @@ export const Pressable = React.memo<PressableProps>(
     }, [finalBlur]);
 
     const content = useMemo(
-      () => (
-        <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
-      ),
+      () => <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>,
       [style, animatedStyle, children],
     );
 
@@ -458,11 +416,11 @@ export const Pressable = React.memo<PressableProps>(
               styles.fill,
               borderRadiusStyle,
               {
-                overflow: "hidden",
+                overflow: 'hidden',
                 zIndex: 1,
               },
             ]}
-            pointerEvents={"none"}
+            pointerEvents={'none'}
           />
           {content}
         </>
@@ -489,5 +447,5 @@ export const Pressable = React.memo<PressableProps>(
 );
 
 const styles = StyleSheet.create({
-  fill: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
 });

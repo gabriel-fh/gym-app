@@ -12,26 +12,26 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 
 ## Decisões travadas
 
-| Item                            | Valor                                                              |
-| ------------------------------- | ------------------------------------------------------------------ |
-| applicationId produção          | `com.gabrielfh.gymapp`                                             |
-| applicationId desenvolvimento   | `com.gabrielfh.gymapp.dev`                                         |
-| Nome produção / desenvolvimento | Gym App / Gym App Dev                                              |
-| Scheme                          | `gymapp` / `gymappdev`                                             |
-| Projeto Supabase                | `zhmkabeapfjiltvdaecj`, `https://zhmkabeapfjiltvdaecj.supabase.co` |
-| Projeto EAS                     | `d06b8ad8-e4e3-4ff3-bcda-4989dfc72c17` (`@gabriel-fh/gym-app`)     |
-| Aparelho de desenvolvimento     | emulador `sdk_gphone16k_x86_64`, Android 17, API 37                |
-| Aparelho de validação final     | aparelho por USB, só no fim da etapa 2                             |
-| Push remoto por FCM             | fora. O alarme é notificação local                                 |
-| Sentry                          | fora. Anotação de dor é dado de saúde (brief, seção 10)            |
-| Tipografia                      | Space Grotesk, embutida no binário pelo plugin `expo-font`         |
-| Família de ícones               | `MaterialCommunityIcons`, uma só no app inteiro                    |
-| Sessão do Supabase              | MMKV criptografado (AES-256), chave no `expo-secure-store`         |
-| Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`      |
-| Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                   |
-| Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado        |
+| Item                            | Valor                                                                |
+| ------------------------------- | -------------------------------------------------------------------- |
+| applicationId produção          | `com.gabrielfh.gymapp`                                               |
+| applicationId desenvolvimento   | `com.gabrielfh.gymapp.dev`                                           |
+| Nome produção / desenvolvimento | Gym App / Gym App Dev                                                |
+| Scheme                          | `gymapp` / `gymappdev`                                               |
+| Projeto Supabase                | `zhmkabeapfjiltvdaecj`, `https://zhmkabeapfjiltvdaecj.supabase.co`   |
+| Projeto EAS                     | `d06b8ad8-e4e3-4ff3-bcda-4989dfc72c17` (`@gabriel-fh/gym-app`)       |
+| Aparelho de desenvolvimento     | emulador `sdk_gphone16k_x86_64`, Android 17, API 37                  |
+| Aparelho de validação final     | aparelho por USB, só no fim da etapa 2                               |
+| Push remoto por FCM             | fora. O alarme é notificação local                                   |
+| Sentry                          | fora. Anotação de dor é dado de saúde (brief, seção 10)              |
+| Tipografia                      | Space Grotesk, embutida no binário pelo plugin `expo-font`           |
+| Família de ícones               | `MaterialCommunityIcons`, uma só no app inteiro                      |
+| Sessão do Supabase              | MMKV criptografado (AES-256), chave no `expo-secure-store`           |
+| Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`        |
+| Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                     |
+| Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado          |
 | Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano |
-| Assinatura do update            | fora: o EAS só assina update em plano pago                         |
+| Assinatura do update            | fora: o EAS só assina update em plano pago                           |
 
 ## Versões
 
@@ -109,9 +109,14 @@ avaliação e o item), e dois aparelhos podem escrever a mesma chave longe um do
 - Cada uma dessas linhas tem `version`, que só o servidor move: o gatilho `bump_version`
   soma 1 a cada mudança real, venha de onde vier, e ignora a versão que o cliente mandar.
   Uma escrita que não muda nada não move a versão.
-- O aparelho anota a versão de cada linha que lê e cada escrita leva a versão em que foi
-  feita (`base`), ou nulo quando o aparelho nunca viu linha para a chave. Duas edições da
-  mesma linha antes do envio ficam com a `base` da primeira.
+- Cada tela guarda a versão junto com o valor que mostra, e a edição leva a versão desse
+  valor (`base`), ou nulo quando a tela não tinha linha. Uma leitura que chega depois não
+  troca a versão de um valor que a tela já tinha. O aparelho anota os passos que ele mesmo
+  deu (gravou a versão 1 e o servidor respondeu 2): uma tela que ainda mostra a 1 está, na
+  verdade, sobre a 2, e a edição sai sobre ela. Versão feita por outro aparelho nunca entra
+  nessa conta.
+- Duas edições da mesma linha antes do envio ficam com a `base` da primeira. Uma edição que
+  entra enquanto a anterior está a caminho passa para a versão que aquela gravou.
 - O envio é pela RPC `sync_keyed`, que trava a linha e responde por linha: `applied` (gravou,
   com a versão nova), `duplicate` (o servidor já tem exatamente esse valor, que é o caso de
   um reenvio depois de perder a resposta) ou `conflict` (o servidor mudou desde a `base`,
@@ -128,20 +133,24 @@ avaliação e o item), e dois aparelhos podem escrever a mesma chave longe um do
 Convivência e janela:
 
 - Enquanto a migração `20261202120000_keyed_versions.sql` não está aplicada, o servidor não
-  tem `sync_keyed` (resposta `PGRST202`) e o app volta ao upsert simples, como antes. As
-  leituras pedem todas as colunas, então funcionam com e sem `version`.
+  tem `sync_keyed` (resposta `PGRST202`) e o app volta ao upsert simples, como antes, e
+  pergunta de novo a cada 10 minutos, então a migração vale sem reabrir o app. As leituras
+  pedem todas as colunas, então funcionam com e sem `version`.
 - Depois da migração, um app antigo ainda faz upsert direto. A escrita dele grava sem
   checar versão, mas move a versão, então o próximo envio condicional de um app novo vê a
   mudança e vira conflito em vez de sobrescrever.
 - Logo depois da migração, uma linha lida antes dela não tem versão anotada, e a primeira
   edição dela pode virar conflito. É uma escolha a mais, não perda de dado.
-- Para fechar o caminho antigo, quando os dois aparelhos estiverem no app novo: revogar
-  `insert` e `update` diretos de `authenticated` nas três tabelas, deixando só a RPC. Até lá a
-  garantia vale para os apps novos.
+- Para fechar o caminho antigo, quando os dois aparelhos estiverem no app novo: trocar
+  `sync_keyed` para `security definer`, conferindo ali que hábito e fase são da conta, e só
+  então revogar `insert` e `update` diretos de `authenticated` nas três tabelas. Revogar antes
+  derruba a própria RPC, que hoje roda com as permissões de quem chama. Até lá a garantia vale
+  para os apps novos.
 
 As outras tabelas da fila têm UUID gerado no aparelho, então uma linha nasce em um aparelho
 só. Desfazer uma série é marca final (`set_logs.deleted_at`): o servidor a mantém mesmo
 que um reenvio antigo chegue sem ela.
+
 - O dia de treino é um `local_date` calculado no fuso do aparelho, nunca derivado de UTC.
 - Programa é só leitura no app. Toda inserção de fase passa pelo contrato e por
   `import_program`.

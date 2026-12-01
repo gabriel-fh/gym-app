@@ -1,15 +1,11 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
-type TSwitchSize = "sm" | "md" | "lg";
-type TSwitchTheme = "light" | "dark";
+type TSwitchSize = 'sm' | 'md' | 'lg';
+type TSwitchTheme = 'light' | 'dark';
 type TSwitchContext =
-  | "Switch.Track"
-  | "Switch.Thumb"
-  | "Switch.Content"
-  | "Switch.Label"
-  | "Switch.Description";
+  'Switch.Track' | 'Switch.Thumb' | 'Switch.Content' | 'Switch.Label' | 'Switch.Description';
 
 interface ISwitchPalette {
   trackOff: string;

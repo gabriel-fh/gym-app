@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 interface IBarChartPoint {
   readonly label: string;

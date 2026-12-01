@@ -1,81 +1,73 @@
-import { Animated } from "react-native";
-import React from "react";
-import { HEADER_HEIGHT, IMG_HEADER_HEIGHT } from "../constants";
-import { useAnimateScrollView } from "../hooks/useAnimatedScrollView";
-import { AnimatedHeader } from "./AnimatedHeader";
-import AnimatedNavbar from "./AnimatedNavBar";
+import { Animated } from 'react-native';
+import React from 'react';
+import { HEADER_HEIGHT, IMG_HEADER_HEIGHT } from '../constants';
+import { useAnimateScrollView } from '../hooks/useAnimatedScrollView';
+import { AnimatedHeader } from './AnimatedHeader';
+import AnimatedNavbar from './AnimatedNavBar';
 
-import type { AnimatedScrollViewProps } from "../types/index";
+import type { AnimatedScrollViewProps } from '../types/index';
 
-export const AnimatedScrollView: React.FC<AnimatedScrollViewProps> = (
-  {
-      TopNavBarComponent,
-      HeaderNavbarComponent,
-      HeaderComponent,
-      headerMaxHeight,
-      topBarHeight,
-      topBarElevation,
-      headerImage,
-      disableScale,
-      children,
-      imageStyle,
-      renderHeaderComponent,
-      OverlayHeaderContent,
-      renderOveralComponent,
-      renderTopNavBarComponent,
-      renderToHardwareTextureAndroid,
-      renderHeaderNavBarComponent,
-    ...props
-  }: AnimatedScrollViewProps,
-) => {
-    const imageHeight = headerMaxHeight || IMG_HEADER_HEIGHT;
-    const headerNavHeight = topBarHeight || HEADER_HEIGHT;
-    const headerElevation = topBarElevation || 0;
-    const [scroll, onScroll, scale, translateYDown, translateYUp] =
-      useAnimateScrollView(imageHeight, disableScale);
+export const AnimatedScrollView: React.FC<AnimatedScrollViewProps> = ({
+  TopNavBarComponent,
+  HeaderNavbarComponent,
+  HeaderComponent,
+  headerMaxHeight,
+  topBarHeight,
+  topBarElevation,
+  headerImage,
+  disableScale,
+  children,
+  imageStyle,
+  renderHeaderComponent,
+  OverlayHeaderContent,
+  renderOveralComponent,
+  renderTopNavBarComponent,
+  renderToHardwareTextureAndroid,
+  renderHeaderNavBarComponent,
+  ...props
+}: AnimatedScrollViewProps) => {
+  const imageHeight = headerMaxHeight || IMG_HEADER_HEIGHT;
+  const headerNavHeight = topBarHeight || HEADER_HEIGHT;
+  const headerElevation = topBarElevation || 0;
+  const [scroll, onScroll, scale, translateYDown, translateYUp] = useAnimateScrollView(
+    imageHeight,
+    disableScale,
+  );
 
-    return (
-      <>
-        <Animated.ScrollView
-          scrollEnabled={true}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          {...props}
-        >
-          <AnimatedHeader
-            HeaderComponent={
-              renderHeaderComponent ? renderHeaderComponent!() : HeaderComponent
-            }
-            headerImage={headerImage}
-            imageStyle={imageStyle}
-            imageHeight={imageHeight}
-            translateYDown={translateYDown}
-            translateYUp={translateYUp}
-            scale={scale}
-            OverlayHeaderContent={
-              renderOveralComponent
-                ? renderOveralComponent!()
-                : OverlayHeaderContent
-            }
-          />
-          {children}
-        </Animated.ScrollView>
-        <AnimatedNavbar
-          headerElevation={headerElevation}
-          headerHeight={headerNavHeight}
-          scroll={scroll}
+  return (
+    <>
+      <Animated.ScrollView
+        scrollEnabled={true}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        {...props}
+      >
+        <AnimatedHeader
+          HeaderComponent={renderHeaderComponent ? renderHeaderComponent!() : HeaderComponent}
+          headerImage={headerImage}
+          imageStyle={imageStyle}
           imageHeight={imageHeight}
-          OverflowHeaderComponent={
-            renderHeaderNavBarComponent
-              ? renderHeaderNavBarComponent!()
-              : HeaderNavbarComponent
-          }
-          TopNavbarComponent={
-            renderTopNavBarComponent
-              ? renderTopNavBarComponent()
-              : TopNavBarComponent
+          translateYDown={translateYDown}
+          translateYUp={translateYUp}
+          scale={scale}
+          OverlayHeaderContent={
+            renderOveralComponent ? renderOveralComponent!() : OverlayHeaderContent
           }
         />
-      </>
-    );
+        {children}
+      </Animated.ScrollView>
+      <AnimatedNavbar
+        headerElevation={headerElevation}
+        headerHeight={headerNavHeight}
+        scroll={scroll}
+        imageHeight={imageHeight}
+        OverflowHeaderComponent={
+          renderHeaderNavBarComponent ? renderHeaderNavBarComponent!() : HeaderNavbarComponent
+        }
+        TopNavbarComponent={
+          renderTopNavBarComponent ? renderTopNavBarComponent() : TopNavBarComponent
+        }
+      />
+    </>
+  );
 };

@@ -24,7 +24,7 @@ const COMMIT_RATIO = 0.65;
  * travel, easing off the whole way.
  */
 function rubberBand(overflow: number, dim: number) {
-  "worklet";
+  'worklet';
   if (!(overflow > 0) || !(dim > 0)) return 0;
   return (1 - 1 / ((overflow * 0.55) / dim + 1)) * dim;
 }
@@ -37,7 +37,7 @@ function rubberBand(overflow: number, dim: number) {
  * fully open it rubber-bands so there is always something pushing back.
  */
 function shapeSwipe(raw: number, limit: number, rowWidth: number) {
-  "worklet";
+  'worklet';
   if (!raw) return 0;
 
   const sign = raw < 0 ? -1 : 1;
@@ -60,7 +60,7 @@ function shapeSwipe(raw: number, limit: number, rowWidth: number) {
 
 /** Resistance applied when dragging away from the action side. */
 function shapeCounterSwipe(raw: number, rowWidth: number) {
-  "worklet";
+  'worklet';
   if (!raw) return 0;
   const sign = raw < 0 ? -1 : 1;
   const abs = raw < 0 ? -raw : raw;
@@ -69,9 +69,9 @@ function shapeCounterSwipe(raw: number, rowWidth: number) {
 }
 
 /** Signed reveal width for a side, clamped to the row. Never returns NaN. */
-function getRevealed(dragX: number, side: "left" | "right", rowWidth: number) {
-  "worklet";
-  const raw = side === "left" ? -dragX : dragX;
+function getRevealed(dragX: number, side: 'left' | 'right', rowWidth: number) {
+  'worklet';
+  const raw = side === 'left' ? -dragX : dragX;
   if (!(raw > 0)) return 0;
   const max = rowWidth > 0 ? rowWidth : 0;
   return raw < max ? raw : max;
@@ -92,10 +92,7 @@ function getCommitWidth(
   offset = COMMIT_OFFSET,
 ) {
   const width = rowWidth > 0 ? rowWidth : 0;
-  return Math.max(
-    revealWidth + COMMIT_OVERSHOOT,
-    Math.min(width * ratio, revealWidth + offset),
-  );
+  return Math.max(revealWidth + COMMIT_OVERSHOOT, Math.min(width * ratio, revealWidth + offset));
 }
 
 export {

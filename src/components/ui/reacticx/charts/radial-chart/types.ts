@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import type { StyleProp, TextStyle, ViewStyle } from "react-native";
-import type { SharedValue } from "react-native-reanimated";
+import type { ReactNode } from 'react';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 
 interface IRadialChartPoint {
   readonly label: string;
@@ -20,7 +20,7 @@ interface IRadialChartBand {
   readonly width: number;
 }
 
-type TRadialChartVariant = "circle" | "semicircle";
+type TRadialChartVariant = 'circle' | 'semicircle';
 
 interface IRadialChartContext {
   readonly data: readonly IRadialChartPoint[];
@@ -68,7 +68,7 @@ interface IRadialChartTracks {
   readonly color?: string | readonly string[];
   readonly opacity?: number;
   readonly width?: number;
-  readonly cap?: "round" | "butt" | "square";
+  readonly cap?: 'round' | 'butt' | 'square';
 }
 
 interface IRadialChartBars {
@@ -76,7 +76,7 @@ interface IRadialChartBars {
   readonly activeColor?: string;
   readonly inactiveOpacity?: number;
   readonly width?: number;
-  readonly cap?: "round" | "butt" | "square";
+  readonly cap?: 'round' | 'butt' | 'square';
 }
 
 interface IRadialChartLabel {
@@ -94,7 +94,7 @@ interface IRadialChartLegend {
   readonly colors?: readonly string[];
   readonly format?: (point: IRadialChartPoint, index: number) => string;
   readonly formatValue?: (point: IRadialChartPoint, index: number) => string;
-  readonly direction?: "row" | "column";
+  readonly direction?: 'row' | 'column';
   readonly style?: StyleProp<ViewStyle>;
   readonly itemStyle?: StyleProp<ViewStyle>;
   readonly labelStyle?: StyleProp<TextStyle>;

@@ -1,5 +1,5 @@
-import type { ViewStyle } from "react-native";
-import type { ReactNode } from "react";
+import type { ViewStyle } from 'react-native';
+import type { ReactNode } from 'react';
 
 interface IShimmerEffect {
   readonly isLoading?: boolean;
@@ -10,7 +10,7 @@ interface IShimmerEffect {
    */
   readonly className?: string;
   readonly style?: ViewStyle;
-  readonly variant?: "shimmer" | "pulse";
+  readonly variant?: 'shimmer' | 'pulse';
   readonly direction?: ShimmerDirection;
   readonly preset?: ShimmerPreset;
   readonly opacity?: number;
@@ -24,27 +24,17 @@ interface IShimmerGroup {
   readonly shimmerColors?: string[];
   readonly duration?: number;
   readonly direction?: ShimmerDirection;
-  readonly variant?: "shimmer" | "pulse";
+  readonly variant?: 'shimmer' | 'pulse';
   readonly opacity?: number;
 }
 
-type ShimmerDirection =
-  | "leftToRight"
-  | "rightToLeft"
-  | "topToBottom"
-  | "bottomToTop";
+type ShimmerDirection = 'leftToRight' | 'rightToLeft' | 'topToBottom' | 'bottomToTop';
 
-type ShimmerPreset = "dark" | "light" | "twitter" | "neutral" | "custom";
+type ShimmerPreset = 'dark' | 'light' | 'twitter' | 'neutral' | 'custom';
 
 interface IShimmerColorTheme {
   colors: string[];
   readonly backgroundColor?: string;
 }
 
-export type {
-  IShimmerEffect,
-  IShimmerGroup,
-  ShimmerDirection,
-  ShimmerPreset,
-  IShimmerColorTheme,
-};
+export type { IShimmerEffect, IShimmerGroup, ShimmerDirection, ShimmerPreset, IShimmerColorTheme };
