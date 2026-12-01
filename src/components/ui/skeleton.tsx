@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import { View, type DimensionValue, type ViewStyle } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, View, type DimensionValue, type ViewStyle } from 'react-native';
 
 import { ShimmerEffect } from '@/components/ui/reacticx/molecules/Shimmer/Shimmer';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
@@ -23,7 +23,7 @@ type Props = {
  */
 export function Skeleton({ width = '100%', height, radius = 8, tone = 'surface' }: Props) {
   const colors = useThemeColors();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
   const base = tone === 'surface' ? colors.surface : colors.surfaceMuted;
   const sheen = tone === 'surface' ? colors.surfaceMuted : colors.border;
 
@@ -43,8 +43,15 @@ export function Skeleton({ width = '100%', height, radius = 8, tone = 'surface' 
   );
 }
 
-/** A whole loading layout, announced once to a screen reader instead of bone by bone. */
+/**
+ * A whole loading layout, one element to a screen reader instead of bone by bone. Its
+ * appearing is announced once, since the focus often stays on the tab that opened it.
+ */
 export function SkeletonScreen({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(strings.common.loading);
+  }, []);
+
   return (
     <View
       accessible

@@ -121,13 +121,14 @@ export default function MovementScreen() {
     return (
       <View className="flex-1 bg-background px-5" style={{ paddingTop: insets.top + 6 }}>
         {back}
-        {movement.isError ? (
-          <Muted className="pt-6">{strings.movement.missing}</Muted>
-        ) : movement.isLoading ? (
+        {/* Either source may still bring the movement: the plan knows it from the workout. */}
+        {movement.isLoading || (workout && plan.isLoading) ? (
           <View className="pt-6">
             <MovementSkeleton headerHeight={HEADER_IMAGE_HEIGHT * 0.7} />
           </View>
-        ) : null}
+        ) : (
+          <Muted className="pt-6">{strings.movement.missing}</Muted>
+        )}
       </View>
     );
   }
@@ -176,7 +177,12 @@ export default function MovementScreen() {
                   {rest ? <Fact label={strings.movement.rest} value={formatClock(rest)} /> : null}
                 </View>
               ) : null}
-              {equipment ? <Fact label={strings.movement.equipment} value={equipment} /> : null}
+              {/* In a row like the two above: a flex-1 card alone in a column can collapse. */}
+              {equipment ? (
+                <View className="flex-row">
+                  <Fact label={strings.movement.equipment} value={equipment} />
+                </View>
+              ) : null}
             </View>
           ) : null}
 

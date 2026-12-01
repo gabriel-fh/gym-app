@@ -1,8 +1,8 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { useThemeColors } from '@/theme';
 
 import { useExerciseImage } from './exercise-image';
@@ -36,7 +36,7 @@ export function MovementMedia({
   label,
 }: Props) {
   const colors = useThemeColors();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
   const animation = useExerciseImage(animationPath);
   const still = useExerciseImage(imagePath, imageUrl);
 
