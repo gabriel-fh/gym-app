@@ -163,13 +163,10 @@ export default function ExerciseScreen() {
       addedLoadKg: load > 0 ? load : null,
     });
 
-    // The last set asked for closes the exercise: back to the list, where the rest goes on.
+    // The last set asked for closes the exercise: back to the list, where the rest goes on,
+    // even when the exercise was opened from a rest notification on top of another screen.
     if (closing) {
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/session');
-      }
+      router.dismissTo('/session');
     }
   };
 
@@ -513,7 +510,15 @@ export default function ExerciseScreen() {
             />
 
             <Button
-              label={planDone ? strings.session.extraSet : strings.session.logSet}
+              label={
+                !planDone
+                  ? strings.session.logSet
+                  : !exercise.perSide
+                    ? strings.session.extraSet
+                    : upcoming.side === 'right'
+                      ? strings.session.extraSetRight
+                      : strings.session.extraSetLeft
+              }
               icon={planDone ? 'plus' : 'check-bold'}
               variant={planDone ? 'secondary' : undefined}
               onPress={log}
