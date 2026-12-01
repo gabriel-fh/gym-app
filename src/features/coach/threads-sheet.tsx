@@ -18,7 +18,13 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius } from '@/theme/tokens';
 
-import { currentThread, openThread, startNewThread, useCurrentThread } from './current-thread';
+import {
+  confirmThread,
+  currentThread,
+  openThread,
+  startNewThread,
+  useCurrentThread,
+} from './current-thread';
 import { deleteCoachThread, useCoachThreads, type CoachThread } from './use-coach';
 
 function when(at: string): string {
@@ -106,6 +112,7 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
           setFailed(false);
           deleteCoachThread(thread.id)
             .then(() => {
+              confirmThread(thread.id);
               // Read now, not when the delete was asked: another may have opened meanwhile.
               if (thread.id === currentThread()) {
                 startNewThread();

@@ -32,6 +32,11 @@ export function isNewThread(threadId: string): boolean {
   return fresh.has(threadId);
 }
 
+/** Made on the server, or deleted there: no later send may create it again. */
+export function confirmThread(threadId: string) {
+  fresh.delete(threadId);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {

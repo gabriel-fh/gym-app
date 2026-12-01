@@ -34,12 +34,13 @@ describe('coach conversations', () => {
 
   it('tells what a repeated send has come to', () => {
     const now = Date.parse('2026-12-01T12:00:00Z');
-    const at = (ms: number) => ({ createdAt: new Date(now - ms).toISOString() });
+    const at = (ms: number, same = true) => ({ createdAt: new Date(now - ms).toISOString(), same });
 
     expect(sendState(null, false, now)).toBe('new');
     expect(sendState(at(1000), true, now)).toBe('answered');
     expect(sendState(at(1000), false, now)).toBe('running');
     expect(sendState(at(ABANDONED_MS + 1000), false, now)).toBe('abandoned');
     expect(sendState(at(ABANDONED_MS + 1000), true, now)).toBe('answered');
+    expect(sendState(at(1000, false), true, now)).toBe('mismatch');
   });
 });

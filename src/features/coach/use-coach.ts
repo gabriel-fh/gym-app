@@ -7,6 +7,8 @@ export type CoachMessage = {
   role: 'user' | 'assistant';
   content: string;
   at: string;
+  /** On an answer, the question it answers. */
+  replyTo: string | null;
 };
 
 export type CoachThread = {
@@ -41,7 +43,7 @@ export function useCoach(userId: string | undefined, threadId: string) {
     queryFn: async ({ pageParam }): Promise<CoachMessage[]> => {
       let read = supabase
         .from('coach_messages')
-        .select('id, role, content, created_at')
+        .select('id, role, content, created_at, reply_to')
         .eq('thread_id', threadId)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
@@ -63,6 +65,7 @@ export function useCoach(userId: string | undefined, threadId: string) {
         role: row.role,
         content: row.content,
         at: row.created_at,
+        replyTo: row.reply_to,
       }));
     },
     getNextPageParam: (last): Cursor | undefined => {

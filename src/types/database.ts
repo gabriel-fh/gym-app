@@ -215,6 +215,7 @@ export type Database = {
       };
       coach_messages: {
         Row: {
+          attempt: string | null;
           content: string;
           created_at: string;
           id: string;
@@ -226,6 +227,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          attempt?: string | null;
           content: string;
           created_at?: string;
           id: string;
@@ -236,6 +238,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          attempt?: string | null;
           content?: string;
           created_at?: string;
           id?: string;
@@ -284,6 +287,22 @@ export type Database = {
           summary?: string | null;
           updated_at?: string;
           user_id?: string;
+        };
+        Relationships: [];
+      };
+      coach_thread_tombstones: {
+        Row: {
+          deleted_at: string;
+          id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          deleted_at?: string;
+          id: string;
+        };
+        Update: {
+          deleted_at?: string;
+          id?: string;
         };
         Relationships: [];
       };

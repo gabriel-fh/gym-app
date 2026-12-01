@@ -16,8 +16,14 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { MAX_QUESTION, askCoach } from '@/features/coach/ask';
-import { isNewThread, startNewThread, useCurrentThread } from '@/features/coach/current-thread';
+import {
+  confirmThread,
+  isNewThread,
+  startNewThread,
+  useCurrentThread,
+} from '@/features/coach/current-thread';
 import { ThreadsSheet } from '@/features/coach/threads-sheet';
+import { unstored, type Sent } from '@/features/coach/sent';
 import { useCoach, useCoachThreads } from '@/features/coach/use-coach';
 import { useDictation } from '@/features/coach/use-dictation';
 import { useReading } from '@/features/coach/use-reading';
@@ -87,16 +93,11 @@ export default function CoachScreen() {
   const retry = useRef<{ question: string; threadId: string; sendId: string } | null>(null);
 
   const [text, setText] = useState('');
-  // The question on its way and the answer as it arrives, shown at once and only where
-  // they were asked. The stored turns take their place once the question's id is there.
-  const [pending, setPending] = useState<{
-    question: string;
-    sendId: string;
-    threadId: string;
-    userId: string | undefined;
-  } | null>(null);
-  const [answer, setAnswer] = useState('');
-  const [asking, setAsking] = useState(false);
+  // Questions sent and answers as they arrive, shown at once and only where they were
+  // asked. Each turn gives way to its stored copy when that one is read, not before.
+  const [sent, setSent] = useState<Sent[]>([]);
+  const [askingId, setAsking] = useState<string | null>(null);
+  const asking = askingId !== null;
   const [failure, setFailure] = useState<{ text: string; threadId: string } | null>(null);
 
   const dictation = useDictation({ write: setText });
@@ -140,31 +141,51 @@ export default function CoachScreen() {
         : randomUUID();
     retry.current = { question, threadId: asked, sendId };
 
+    const entry: Sent = { question, sendId, threadId: asked, userId, answer: '' };
+    const stored = messages;
+
     setText('');
-    setPending({ question, sendId, threadId: asked, userId });
+    setSent((current) => [
+      // What is already stored here is dropped; the rest stays until it is.
+      ...current.filter((other) => {
+        if (other.sendId === sendId) {
+          return false;
+        }
+        if (other.threadId !== asked || other.userId !== userId) {
+          return true;
+        }
+        const left = unstored(other, stored);
+        return left.question || left.answer;
+      }),
+      entry,
+    ]);
     setFailure(null);
-    setAnswer('');
-    setAsking(true);
+    setAsking(sendId);
 
     try {
       await askCoach(
         question,
         { threadId: asked, sendId, newThread: isNewThread(asked) },
-        (chunk) => setAnswer((current) => current + chunk),
+        (chunk) =>
+          setSent((current) =>
+            current.map((other) =>
+              other.sendId === sendId ? { ...other, answer: other.answer + chunk } : other,
+            ),
+          ),
       );
       retry.current = null;
+      confirmThread(asked);
     } catch (error) {
       setFailure({
         text: error instanceof Error ? error.message : strings.coach.failed,
         threadId: asked,
       });
-      setPending(null);
-      setAnswer('');
+      setSent((current) => current.filter((other) => other.sendId !== sendId));
       // A question that got no answer comes back to the field, unless something new was
       // typed meanwhile.
       setText((current) => (current.trim() ? current : question));
     } finally {
-      setAsking(false);
+      setAsking(null);
       // A failed read leaves what was shown in place until a later one brings the turns.
       await Promise.all([
         client.invalidateQueries({ queryKey: ['coach', userId, asked] }),
@@ -173,9 +194,13 @@ export default function CoachScreen() {
     }
   };
 
-  const here = pending !== null && pending.threadId === threadId && pending.userId === userId;
-  const arrived = here && messages.some((message) => message.id === pending.sendId);
-  const provisional = here && !arrived;
+  const shown = sent
+    .filter((entry) => entry.threadId === threadId && entry.userId === userId)
+    .map((entry) => ({ entry, left: unstored(entry, messages) }))
+    .filter(({ entry, left }) => left.question || (left.answer && entry.answer));
+  const waiting = sent.find(
+    (entry) => entry.sendId === askingId && entry.threadId === threadId && entry.userId === userId,
+  );
   const failed = failure && failure.threadId === threadId ? failure.text : null;
 
   const field = (
@@ -253,7 +278,7 @@ export default function CoachScreen() {
     </View>
   );
 
-  const blank = messages.length === 0 && !provisional;
+  const blank = messages.length === 0 && shown.length === 0;
 
   const actions = (
     <View className="flex-row items-center gap-1">
@@ -339,9 +364,15 @@ export default function CoachScreen() {
           ))}
 
           {/* Until the stored turns arrive; once they do, they are the ones shown. */}
-          {provisional ? <Turn role="user" content={pending.question} /> : null}
-          {provisional && answer ? <Turn role="assistant" content={answer} /> : null}
-          {asking && here && !answer ? <Caption>{strings.coach.thinking}</Caption> : null}
+          {shown.map(({ entry, left }) => (
+            <View key={entry.sendId} className="gap-4">
+              {left.question ? <Turn role="user" content={entry.question} /> : null}
+              {left.answer && entry.answer ? (
+                <Turn role="assistant" content={entry.answer} />
+              ) : null}
+            </View>
+          ))}
+          {waiting && !waiting.answer ? <Caption>{strings.coach.thinking}</Caption> : null}
         </ScrollView>
       )}
 

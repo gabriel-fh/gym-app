@@ -15,7 +15,7 @@ import {
   settleUsage,
 } from '../_shared/claude.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
-import { idFrom, sendState, threadTitle } from '../_shared/threads.ts';
+import { ABANDONED_MS, idFrom, sendState, threadTitle } from '../_shared/threads.ts';
 
 /** Messages a day. A personal app with one user needs a ceiling, not a quota system. */
 const DAILY_LIMIT = 40;
@@ -126,8 +126,9 @@ Deno.serve(async (request) => {
       if (made.error) {
         // Made meanwhile by a second send, or the id is someone else's.
         const again = await db.from('coach_threads').select('id').eq('id', named).maybeSingle();
+        // Refused also for an id deleted before, which stays deleted.
         if (!again.data) {
-          return json({ error: 'conversa não encontrada' }, 404);
+          return json({ error: 'esta conversa foi apagada' }, 404);
         }
       }
     }
@@ -145,16 +146,35 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
 
+  // This request's hold on the send: what it stores and what it takes back carry it, so
+  // a second request for the same send never touches the first one's rows.
+  const attempt = crypto.randomUUID();
+
   const [question, reply] = await Promise.all([
-    db.from('coach_messages').select('created_at').eq('id', sendId).maybeSingle(),
+    db
+      .from('coach_messages')
+      .select('created_at, thread_id, content')
+      .eq('id', sendId)
+      .maybeSingle(),
     db.from('coach_messages').select('content').eq('reply_to', sendId).maybeSingle(),
   ]);
 
   const state = sendState(
-    question.data ? { createdAt: question.data.created_at } : null,
+    question.data
+      ? {
+          createdAt: question.data.created_at,
+          same:
+            question.data.content === message &&
+            (threadId === null || question.data.thread_id === threadId),
+        }
+      : null,
     Boolean(reply.data),
     Date.now(),
   );
+
+  if (state === 'mismatch') {
+    return json({ error: 'envio repetido com outro conteúdo' }, 409);
+  }
 
   if (state === 'answered') {
     // Answered and paid for already: the same words again, at no cost.
@@ -165,10 +185,6 @@ Deno.serve(async (request) => {
 
   if (state === 'running') {
     return json({ error: 'essa pergunta ainda está sendo respondida' }, 409);
-  }
-
-  if (state === 'abandoned') {
-    await admin.from('coach_messages').delete().eq('id', sendId).eq('user_id', user.id);
   }
 
   let anthropic;
@@ -186,6 +202,8 @@ Deno.serve(async (request) => {
           .from('coach_messages')
           .select('role, content')
           .eq('thread_id', threadId)
+          // A question taken over is already stored; it goes in once, as the new turn.
+          .neq('id', sendId)
           .order('created_at', { ascending: false })
           .limit(20)
       : Promise.resolve({ data: [] as { role: string; content: string }[] }),
@@ -195,28 +213,47 @@ Deno.serve(async (request) => {
     .reverse()
     .map((row) => ({ role: row.role as 'user' | 'assistant', content: row.content }));
 
-  // The question is stored before the booking, under the send id: a second request for
-  // the same send fails here instead of paying again, and a conversation deleted meanwhile
-  // is found out before anything is spent.
-  const claimed = await admin.from('coach_messages').insert({
-    id: sendId,
-    user_id: user.id,
-    role: 'user',
-    content: message,
-    ...(threadId ? { thread_id: threadId } : {}),
-  });
+  if (state === 'abandoned') {
+    // Taken over in one statement, and only while it is still old: of two requests that
+    // both found it abandoned, the second finds it fresh and is turned away.
+    const now = Date.now();
+    const taken = await admin
+      .from('coach_messages')
+      .update({ attempt, created_at: new Date(now).toISOString() })
+      .eq('id', sendId)
+      .eq('user_id', user.id)
+      .lt('created_at', new Date(now - ABANDONED_MS).toISOString())
+      .select('id');
 
-  if (claimed.error) {
-    return claimed.error.code === '23505'
-      ? json({ error: 'essa pergunta ainda está sendo respondida' }, 409)
-      : claimed.error.code === '23503'
-        ? json({ error: 'esta conversa foi apagada' }, 404)
-        : json({ error: 'não deu para guardar a pergunta' }, 500);
+    if (taken.error || (taken.data ?? []).length === 0) {
+      return json({ error: 'essa pergunta ainda está sendo respondida' }, 409);
+    }
+  } else {
+    // The question is stored before the booking, under the send id: a second request for
+    // the same send fails here instead of paying again, and a conversation deleted
+    // meanwhile is found out before anything is spent.
+    const claimed = await admin.from('coach_messages').insert({
+      id: sendId,
+      user_id: user.id,
+      role: 'user',
+      content: message,
+      attempt,
+      ...(threadId ? { thread_id: threadId } : {}),
+    });
+
+    if (claimed.error) {
+      return claimed.error.code === '23505'
+        ? json({ error: 'essa pergunta ainda está sendo respondida' }, 409)
+        : claimed.error.code === '23503'
+          ? json({ error: 'esta conversa foi apagada' }, 404)
+          : json({ error: 'não deu para guardar a pergunta' }, 500);
+    }
   }
 
   // A question that got no answer leaves the history as it was, so sending it again is
-  // a clean second try.
-  const takeBack = () => admin.from('coach_messages').delete().eq('id', sendId);
+  // a clean second try. Only while this request still holds it.
+  const takeBack = () =>
+    admin.from('coach_messages').delete().eq('id', sendId).eq('attempt', attempt);
 
   const booking = await bookCall(
     admin,

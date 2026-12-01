@@ -34,19 +34,24 @@ export function threadTitle(message: string): string {
  */
 export const ABANDONED_MS = 5 * 60_000;
 
-export type SendState = 'new' | 'answered' | 'running' | 'abandoned';
+export type SendState = 'new' | 'mismatch' | 'answered' | 'running' | 'abandoned';
 
 /**
  * What a send id has come to. A repeat of an answered send gets the stored answer, one
- * still answering is turned away, and one whose run died is taken again.
+ * still answering is turned away, and one whose run died is taken again. The id alone
+ * is not the send: one that comes back with other words or for another conversation is
+ * not a repeat, and gets nothing of the first.
  */
 export function sendState(
-  question: { createdAt: string } | null,
+  question: { createdAt: string; same: boolean } | null,
   answered: boolean,
   now: number,
 ): SendState {
   if (!question) {
     return 'new';
+  }
+  if (!question.same) {
+    return 'mismatch';
   }
   if (answered) {
     return 'answered';
