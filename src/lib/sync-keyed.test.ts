@@ -1,6 +1,6 @@
 import { appStorage, writeJson } from './storage';
 import { supabase } from './supabase';
-import { resetKeyedSupport, useSync } from './sync';
+import { useSync } from './sync';
 import {
   clearQueue,
   conflicts,
@@ -36,7 +36,6 @@ function keyed(answer: (row: Row, call: number) => Record<string, unknown>) {
 beforeEach(() => {
   from.mockReset();
   rpc.mockReset();
-  resetKeyedSupport();
   setQueueOwner('me');
   clearQueue();
   appStorage.remove('sync.steps');
@@ -246,9 +245,7 @@ describe('the rows kept by key and by version', () => {
     expect(sent[0][0]).toMatchObject({ base: null, force: true });
   });
 
-  it('goes back to plain upserts while the server has no versions, and asks again later', async () => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+  it('goes as plain upserts while the server has no versions, and asks every time', async () => {
     rpc.mockResolvedValue({
       data: null,
       error: { message: 'no function', code: 'PGRST202' },
@@ -264,22 +261,18 @@ describe('the rows kept by key and by version', () => {
 
     enqueue('body_metrics', '2026-12-01', { weight_kg: 80 }, null);
     await useSync.getState().flush();
+
+    expect(upserted).toHaveLength(1);
+
+    // The migration lands with the app open: the very next write goes by version, even
+    // one on a row this phone never saw.
+    const sent = keyed(() => ({ status: 'conflict', version: 3, server: { weight_kg: 79 } }));
     enqueue('body_metrics', '2026-12-02', { weight_kg: 81 }, null);
     await useSync.getState().flush();
 
-    expect(rpc).toHaveBeenCalledTimes(1);
-    expect(upserted).toHaveLength(2);
-
-    // The migration landed with the app open.
-    jest.setSystemTime(new Date('2026-12-01T10:11:00Z'));
-    const sent = keyed(() => ({ status: 'applied', version: 1 }));
-    enqueue('body_metrics', '2026-12-03', { weight_kg: 82 }, null);
-    await useSync.getState().flush();
-    jest.useRealTimers();
-
     expect(sent).toHaveLength(1);
-    expect(upserted).toHaveLength(2);
-    expect(readQueue()).toHaveLength(0);
+    expect(upserted).toHaveLength(1);
+    expect(conflicts()).toHaveLength(1);
   });
 
   it('leaves a row the answer does not name, to go again', async () => {

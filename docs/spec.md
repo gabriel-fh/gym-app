@@ -134,8 +134,8 @@ avaliação e o item), e dois aparelhos podem escrever a mesma chave longe um do
 Convivência e janela:
 
 - Enquanto a migração `20261202120000_keyed_versions.sql` não está aplicada, o servidor não
-  tem `sync_keyed` (resposta `PGRST202`) e o app volta ao upsert simples, como antes, e
-  pergunta de novo a cada 10 minutos, então a migração vale sem reabrir o app. Uma edição
+  tem `sync_keyed` (resposta `PGRST202`) e o app volta ao upsert simples, como antes. Ele
+  pergunta a cada envio, então a migração vale no envio seguinte, sem reabrir o app. Uma edição
   feita sobre uma versão lida nunca vai por upsert simples: se o servidor ainda disser que
   não tem a função, ela espera. As leituras pedem todas as colunas, então funcionam com e
   sem `version`.

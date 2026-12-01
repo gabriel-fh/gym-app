@@ -102,19 +102,16 @@ function upsert(table: SyncTable, operations: readonly SyncOperation[]): Promise
   ) as Promise<UpsertResult>;
 }
 
-/**
- * When the server last said it has no `sync_keyed`, which it does until the migration
- * that brings it lands. Until then the keyed rows go as plain upserts, as before; it is
- * asked again after a while, so the migration is picked up with the app still open.
- */
-let keyedMissingAt: number | null = null;
-
-const ASK_AGAIN_MS = 10 * 60 * 1000;
-
 /** PostgREST's answer for a function it does not have. */
 const NO_FUNCTION = 'PGRST202';
 
-/** Sends rows of one table, by version when the table is keyed and the server can. */
+/**
+ * Sends rows of one table, by version when the table is keyed and the server can. The
+ * server is asked every time: until the migration lands it has no `sync_keyed` and the
+ * rows go as plain upserts, as before, and the moment it lands every row goes by version.
+ * One more request per flush is the price; remembering the answer would let a write slip
+ * past a version that already exists.
+ */
 export async function write(
   table: SyncTable,
   operations: readonly SyncOperation[],
@@ -126,11 +123,6 @@ export async function write(
   // An edit made on a version it read can only go by version: the server that gave the
   // version has the function, and a plain upsert would overwrite whatever came after.
   const versioned = operations.some((operation) => typeof operation.base === 'number');
-  const recentlyMissing = keyedMissingAt !== null && Date.now() - keyedMissingAt < ASK_AGAIN_MS;
-
-  if (recentlyMissing && !versioned) {
-    return await upsert(table, operations);
-  }
 
   const result = (await Promise.resolve(
     supabase.rpc('sync_keyed', {
@@ -146,15 +138,12 @@ export async function write(
   )) as { data: unknown; error: UpsertResult['error']; status?: number };
 
   if (result.error?.code === NO_FUNCTION) {
-    keyedMissingAt = Date.now();
     // The function is there but the server has not caught up with it yet: wait for it.
     if (versioned) {
       return { error: { message: result.error.message, code: NO_FUNCTION }, status: 503 };
     }
     return await upsert(table, operations);
   }
-
-  keyedMissingAt = null;
 
   if (result.error) {
     return { error: result.error, status: result.status };
@@ -220,11 +209,6 @@ export function settle(
 
   acknowledge(revisionsOf(table, done));
   markConflicts(turnedDown);
-}
-
-/** For tests: forget that the server lacked `sync_keyed`. */
-export function resetKeyedSupport(): void {
-  keyedMissingAt = null;
 }
 
 function revisionsOf(table: SyncTable, operations: readonly SyncOperation[]) {

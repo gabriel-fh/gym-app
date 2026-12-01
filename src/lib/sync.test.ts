@@ -1,6 +1,6 @@
 import { appStorage, writeJson } from './storage';
 import { supabase } from './supabase';
-import { resetKeyedSupport, useSync } from './sync';
+import { useSync } from './sync';
 import { clearQueue, enqueue, failedCount, readQueue, setQueueOwner } from './sync-queue';
 
 jest.mock('./supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
@@ -25,7 +25,6 @@ beforeEach(() => {
     error: { message: 'no function', code: 'PGRST202' },
     status: 404,
   });
-  resetKeyedSupport();
   setQueueOwner('me');
   clearQueue();
   useSync.setState({ flushing: false, pending: 0, failed: 0, lastError: null });
