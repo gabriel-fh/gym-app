@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { resolveImagePaths, signExerciseImages } from '@/features/exercises/media';
+import { ownImagePaths } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
 import { entryOn, phaseForToday } from '@/features/phase/schedule';
 import {
@@ -22,7 +22,10 @@ type Program = Pick<
 export type PlannedExercise = {
   id: string;
   name: string;
-  imageUrl: string | null;
+  /** The picture's path in the bucket; the screen signs it when it draws it. */
+  imagePath?: string | null;
+  /** What plans saved by an older build hold instead of a path. */
+  imageUrl?: string | null;
   /** Already written the way the card shows it: "5 x 2" or "3 x 30 a 60 s". */
   prescription: string;
   /** The rest of that day's week. Absent from plans saved before it was kept. */
@@ -202,7 +205,7 @@ async function fetchPlan(): Promise<TodayPlan> {
     };
   }
 
-  const [schedule, overrides, workouts, sessions] = await Promise.all([
+  const [schedule, overrides, workouts, sessions, ownImages] = await Promise.all([
     supabase
       .from('program_schedule')
       .select('program_id, weekday, kind, title, notes, program_workout_id')
@@ -222,6 +225,7 @@ async function fetchPlan(): Promise<TodayPlan> {
       .select('program_id, local_date')
       .in('program_id', ids)
       .in('status', ['completed', 'partial']),
+    ownImagePaths(),
   ]);
 
   const failed = schedule.error ?? overrides.error ?? workouts.error ?? sessions.error;
@@ -262,14 +266,6 @@ async function fetchPlan(): Promise<TodayPlan> {
   if (overridesReadError) {
     throw overridesReadError;
   }
-  const paths = await resolveImagePaths(
-    rows.flatMap((row) =>
-      row.exercises ? [{ exerciseId: row.exercises.id, imagePath: row.exercises.image_path }] : [],
-    ),
-  );
-  const signed = await signExerciseImages(
-    rows.map((row) => (row.exercises ? (paths[row.exercises.id] ?? null) : null)),
-  );
 
   return {
     programs: programs ?? [],
@@ -287,10 +283,9 @@ async function fetchPlan(): Promise<TodayPlan> {
         .map((row) => ({
           id: row.id,
           name: row.exercises?.name ?? '',
-          imageUrl:
-            row.exercises && paths[row.exercises.id]
-              ? (signed[paths[row.exercises.id] as string] ?? null)
-              : null,
+          imagePath: row.exercises
+            ? (ownImages[row.exercises.id] ?? row.exercises.image_path)
+            : null,
           prescription: describe(row),
           target: {
             sets: row.sets,

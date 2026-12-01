@@ -145,9 +145,9 @@ export function editSet(
 export function setImage(
   draft: SessionDraft,
   exerciseId: string,
-  imageUrl: string | null,
+  imagePath: string | null,
 ): SessionDraft {
-  return replace(draft, exerciseId, (entry) => ({ ...entry, imageUrl }));
+  return replace(draft, exerciseId, (entry) => ({ ...entry, imagePath, imageUrl: null }));
 }
 
 export function writeNote(draft: SessionDraft, exerciseId: string, note: string): SessionDraft {

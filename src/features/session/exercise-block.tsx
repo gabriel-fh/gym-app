@@ -85,7 +85,12 @@ export function ExerciseBlock({
           onPress={onOpen}
           className="min-w-0 flex-1 flex-row items-center gap-3.5 active:opacity-70"
         >
-          <ExerciseThumb uri={exercise.imageUrl} label={exercise.name} size={58} />
+          <ExerciseThumb
+            path={exercise.imagePath}
+            uri={exercise.imageUrl}
+            label={exercise.name}
+            size={58}
+          />
 
           <View className="min-w-0 flex-1 gap-1.5">
             <Body numberOfLines={2} className={skipped ? 'text-text-muted' : ''}>

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
-import { resolveImagePaths, signExerciseImages } from './media';
+import { resolveImagePaths } from './media';
 
 export type Movement = {
   exerciseId: string;
@@ -11,9 +11,13 @@ export type Movement = {
   cues: string[];
   equipment: string[];
   videoUrl: string | null;
-  imageUrl: string | null;
-  // Both are absent from a movement an older build saved in the query cache.
-  animationUrl?: string | null;
+  // The paths are absent from a movement an older build saved in the query cache, which
+  // holds a signed URL instead.
+  imagePath?: string | null;
+  animationPath?: string | null;
+  /** The still is a photo I chose in place of the catalog's. */
+  ownImage?: boolean;
+  imageUrl?: string | null;
   /** Who drew or shot each picture, as their licences ask; none for a photo of mine. */
   credits?: { kind: 'animation' | 'image'; text: string; url: string | null }[];
   /** The base rest of the line; the plan holds the one of each week. */
@@ -67,7 +71,6 @@ export function useMovement(userId: string | undefined, lineId: string) {
       }
 
       const path = paths[exercise.id] ?? null;
-      const signed = await signExerciseImages([path, exercise.animation_path]);
       const mine = path !== exercise.image_path;
       const credits: NonNullable<Movement['credits']> = [];
 
@@ -94,8 +97,9 @@ export function useMovement(userId: string | undefined, lineId: string) {
         cues: exercise.cues,
         equipment: exercise.equipment,
         videoUrl: exercise.video_url,
-        imageUrl: path ? (signed[path] ?? null) : null,
-        animationUrl: exercise.animation_path ? (signed[exercise.animation_path] ?? null) : null,
+        imagePath: path,
+        animationPath: exercise.animation_path,
+        ownImage: Boolean(path) && mine,
         credits,
         restSeconds: line.data.rest_seconds,
         tempo: line.data.tempo,

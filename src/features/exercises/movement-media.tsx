@@ -1,36 +1,49 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { useThemeColors } from '@/theme';
 
-import { imageSource } from './media';
+import { useExerciseImage } from './exercise-image';
 
 type Props = {
-  animationUrl: string | null;
-  imageUrl: string | null;
+  animationPath?: string | null;
+  imagePath?: string | null;
+  /** A still saved as a URL by an older build. */
+  imageUrl?: string | null;
+  /** The still is a photo I chose, which goes before anything of the catalog's. */
+  ownImage?: boolean;
   height: number;
   label: string;
 };
 
 /**
- * The header of a movement. The animation shows the movement better than any still, so
- * it comes first; a file that does not load gives way to the still, and the still to the
- * drawn mark. With reduced motion on, the animation holds on its first position.
+ * The header of a movement. Of the catalog's pictures the animation goes first, because
+ * it shows the movement better than any still; a photo of mine goes before both. A file
+ * that does not load gives way to the next, and the last to the drawn mark. With reduced
+ * motion on, the animation holds on its first position.
  *
  * The animations are line drawings on white, so they sit whole on a white ground; the
- * stills are photographs and fill the frame.
+ * stills fill the frame.
  */
-export function MovementMedia({ animationUrl, imageUrl, height, label }: Props) {
+export function MovementMedia({
+  animationPath,
+  imagePath,
+  imageUrl,
+  ownImage = false,
+  height,
+  label,
+}: Props) {
   const colors = useThemeColors();
   const reduceMotion = useReducedMotion();
-  const [failed, setFailed] = useState<readonly string[]>([]);
+  const animation = useExerciseImage(animationPath);
+  const still = useExerciseImage(imagePath, imageUrl);
 
-  const animation = animationUrl && !failed.includes(animationUrl) ? animationUrl : null;
-  const still = imageUrl && !failed.includes(imageUrl) ? imageUrl : null;
-  const shown = animation ?? still;
+  const order = ownImage
+    ? [still && { image: still, drawing: false }, animation && { image: animation, drawing: true }]
+    : [animation && { image: animation, drawing: true }, still && { image: still, drawing: false }];
+  const shown = order.find((entry) => Boolean(entry)) || null;
 
   if (!shown) {
     return (
@@ -41,17 +54,20 @@ export function MovementMedia({ animationUrl, imageUrl, height, label }: Props) 
   }
 
   return (
-    <View style={{ height, backgroundColor: animation ? '#ffffff' : undefined }} className="w-full">
+    <View
+      style={{ height, backgroundColor: shown.drawing ? '#ffffff' : undefined }}
+      className="w-full"
+    >
       <Image
-        source={imageSource(shown)}
-        recyclingKey={shown}
+        source={shown.image.source}
+        recyclingKey={shown.image.source.cacheKey ?? shown.image.source.uri}
         accessibilityLabel={label}
         style={{ width: '100%', height }}
-        contentFit={animation ? 'contain' : 'cover'}
+        contentFit={shown.drawing ? 'contain' : 'cover'}
         cachePolicy="memory-disk"
         autoplay={!reduceMotion}
         transition={160}
-        onError={() => setFailed((list) => [...list, shown])}
+        onError={shown.image.onError}
       />
     </View>
   );

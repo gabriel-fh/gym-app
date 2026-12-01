@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
-import { imageSource } from '@/features/exercises/media';
+import { useExerciseImage } from '@/features/exercises/exercise-image';
 import { MovementMedia } from '@/features/exercises/movement-media';
 import { restShown } from '@/features/exercises/rest-shown';
 import { useMovement } from '@/features/exercises/use-movement';
@@ -69,8 +69,11 @@ export default function MovementScreen() {
 
   const data = movement.data;
   const name = data?.name ?? planned?.name ?? '';
-  const imageUrl = data?.imageUrl ?? planned?.imageUrl ?? null;
-  const animationUrl = data?.animationUrl ?? null;
+  // The catalog's answer is the fresher one; the plan's is there at once and offline.
+  const imagePath = data ? (data.imagePath ?? null) : (planned?.imagePath ?? null);
+  const imageUrl = imagePath ? null : (data?.imageUrl ?? planned?.imageUrl ?? null);
+  const animationPath = data?.animationPath ?? null;
+  const blur = useExerciseImage(imagePath, imageUrl);
   const credits = data?.credits ?? [];
   const rest = restShown({
     fromWorkout: Boolean(workout),
@@ -93,9 +96,9 @@ export default function MovementScreen() {
 
   const navBar = (
     <View style={{ height: navHeight }} className="overflow-hidden">
-      {imageUrl ? (
+      {blur ? (
         <Image
-          source={imageSource(imageUrl)}
+          source={blur.source}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           blurRadius={30}
@@ -136,8 +139,10 @@ export default function MovementScreen() {
         topBarHeight={navHeight}
         HeaderComponent={
           <MovementMedia
-            animationUrl={animationUrl}
+            animationPath={animationPath}
+            imagePath={imagePath}
             imageUrl={imageUrl}
+            ownImage={data?.ownImage}
             height={HEADER_IMAGE_HEIGHT}
             label={name}
           />

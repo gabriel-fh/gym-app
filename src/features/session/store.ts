@@ -246,7 +246,7 @@ type Actions = {
   /** Saves what I wrote about a movement, against the movement itself. */
   saveNote: (exerciseId: string, note: string) => void;
   /** The picture of a movement, replaced while the workout is open. */
-  changeImage: (exerciseId: string, imageUrl: string | null) => void;
+  changeImage: (exerciseId: string, imagePath: string | null) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
   /**
@@ -487,11 +487,11 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       await settle();
     },
 
-    changeImage: (exerciseId, imageUrl) => {
+    changeImage: (exerciseId, imagePath) => {
       const draft = get().draft;
       if (!draft) return;
 
-      commit(setImage(draft, exerciseId, imageUrl), false);
+      commit(setImage(draft, exerciseId, imagePath), false);
     },
 
     edit: (exerciseId, setId, change) => {

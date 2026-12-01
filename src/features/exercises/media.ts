@@ -5,14 +5,6 @@ export const EXERCISE_BUCKET = 'exercise-media';
 /** What a screen that refetches needs. */
 const SIGNED_URL_SECONDS = 60 * 60;
 
-/**
- * A session holds the URLs it was given for as long as the workout lasts, and it does
- * not refetch: it has to keep working in flight mode. An hour is not enough for a
- * workout that is interrupted and picked up later, and a dead URL means a black frame
- * where the movement should be.
- */
-export const SESSION_URL_SECONDS = 60 * 60 * 12;
-
 const SIGNED_PREFIX = `/storage/v1/object/sign/${EXERCISE_BUCKET}/`;
 
 /**
@@ -69,6 +61,16 @@ export async function signExerciseImages(
   }
 
   return Object.fromEntries(pairs);
+}
+
+/**
+ * The pictures I put in place of the catalog's, by movement. The policy shows each
+ * account only its own rows, so no list of movements is needed and the read can run
+ * beside the plan's rather than after it. A failed read leaves the catalog's pictures.
+ */
+export async function ownImagePaths(): Promise<Record<string, string>> {
+  const { data } = await supabase.from('exercise_images').select('exercise_id, image_path');
+  return Object.fromEntries((data ?? []).map((row) => [row.exercise_id, row.image_path]));
 }
 
 /**

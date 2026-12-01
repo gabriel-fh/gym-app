@@ -45,6 +45,9 @@ export const sessionExerciseSchema = z.object({
   programWorkoutExerciseId: z.string().nullable(),
   name: z.string(),
   cues: z.array(z.string()).default([]),
+  /** The picture's path in the bucket, signed when it is drawn. */
+  imagePath: z.string().nullable().default(null),
+  /** What a session saved by an older build holds instead of a path. */
   imageUrl: z.string().nullable().default(null),
   tracking: trackingSchema,
   perSide: z.boolean(),
