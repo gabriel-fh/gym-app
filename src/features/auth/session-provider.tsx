@@ -196,16 +196,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           await supabase.auth.signOut();
           forgetAccount(leaving);
-        } finally {
+        } catch (error) {
           resumeExerciseImages();
+          throw error;
         }
         // The disk cache keys pictures by path, my own photos included: the next account
-        // on this phone must not be shown them, even without signal. It is emptied now,
-        // and again once a write already under way for the old account has finished.
-        const empty = () =>
-          Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]).catch(() => undefined);
-        void empty();
-        void settled.then(empty);
+        // on this phone must not be shown them, even without signal. It is emptied once
+        // the old account's writes are done, and image work resumes only after that.
+        void settled
+          .then(() => Promise.all([Image.clearDiskCache(), Image.clearMemoryCache()]))
+          .catch(() => undefined)
+          .finally(resumeExerciseImages);
       },
     }),
     [session, profile, loading, loadProfile],

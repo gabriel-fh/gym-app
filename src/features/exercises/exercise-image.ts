@@ -1,5 +1,5 @@
 import { useNetInfo } from '@react-native-community/netinfo';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { EXERCISE_BUCKET, imageSource, signExerciseImages } from './media';
 
@@ -30,9 +30,28 @@ export function imageEpoch(): number {
   return epoch;
 }
 
+const pauseListeners = new Set<() => void>();
+
+function setPaused(value: boolean) {
+  paused = value;
+  pauseListeners.forEach((listener) => listener());
+}
+
 /** Whether image work may start now. */
 export function imagesPaused(): boolean {
   return paused;
+}
+
+function onPauseChange(listener: () => void) {
+  pauseListeners.add(listener);
+  return () => {
+    pauseListeners.delete(listener);
+  };
+}
+
+/** For screens that start image work: true again once leaving an account is over. */
+export function useImagesReady(): boolean {
+  return !useSyncExternalStore(onPauseChange, imagesPaused);
 }
 
 /** Image work that writes to the disk cache, so leaving the account can wait for it. */
@@ -49,12 +68,12 @@ function answerAll(waiting: Batch['waiting'], url: string | null) {
 /**
  * Called as the account is left: stops new image work, forgets every URL signed for it,
  * answers nothing to what was still waiting, and resolves once every download it started
- * has stopped writing, however long that takes. The disk is emptied after that too, so a
- * write that was already under way does not survive the leaving.
+ * has stopped writing. The disk is emptied then, and only after that does image work
+ * resume, so nothing of the next account is fetched before the emptying.
  */
 export function resetExerciseImages(): Promise<void> {
   epoch += 1;
-  paused = true;
+  setPaused(true);
   signed.clear();
 
   if (batch) {
@@ -68,7 +87,7 @@ export function resetExerciseImages(): Promise<void> {
 
 /** Lets image work start again, once the account is gone. */
 export function resumeExerciseImages() {
-  paused = false;
+  setPaused(false);
 }
 
 const base = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -155,7 +174,7 @@ export function forgetSignedUrls() {
   }
   batch = null;
   working.clear();
-  paused = false;
+  setPaused(false);
 }
 
 type Shown = {
@@ -201,7 +220,8 @@ export function useExerciseImage(
   const key = path ?? null;
   const [state, setState] = useState<ImageState>(() => fresh(key));
   const net = useNetInfo();
-  const online = net.isConnected === true && net.isInternetReachable !== false;
+  const ready = useImagesReady();
+  const online = ready && net.isConnected === true && net.isInternetReachable !== false;
   const [wasOnline, setWasOnline] = useState(online);
 
   // A new picture on the same frame starts over, decided while rendering so the old
@@ -235,7 +255,10 @@ export function useExerciseImage(
 
     void requestSignedUrl(key).then((url) => {
       if (live && url) {
-        setState((previous) => (sameAsked(previous, key, round) ? { ...previous, url } : previous));
+        // A valid URL wins over a failure answered meanwhile for the same round.
+        setState((previous) =>
+          sameAsked(previous, key, round) ? { ...previous, url, failed: false } : previous,
+        );
       }
     });
 
@@ -268,20 +291,20 @@ export function useExerciseImage(
     source: { uri: current.url ?? unsignedUrl(key), cacheKey: cacheKeyOfPath(key) },
     onError: () => {
       const asked = current.round;
+      // The URL that failed: a failure only counts while it is still the one shown.
+      const broken = current.url;
+      const stillBroken = (previous: ImageState) =>
+        sameAsked(previous, key, asked) && previous.url === broken;
 
       if (current.renewed) {
-        setState((previous) =>
-          sameAsked(previous, key, asked) ? { ...previous, failed: true } : previous,
-        );
+        setState((previous) => (stillBroken(previous) ? { ...previous, failed: true } : previous));
         return;
       }
 
-      setState((previous) =>
-        sameAsked(previous, key, asked) ? { ...previous, renewed: true } : previous,
-      );
+      setState((previous) => (stillBroken(previous) ? { ...previous, renewed: true } : previous));
       void requestSignedUrl(key, true).then((url) => {
         setState((previous) =>
-          !sameAsked(previous, key, asked)
+          !stillBroken(previous)
             ? previous
             : url
               ? { ...previous, url }

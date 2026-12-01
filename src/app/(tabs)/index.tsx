@@ -25,6 +25,7 @@ import {
 import { useSessionStore } from '@/features/session/store';
 import { parseSettings } from '@/features/settings/settings';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
+import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { ExerciseRow } from '@/features/today/exercise-row';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
@@ -143,11 +144,13 @@ export default function TodayScreen() {
     .map((exercise) => exercise.imagePath ?? '')
     .join(',');
 
+  const imagesReady = useImagesReady();
+
   useEffect(() => {
-    if (imagePaths && !offline) {
+    if (imagePaths && !offline && imagesReady) {
       prefetchExerciseImages(imagePaths.split(','));
     }
-  }, [imagePaths, offline]);
+  }, [imagePaths, offline, imagesReady]);
 
   // What each day of the week asked for and what came of it. A day outside the phase was
   // never owed, so it is not a missed one; a day trained is trained, whatever it asked.

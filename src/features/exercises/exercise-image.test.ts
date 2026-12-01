@@ -1,3 +1,5 @@
+import { act, renderHook } from '@testing-library/react-native';
+
 const mockSign = jest.fn();
 
 jest.mock('./media', () => ({
@@ -5,7 +7,9 @@ jest.mock('./media', () => ({
   signExerciseImages: (...args: unknown[]) => mockSign(...args),
 }));
 
-jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({}) }));
+jest.mock('@react-native-community/netinfo', () => ({
+  useNetInfo: () => ({ isConnected: true, isInternetReachable: true }),
+}));
 
 import {
   forgetSignedUrls,
@@ -14,6 +18,7 @@ import {
   resumeExerciseImages,
   signedUrlOf,
   trackImageWork,
+  useExerciseImage,
 } from './exercise-image';
 
 describe('signing exercise pictures', () => {
@@ -129,5 +134,57 @@ describe('signing exercise pictures', () => {
 
     await expect(result).resolves.toBeNull();
     expect(signedUrlOf('a')).toBeNull();
+  });
+});
+
+describe('showing an exercise picture', () => {
+  beforeEach(() => {
+    forgetSignedUrls();
+    mockSign.mockReset();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  function deferred() {
+    let answer: (urls: Record<string, string>) => void = () => undefined;
+    const promise = new Promise<Record<string, string>>((resolve) => (answer = resolve));
+    return { promise, answer };
+  }
+
+  it.each([
+    ['the failure answers first', true],
+    ['the signature answers first', false],
+  ])('keeps a valid signature over a failed renewal when %s', async (_, failureFirst) => {
+    const first = deferred();
+    const renewal = deferred();
+    mockSign.mockReturnValueOnce(first.promise).mockReturnValueOnce(renewal.promise);
+
+    const { result } = await renderHook(() => useExerciseImage('a'));
+    await act(async () => {
+      jest.runAllTimers();
+    });
+
+    // The picture is not on disk, so the unsigned address fails and a renewal goes out.
+    await act(async () => {
+      result.current?.onError();
+    });
+    await act(async () => {
+      jest.runAllTimers();
+    });
+
+    await act(async () => {
+      if (failureFirst) {
+        renewal.answer({});
+        await Promise.resolve();
+        first.answer({ a: 'url-a' });
+      } else {
+        first.answer({ a: 'url-a' });
+        await Promise.resolve();
+        renewal.answer({});
+      }
+    });
+
+    expect(result.current?.source.uri).toBe('url-a');
   });
 });
