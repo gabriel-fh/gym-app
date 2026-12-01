@@ -9,6 +9,7 @@ import {
   priceOf,
   spentThisMonth,
   BALANCE_UNKNOWN,
+  recordUsage,
 } from '../_shared/claude.ts';
 import { trainingContext } from '../_shared/context.ts';
 
@@ -183,7 +184,7 @@ Deno.serve(async (request) => {
       .eq('user_id', user.id)
       .eq('program_id', programId);
 
-    await admin.from('ai_usage').insert({
+    await recordUsage(admin, 'ai_usage', {
       user_id: user.id,
       function: 'phase-review',
       model: modelFor('review'),

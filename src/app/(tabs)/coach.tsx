@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
-import { askCoach } from '@/features/coach/ask';
+import { MAX_QUESTION, askCoach } from '@/features/coach/ask';
 import { useCoach } from '@/features/coach/use-coach';
 import { useDictation } from '@/features/coach/use-dictation';
 import { useReading } from '@/features/coach/use-reading';
@@ -102,6 +102,12 @@ export default function CoachScreen() {
       return;
     }
 
+    // Said here, with the question still in the field to cut, not after it is gone.
+    if (question.length > MAX_QUESTION) {
+      setFailure(strings.coach.tooLong);
+      return;
+    }
+
     setText('');
     setFailure(null);
     setAnswer('');
@@ -111,6 +117,9 @@ export default function CoachScreen() {
       await askCoach(question, (chunk) => setAnswer((current) => current + chunk));
     } catch (error) {
       setFailure(error instanceof Error ? error.message : strings.coach.failed);
+      // A question that got no answer comes back to the field, unless something new was
+      // typed meanwhile.
+      setText((current) => (current.trim() ? current : question));
     } finally {
       setAsking(false);
       setAnswer('');

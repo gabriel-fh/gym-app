@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import { CORS, json } from '../_shared/claude.ts';
+import { CORS, json, recordUsage, sumThisMonth } from '../_shared/claude.ts';
 
 /**
  * Characters a month. Azure's free tier gives 500k and the free account never bills on
@@ -28,29 +28,6 @@ function escapeXml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
-}
-
-/** What the month has spent so far, in characters. */
-async function spentThisMonth(
-  admin: ReturnType<typeof createClient>,
-  userId: string,
-): Promise<number> {
-  const since = new Date();
-  since.setDate(1);
-  since.setHours(0, 0, 0, 0);
-
-  const { data, error } = await admin
-    .from('tts_usage')
-    .select('chars')
-    .eq('user_id', userId)
-    .gte('created_at', since.toISOString());
-
-  // An unread balance is not zero: the voice waits instead of going out unchecked.
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return (data ?? []).reduce((total, row) => total + Number(row.chars), 0);
 }
 
 Deno.serve(async (request) => {
@@ -104,7 +81,7 @@ Deno.serve(async (request) => {
   let spent: number;
 
   try {
-    spent = await spentThisMonth(admin, user.id);
+    spent = await sumThisMonth(admin, 'tts_usage', 'chars', user.id);
   } catch {
     return json(
       { error: 'não deu para conferir o limite de voz. Tente de novo.', code: 'balance' },
@@ -142,7 +119,7 @@ Deno.serve(async (request) => {
 
   const audio = await answer.arrayBuffer();
 
-  await admin.from('tts_usage').insert({
+  await recordUsage(admin, 'tts_usage', {
     user_id: user.id,
     message_id: messageId,
     voice,

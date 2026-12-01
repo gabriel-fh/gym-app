@@ -2,6 +2,7 @@ import { weekInForce } from '@/features/phase/model';
 
 import {
   bestSets,
+  dayFrom,
   phaseOn,
   weekOf,
   writeContext,
@@ -140,5 +141,27 @@ describe('the coach context', () => {
 
     expect(phaseOn([done, phase, next], '2026-12-01')?.id).toBe('p');
     expect(phaseOn([done, next], '2026-12-01')?.id).toBe('next');
+  });
+});
+
+describe('a context read in part', () => {
+  it('does not name a workout for today when the agenda did not load', () => {
+    const text = writeContext({ ...base, todayUnknown: true });
+
+    expect(text).toContain('Não deu para saber o que a agenda pede hoje.');
+    expect(text).not.toContain('Treino de hoje');
+  });
+
+  it('says the numbers are the base when the week changes did not load', () => {
+    const text = writeContext({ ...base, changes: [], changesUnknown: true });
+
+    expect(text).toContain('os números abaixo são a base da fase');
+    expect(text).toContain('- Agachamento livre: 3 séries');
+  });
+
+  it('takes only a date that exists', () => {
+    expect(dayFrom('2026-12-01')).toBe('2026-12-01');
+    expect(dayFrom('2026-02-31')).not.toBe('2026-02-31');
+    expect(dayFrom('amanhã')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4';
 
 import {
+  dayFrom,
   entryOn,
   phaseOn,
   weekOf,
@@ -8,21 +9,14 @@ import {
   type ContextInput,
   type Phase,
   type SetRow,
+  todayInBrazil,
 } from './context-model.ts';
+
+export { dayFrom };
 
 /** How many sets the best-of list reads at most, newest first, page by page. */
 const SET_PAGES = 5;
 const PAGE = 1000;
-
-/** The date where Gabriel lives, for a caller that does not say which day it is. */
-export function todayInBrazil(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-}
-
-/** A day the phone sent, checked; anything else falls back to the date in Brazil. */
-export function dayFrom(value: unknown): string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : todayInBrazil();
-}
 
 /**
  * What the coach is allowed to know, written small. The whole log would be tens of
@@ -110,6 +104,9 @@ export async function trainingContext(
     ]);
 
     input.weekly = rows('grade da fase', weekly);
+    // Without the grid or today's exceptions the day cannot be told, and a base workout
+    // must not be offered as today's.
+    input.todayUnknown = Boolean(weekly.error || exceptions.error);
     input.exceptions = rows('exceções da agenda', exceptions).map((row) => ({
       ...row,
       weekday: 0,
@@ -121,7 +118,7 @@ export async function trainingContext(
       value: row.value === null ? null : Number(row.value),
     }));
 
-    const entry = entryOn(today, input.weekly, input.exceptions);
+    const entry = input.todayUnknown ? null : entryOn(today, input.weekly, input.exceptions);
 
     if (entry?.program_workout_id) {
       const prescribed = await db
@@ -149,6 +146,7 @@ export async function trainingContext(
           .eq('week_number', weekOf(phase, today));
 
         input.changes = rows('ajustes da semana', changes);
+        input.changesUnknown = Boolean(changes.error);
       }
     }
   }

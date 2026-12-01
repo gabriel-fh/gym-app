@@ -26,4 +26,15 @@ describe('streamReader', () => {
     expect(text.join('')).toBe('Faça 3 séries');
     expect(() => reader.end()).toThrow();
   });
+
+  it('reads the failure line of an older server as a failure too', () => {
+    const text: string[] = [];
+    const reader = streamReader((chunk) => text.push(chunk));
+
+    reader.push('Faça 3 séries');
+    reader.push('\n[erro] overloaded');
+
+    expect(text.join('')).toBe('Faça 3 séries');
+    expect(() => reader.end()).toThrow();
+  });
 });

@@ -6,6 +6,11 @@ import { strings } from '@/strings';
 
 /** What the server writes between the text and an error. It never appears in an answer. */
 const FAILURE = '\u001e';
+/** How a server from before the marker said the same thing, kept while both are out there. */
+const OLD_FAILURE = '\n[erro] ';
+
+/** The longest question the coach takes, the same ceiling the server holds. */
+export const MAX_QUESTION = 4000;
 
 /**
  * Splits the stream into the coach's words and a failure that came after them. Once the
@@ -21,11 +26,15 @@ export function streamReader(onChunk: (text: string) => void) {
         return;
       }
 
-      const at = chunk.indexOf(FAILURE);
-      if (at === -1) {
+      const marks = [chunk.indexOf(FAILURE), chunk.indexOf(OLD_FAILURE)].filter(
+        (index) => index !== -1,
+      );
+      if (marks.length === 0) {
         onChunk(chunk);
         return;
       }
+
+      const at = Math.min(...marks);
 
       failed = true;
       if (at > 0) {
@@ -64,7 +73,7 @@ export async function askCoach(message: string, onChunk: (text: string) => void)
     },
     // The day on the phone, so "today" for the coach is the day I am living, not the
     // server's.
-    body: JSON.stringify({ message, localDate: localDateToday() }),
+    body: JSON.stringify({ message, localDate: localDateToday(), stream: 2 }),
   });
 
   if (!response.ok) {

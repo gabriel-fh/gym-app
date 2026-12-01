@@ -72,6 +72,27 @@ export type IssueRow = {
   text: string | null;
 };
 
+/** The date where Gabriel lives, for a caller that does not say which day it is. */
+export function todayInBrazil(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+}
+
+/** A day the phone sent, checked; anything else falls back to the date in Brazil. */
+export function dayFrom(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return todayInBrazil();
+  }
+
+  // A date that exists: 2026-02-31 rolls into March, and the round trip catches it.
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+    ? value
+    : todayInBrazil();
+}
+
 const DAY = 86_400_000;
 const WEEKDAYS = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 const KINDS: Record<string, string> = {
@@ -208,6 +229,10 @@ export type ContextInput = {
   issues: readonly IssueRow[];
   /** Reads that failed, named, so the coach says what it does not know instead of guessing. */
   missing: readonly string[];
+  /** The grid or today's exceptions did not load: what today asks cannot be said. */
+  todayUnknown?: boolean;
+  /** The week's changes did not load: the base numbers are all there is. */
+  changesUnknown?: boolean;
 };
 
 /** The context the coach answers from, in plain lines. */
@@ -261,12 +286,22 @@ export function writeContext(input: ContextInput): string {
     }
 
     const entry =
-      today <= phase.ends_on && started ? entryOn(today, input.weekly, input.exceptions) : null;
-    if (!entry) {
+      today <= phase.ends_on && started && !input.todayUnknown
+        ? entryOn(today, input.weekly, input.exceptions)
+        : null;
+    if (input.todayUnknown) {
+      lines.push(
+        'Não deu para saber o que a agenda pede hoje. Não afirme qual é o treino de hoje.',
+      );
+    } else if (!entry) {
       lines.push('Hoje a fase não pede nada.');
     } else if (entry.program_workout_id) {
       const changes = input.changes.filter((row) => row.week_number === week);
-      lines.push(`Treino de hoje: ${label(entry)}, prescrição da semana ${week}:`);
+      lines.push(
+        input.changesUnknown
+          ? `Treino de hoje: ${label(entry)}. Os ajustes da semana ${week} não carregaram: os números abaixo são a base da fase, não a prescrição desta semana.`
+          : `Treino de hoje: ${label(entry)}, prescrição da semana ${week}:`,
+      );
       for (const row of [...input.prescribed].sort((a, b) => a.position - b.position)) {
         lines.push(
           `- ${prescribe(

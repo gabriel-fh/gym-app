@@ -9,6 +9,7 @@ import {
   priceOf,
   spentThisMonth,
   BALANCE_UNKNOWN,
+  recordUsage,
 } from '../_shared/claude.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
 
@@ -63,7 +64,11 @@ Deno.serve(async (request) => {
   const body = (await request.json().catch(() => null)) as {
     message?: unknown;
     localDate?: unknown;
+    stream?: unknown;
   } | null;
+  // An app that reads the failure marker says so; an older one gets the failure the way
+  // it has always read it, as a line of text, so neither shows the other's format raw.
+  const marked = body?.stream === 2;
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
 
   if (!message) {
@@ -173,7 +178,7 @@ Deno.serve(async (request) => {
           content: answer,
         });
 
-        await admin.from('ai_usage').insert({
+        await recordUsage(admin, 'ai_usage', {
           user_id: user.id,
           function: 'coach-chat',
           model: modelFor('coach'),
@@ -187,7 +192,11 @@ Deno.serve(async (request) => {
         console.error('coach-chat', error instanceof Error ? error.message : error);
         // The words already sent stay on the screen as a draft; the marker says they are
         // not an answer, and nothing of them is stored as one.
-        controller.enqueue(encoder.encode(`${FAILURE}${JSON.stringify({ error: 'falhou' })}`));
+        controller.enqueue(
+          encoder.encode(
+            marked ? `${FAILURE}${JSON.stringify({ error: 'falhou' })}` : '\n[erro] falhou',
+          ),
+        );
       } finally {
         controller.close();
       }

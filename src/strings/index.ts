@@ -345,6 +345,7 @@ export const strings = {
     emptyHint: 'Pergunte sobre forma, progressão, dor ou o que fazer no dia.',
     thinking: 'Pensando',
     failed: 'Não deu para falar com o coach.',
+    tooLong: 'Pergunta longa demais. Encurte para até 4.000 caracteres.',
     limit: 'O limite de hoje acabou. Volte amanhã.',
     noKey: 'O coach ainda não está ligado nesta conta.',
     dictate: 'Ditar',

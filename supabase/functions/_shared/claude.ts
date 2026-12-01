@@ -87,21 +87,69 @@ export function monthlyBudget(): number {
  * call waits instead of going out unchecked.
  */
 export async function spentThisMonth(admin: SupabaseClient, userId: string): Promise<number> {
+  return await sumThisMonth(admin, 'ai_usage', 'cost_usd', userId);
+}
+
+/** The most rows one answer of the API carries (`max_rows` in supabase/config.toml). */
+const PAGE = 1000;
+
+/**
+ * A column summed over the month, page by page: one answer stops at a thousand rows, and
+ * a sum of the first thousand would let the month spend past its ceiling.
+ */
+export async function sumThisMonth(
+  admin: SupabaseClient,
+  table: 'ai_usage' | 'tts_usage',
+  column: 'cost_usd' | 'chars',
+  userId: string,
+): Promise<number> {
   const since = new Date();
   since.setDate(1);
   since.setHours(0, 0, 0, 0);
 
-  const { data, error } = await admin
-    .from('ai_usage')
-    .select('cost_usd')
-    .eq('user_id', userId)
-    .gte('created_at', since.toISOString());
+  let total = 0;
 
-  if (error) {
-    throw new Error(error.message);
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin
+      .from(table)
+      .select(`id, ${column}`)
+      .eq('user_id', userId)
+      .gte('created_at', since.toISOString())
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const rows = (data ?? []) as Record<string, unknown>[];
+    total += rows.reduce((sum, row) => sum + Number(row[column] ?? 0), 0);
+
+    if (rows.length < PAGE) {
+      return total;
+    }
   }
+}
 
-  return (data ?? []).reduce((total, row) => total + Number(row.cost_usd), 0);
+/**
+ * Writes what a paid call used. A line that does not land makes the next balance read
+ * low, so it is tried again once and a second failure is logged where it can be found.
+ */
+export async function recordUsage(
+  admin: SupabaseClient,
+  table: 'ai_usage' | 'tts_usage',
+  row: Record<string, unknown>,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { error } = await admin.from(table).insert(row);
+    if (!error) {
+      return true;
+    }
+    if (attempt === 1) {
+      console.error(`usage not recorded in ${table}`, error.message);
+    }
+  }
+  return false;
 }
 
 /** What a paid function answers when it could not read what has been spent. */
