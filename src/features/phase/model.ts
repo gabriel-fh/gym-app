@@ -89,3 +89,39 @@ export function shiftFor(input: {
 
   return next <= -input.weeks || next >= input.weeks ? null : next;
 }
+
+export type ShiftEffect = {
+  /** The week today runs before and after the change. The shift counts from today. */
+  today: { before: number; after: number };
+  /** The first day of the next block of seven, and the week it will run. */
+  next: { from: number; week: number } | null;
+  /** The week the last day of the phase runs after the change. The end date does not move. */
+  last: number;
+};
+
+/**
+ * What repeating or skipping a week does, worked out before it is done. The shift is one
+ * number for the whole phase and it counts from today, not from next week, and the phase
+ * keeps its end date: repeating leaves the last week out, skipping ahead runs it longer.
+ */
+export function shiftEffect(input: {
+  elapsedDays: number;
+  totalDays: number;
+  weeks: number;
+  weekOffset: number;
+  nextOffset: number;
+}): ShiftEffect {
+  const elapsed = Math.max(0, input.elapsedDays);
+  const at = (days: number, weekOffset: number) =>
+    weekInForce({ elapsedDays: days, weeks: input.weeks, weekOffset });
+  const nextBlock = (Math.floor(elapsed / 7) + 1) * 7;
+
+  return {
+    today: { before: at(elapsed, input.weekOffset), after: at(elapsed, input.nextOffset) },
+    next:
+      nextBlock <= input.totalDays
+        ? { from: nextBlock, week: at(nextBlock, input.nextOffset) }
+        : null,
+    last: at(input.totalDays, input.nextOffset),
+  };
+}

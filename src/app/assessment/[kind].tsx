@@ -8,6 +8,7 @@ import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { queueResult } from '@/features/assessment/persist';
 import { useAssessment, type AssessmentItem } from '@/features/assessment/use-assessment';
+import { formatClock, formatMinutes } from '@/lib/duration';
 import { localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -19,6 +20,11 @@ const UNIT: Record<string, string> = {
   seconds: strings.assessment.unitSeconds,
   kg: strings.assessment.unitKg,
 };
+
+/** A rest read from across the room: whole minutes in words, anything else as a clock. */
+function restWords(seconds: number): string {
+  return seconds % 60 === 0 ? formatMinutes(seconds / 60) : formatClock(seconds);
+}
 
 /** Only the digits, and only one decimal point: the column holds two decimals. */
 function clean(text: string): string {
@@ -42,9 +48,14 @@ function Row({
 
   return (
     <View className="flex-row items-center gap-3 py-1.5">
-      <Body numberOfLines={2} className="min-w-0 flex-1">
-        {item.label}
-      </Body>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Body numberOfLines={2}>{item.label}</Body>
+        {item.restAfterSeconds ? (
+          <Caption>
+            {strings.assessment.restAfter.replace('%s', restWords(item.restAfterSeconds))}
+          </Caption>
+        ) : null}
+      </View>
 
       <TextInput
         value={value}
@@ -93,6 +104,14 @@ export default function AssessmentScreen() {
   const title = which === 'final' ? strings.assessment.final : strings.assessment.initial;
 
   const back = <Back />;
+
+  if (assessment.isError && !data) {
+    return (
+      <Screen title={title} above={back}>
+        <Caption>{strings.assessment.failed}</Caption>
+      </Screen>
+    );
+  }
 
   if (!assessment.isLoading && !data) {
     return (

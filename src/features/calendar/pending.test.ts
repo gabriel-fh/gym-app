@@ -1,0 +1,98 @@
+import { clearQueue, markFailed, readQueue, setQueueOwner } from '@/lib/sync-queue';
+
+import { pendingSessions, withPending } from './pending';
+import { logPastWorkout } from './persist';
+import { assessmentOn } from './use-day';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('expo-crypto', () => {
+  let next = 0;
+  return { randomUUID: () => `id-${(next += 1)}` };
+});
+
+beforeEach(() => {
+  clearQueue();
+  setQueueOwner('me');
+});
+
+const past = { userId: 'me', programId: 'p', programWorkoutId: 'a', date: '2026-11-25' };
+
+describe('logPastWorkout', () => {
+  it('marks a day once, however many times it is tapped before it is sent', () => {
+    const first = logPastWorkout(past);
+    const second = logPastWorkout(past);
+
+    expect(second).toBe(first);
+    expect(readQueue().filter((operation) => operation.table === 'sessions')).toHaveLength(1);
+  });
+
+  it('marks another day on its own', () => {
+    logPastWorkout(past);
+    logPastWorkout({ ...past, date: '2026-11-26' });
+
+    expect(readQueue()).toHaveLength(2);
+  });
+});
+
+describe('pendingSessions', () => {
+  it('reads the sessions still on the phone within the dates', () => {
+    const id = logPastWorkout(past);
+
+    expect(pendingSessions('2026-11-23', '2026-11-29')).toEqual([
+      expect.objectContaining({ id, local_date: '2026-11-25', status: 'completed' }),
+    ]);
+    expect(pendingSessions('2026-11-26', '2026-11-29')).toEqual([]);
+  });
+
+  it('leaves out a row the server refused for good', () => {
+    const id = logPastWorkout(past);
+    const [operation] = readQueue();
+    markFailed([
+      {
+        table: 'sessions',
+        rowId: id,
+        revision: operation.revision,
+        owner: operation.owner,
+        message: 'no',
+        code: '23514',
+      },
+    ]);
+
+    expect(pendingSessions('2026-11-23', '2026-11-29')).toEqual([]);
+  });
+
+  it('prefers the phone copy of a row the server also has', () => {
+    const merged = withPending(
+      [
+        { id: 'a', status: 'in_progress' },
+        { id: 'b', status: 'completed' },
+      ],
+      [{ id: 'a', status: 'completed' }],
+    );
+
+    expect(merged).toEqual([
+      { id: 'b', status: 'completed' },
+      { id: 'a', status: 'completed' },
+    ]);
+  });
+});
+
+describe('assessmentOn', () => {
+  const assessments = [
+    { kind: 'initial' as const, due_on: '2026-11-23' },
+    { kind: 'final' as const, due_on: '2026-12-18' },
+  ];
+
+  it('reads the one due that day', () => {
+    expect(assessmentOn('2026-12-18', 'workout', assessments)).toBe('final');
+  });
+
+  it('finds the assessment an exception moved off its date', () => {
+    expect(assessmentOn('2026-12-20', 'assessment', assessments)).toBe('final');
+    expect(assessmentOn('2026-11-24', 'assessment', assessments)).toBe('initial');
+  });
+
+  it('finds none on an ordinary day', () => {
+    expect(assessmentOn('2026-12-01', 'workout', assessments)).toBeNull();
+  });
+});

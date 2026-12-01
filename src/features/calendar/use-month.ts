@@ -11,6 +11,8 @@ import {
 import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
 
+import { pendingSessions, withPending } from './pending';
+
 /**
  * What a day of the month turned out to be. The plan says what was owed and the
  * sessions say what happened, so a day is never read from one of them alone.
@@ -164,7 +166,7 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
           : Promise.resolve({ data: [] }),
         supabase
           .from('sessions')
-          .select('local_date, status, started_at')
+          .select('id, local_date, status, started_at')
           .gte('local_date', from)
           .lte('local_date', to)
           .neq('status', 'discarded'),
@@ -178,8 +180,13 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         }
       }
 
-      const sessionsByDate = new Map<LocalDate, NonNullable<typeof sessions.data>>();
-      for (const row of sessions.data ?? []) {
+      const sessionsByDate = new Map<
+        LocalDate,
+        { id: string; local_date: LocalDate; status: Enums<'session_status'>; started_at: string }[]
+      >();
+      for (const row of withPending(sessions.data ?? [], pendingSessions(from, to)).filter(
+        (session) => session.status !== 'discarded',
+      )) {
         sessionsByDate.set(row.local_date, [...(sessionsByDate.get(row.local_date) ?? []), row]);
       }
 

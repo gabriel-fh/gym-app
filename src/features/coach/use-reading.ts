@@ -105,18 +105,15 @@ export function useReading(): Reading {
 
   useEffect(() => quiet, [quiet]);
 
-  const say = useCallback(
-    (text: string, voice: string | null, onError: () => void) => {
-      Speech.speak(text, {
-        language: 'pt-BR',
-        voice: voice ?? undefined,
-        onDone: () => setSpeaking(null),
-        onStopped: () => setSpeaking(null),
-        onError,
-      });
-    },
-    [],
-  );
+  const say = useCallback((text: string, voice: string | null, onError: () => void) => {
+    Speech.speak(text, {
+      language: 'pt-BR',
+      voice: voice ?? undefined,
+      onDone: () => setSpeaking(null),
+      onStopped: () => setSpeaking(null),
+      onError,
+    });
+  }, []);
 
   const fallback = useCallback(
     (text: string) => {

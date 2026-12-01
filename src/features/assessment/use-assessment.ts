@@ -59,6 +59,14 @@ export function useAssessment(
           .eq('kind', which),
       ]);
 
+      // A failed read is not a phase without an assessment: it is retried, and the screen
+      // says it could not load instead of saying there is nothing to measure.
+      for (const part of [assessment, items, results]) {
+        if (part.error) {
+          throw part.error;
+        }
+      }
+
       if (!assessment.data) {
         return null;
       }

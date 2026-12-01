@@ -122,34 +122,31 @@ export function useDictation({ write }: Options): Dictation {
     };
   }, []);
 
-  const start = useCallback(
-    async (typed: string) => {
-      setError(null);
+  const start = useCallback(async (typed: string) => {
+    setError(null);
 
-      try {
-        const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+    try {
+      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
 
-        if (!permission.granted) {
-          setError(strings.coach.micDenied);
-          return;
-        }
-
-        base.current = typed.trimEnd();
-        settled.current = '';
-
-        ExpoSpeechRecognitionModule.start({
-          lang: 'pt-BR',
-          interimResults: true,
-          continuous: true,
-          addsPunctuation: true,
-          volumeChangeEventOptions: { enabled: true, intervalMillis: 200 },
-        });
-      } catch {
-        setError(strings.coach.micFailed);
+      if (!permission.granted) {
+        setError(strings.coach.micDenied);
+        return;
       }
-    },
-    [],
-  );
+
+      base.current = typed.trimEnd();
+      settled.current = '';
+
+      ExpoSpeechRecognitionModule.start({
+        lang: 'pt-BR',
+        interimResults: true,
+        continuous: true,
+        addsPunctuation: true,
+        volumeChangeEventOptions: { enabled: true, intervalMillis: 200 },
+      });
+    } catch {
+      setError(strings.coach.micFailed);
+    }
+  }, []);
 
   return { available, listening, level, error, start, stop };
 }

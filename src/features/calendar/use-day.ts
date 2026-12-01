@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
-import { isoWeekday, type LocalDate } from '@/lib/local-date';
+import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
+
+import { pendingSessions, withPending } from './pending';
 
 export type DayWorkout = {
   id: string;
@@ -54,6 +56,29 @@ export type Day = {
  * The exception on the date wins over the weekly pattern, the same rule the month grid
  * and the Hoje screen read by.
  */
+/**
+ * Which assessment a date holds. The one due that day, or, when an exception moved an
+ * assessment day off its due date, the one whose due date is nearest: the initial sits
+ * at the start of the phase and the final at the end, so the nearer one is the one moved.
+ */
+export function assessmentOn(
+  date: LocalDate,
+  kind: Enums<'day_kind'> | null,
+  assessments: readonly { kind: Enums<'assessment_kind'>; due_on: LocalDate }[],
+): Enums<'assessment_kind'> | null {
+  const due = assessments.find((row) => row.due_on === date);
+  if (due) {
+    return due.kind;
+  }
+
+  if (kind !== 'assessment' || assessments.length === 0) {
+    return null;
+  }
+
+  const gap = (row: { due_on: LocalDate }) => Math.abs(daysBetween(row.due_on, date));
+  return [...assessments].sort((a, b) => gap(a) - gap(b))[0].kind;
+}
+
 export function useDay(userId: string | undefined, date: LocalDate | null) {
   return useQuery<Day>({
     queryKey: ['day', userId, date],
@@ -104,13 +129,8 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           : Promise.resolve({ data: [] }),
         supabase.from('habit_logs').select('habit_id, count').eq('local_date', on),
         program
-          ? supabase
-              .from('program_assessments')
-              .select('kind')
-              .eq('program_id', program.id)
-              .eq('due_on', on)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
+          ? supabase.from('program_assessments').select('kind, due_on').eq('program_id', program.id)
+          : Promise.resolve({ data: [] }),
         supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
       ]);
 
@@ -119,7 +139,13 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
       }
 
       // The same rule the month grid reads by, so the sheet never contradicts the dot.
-      const session = { data: sessionOfDay(sessions.data ?? []) };
+      const session = {
+        data: sessionOfDay(
+          withPending(sessions.data ?? [], pendingSessions(on, on)).filter(
+            (row) => row.status !== 'discarded',
+          ),
+        ),
+      };
 
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
 
@@ -181,7 +207,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               exercises: workout.data.program_workout_exercises?.[0]?.count ?? 0,
             }
           : null,
-        assessmentKind: assessment.data?.kind ?? null,
+        assessmentKind: assessmentOn(on, entry?.kind ?? null, assessment.data ?? []),
         weightKg:
           body.data?.weight_kg === null || body.data?.weight_kg === undefined
             ? null

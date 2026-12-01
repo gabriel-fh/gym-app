@@ -23,10 +23,13 @@ export type Phase = {
  */
 export function buildWeeks(
   phase: Phase,
-  workoutWeekdays: readonly number[],
+  /** The weekdays that ask for a workout, or a rule that reads each date's exceptions too. */
+  workoutDays: readonly number[] | ((date: LocalDate) => boolean),
   doneDates: ReadonlySet<LocalDate>,
 ): Week[] {
-  const owed = new Set(workoutWeekdays);
+  const weekdays = typeof workoutDays === 'function' ? null : new Set(workoutDays);
+  const owes = (date: LocalDate) =>
+    typeof workoutDays === 'function' ? workoutDays(date) : weekdays!.has(isoWeekday(date));
 
   return Array.from({ length: phase.weeks }, (_, index) => {
     const from = addDays(phase.startsOn, index * 7);
@@ -38,8 +41,9 @@ export function buildWeeks(
       number: index + 1,
       from,
       to: dates[dates.length - 1] ?? from,
-      planned: dates.filter((date) => owed.has(isoWeekday(date))).length,
-      done: dates.filter((date) => doneDates.has(date)).length,
+      planned: dates.filter(owes).length,
+      // A workout on a day that asked for none is extra, not a day of the week's count.
+      done: dates.filter((date) => owes(date) && doneDates.has(date)).length,
     };
   }).filter((week) => week.planned > 0 || week.done > 0);
 }

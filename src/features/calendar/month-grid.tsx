@@ -42,14 +42,24 @@ function Mark({ day }: { day: MonthDay }) {
         style={{ width: MARK, height: MARK, borderRadius: 5 }}
         className={`items-center justify-center ${BLOCK[day.outcome]}`}
       >
-        <Text style={{ fontSize: 11, letterSpacing: -0.2 }} className={`font-bold ${LETTER[day.outcome]}`}>
+        <Text
+          style={{ fontSize: 11, letterSpacing: -0.2 }}
+          className={`font-bold ${LETTER[day.outcome]}`}
+        >
           {day.code}
         </Text>
 
         {/* A bite out of the block: the day was started and closed early. */}
         {day.outcome === 'partial' ? (
           <View
-            style={{ position: 'absolute', top: -1, right: -1, width: 8, height: 8, borderBottomLeftRadius: 4 }}
+            style={{
+              position: 'absolute',
+              top: -1,
+              right: -1,
+              width: 8,
+              height: 8,
+              borderBottomLeftRadius: 4,
+            }}
             className="bg-background"
           />
         ) : null}

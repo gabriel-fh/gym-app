@@ -6,8 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { EXERCISE_BUCKET } from './media';
 
 export type ReplaceResult =
-  | { status: 'done'; path: string }
-  | { status: 'cancelled' | 'denied' | 'failed' };
+  { status: 'done'; path: string } | { status: 'cancelled' | 'denied' | 'failed' };
 
 /**
  * The still that ships with the catalog shows a stranger on a different bar. Replacing

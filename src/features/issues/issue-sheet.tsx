@@ -17,7 +17,13 @@ import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius, typeScale } from '@/theme/tokens';
 
-import { needsCalmWord, wantsBodyArea, type BodyArea, type IssueInput, type IssueType } from './model';
+import {
+  needsCalmWord,
+  wantsBodyArea,
+  type BodyArea,
+  type IssueInput,
+  type IssueType,
+} from './model';
 
 const TYPES: readonly { value: IssueType; label: string }[] = [
   { value: 'pain', label: strings.issues.typePain },
@@ -121,11 +127,7 @@ export const IssueSheet = forwardRef<BottomSheetModal, Props>(function IssueShee
               <Caption>{strings.issues.subtitle}</Caption>
             </View>
 
-            <Button
-              label={strings.common.close}
-              variant="secondary"
-              onPress={onClose}
-            />
+            <Button label={strings.common.close} variant="secondary" onPress={onClose} />
           </View>
         ) : (
           <View className="gap-5 px-5 pb-10 pt-2">
