@@ -1,7 +1,7 @@
 import { AppState } from 'react-native';
 import { appStorage } from '@/lib/storage';
 import { forgetSignedUrls, imagesPaused, trackImageWork } from './exercise-image';
-import { beginLeavingImages, finishOwedEmptying } from './image-cache';
+import { beginLeavingImages, finishOwedEmptying, resetImageCacheForTests } from './image-cache';
 
 const mockClearDisk = jest.fn();
 const mockClearMemory = jest.fn();
@@ -23,6 +23,7 @@ async function flushPromises() {
 
 describe('emptying the pictures of an account left', () => {
   beforeEach(() => {
+    resetImageCacheForTests();
     forgetSignedUrls();
     appStorage.remove('images.emptyPending');
     mockClearDisk.mockReset().mockResolvedValue(true);
@@ -89,5 +90,28 @@ describe('emptying the pictures of an account left', () => {
     expect(imagesPaused()).toBe(false);
     expect(appStorage.getBoolean('images.emptyPending')).toBeUndefined();
     expect(mockClearDisk.mock.calls.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps the mark and the pause for a leaving still waiting on the server', async () => {
+    let finishWrite: () => void = () => undefined;
+    void trackImageWork(new Promise<void>((resolve) => (finishWrite = resolve)));
+
+    beginLeavingImages().done();
+    await flushPromises();
+
+    // The next account taps Sair; its sign out is still on its way when the first ends.
+    const next = beginLeavingImages();
+    finishWrite();
+    await flushPromises();
+
+    expect(mockClearDisk).toHaveBeenCalled();
+    expect(imagesPaused()).toBe(true);
+    expect(appStorage.getBoolean('images.emptyPending')).toBe(true);
+
+    next.done();
+    await flushPromises();
+
+    expect(imagesPaused()).toBe(false);
+    expect(appStorage.getBoolean('images.emptyPending')).toBeUndefined();
   });
 });

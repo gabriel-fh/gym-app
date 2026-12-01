@@ -42,6 +42,16 @@ function nextChance(): Promise<void> {
 const waitingFor: Promise<void>[] = [];
 /** The one emptying under way; a leaving that comes meanwhile joins it. */
 let emptying: Promise<void> | null = null;
+/** Leavings begun and not yet settled: while any is open the mark and the pause stay. */
+let open = 0;
+
+/** Clears the mark and resumes, once nothing is owed nor still to be decided. */
+function settleIfClear() {
+  if (open === 0 && !emptying && waitingFor.length === 0) {
+    appStorage.remove(PENDING_KEY);
+    resumeExerciseImages();
+  }
+}
 
 /**
  * Empties the disk and memory caches once the old accounts' writes are done, trying
@@ -60,9 +70,8 @@ function finish(settled: Promise<void>): Promise<void> {
       }
     }
 
-    appStorage.remove(PENDING_KEY);
     emptying = null;
-    resumeExerciseImages();
+    settleIfClear();
   })();
 
   return emptying;
@@ -74,18 +83,31 @@ function finish(settled: Promise<void>): Promise<void> {
  */
 export function beginLeavingImages(): { done: () => void; cancel: () => void } {
   appStorage.set(PENDING_KEY, true);
+  open += 1;
   const settled = resetExerciseImages();
   forgetPrefetched();
+  let ended = false;
+
+  const end = () => {
+    if (ended) {
+      return false;
+    }
+    ended = true;
+    open -= 1;
+    return true;
+  };
 
   return {
-    done: () => void finish(settled),
-    cancel: () => {
-      // An emptying still owed for an account left before keeps its mark and its pause.
-      if (emptying) {
-        return;
+    done: () => {
+      if (end()) {
+        void finish(settled);
       }
-      appStorage.remove(PENDING_KEY);
-      resumeExerciseImages();
+    },
+    // An emptying still owed for an account left before keeps its mark and its pause.
+    cancel: () => {
+      if (end()) {
+        settleIfClear();
+      }
     },
   };
 }
@@ -95,4 +117,11 @@ export function finishOwedEmptying() {
   if (appStorage.getBoolean(PENDING_KEY)) {
     void finish(resetExerciseImages());
   }
+}
+
+/** For tests. */
+export function resetImageCacheForTests() {
+  waitingFor.length = 0;
+  emptying = null;
+  open = 0;
 }
