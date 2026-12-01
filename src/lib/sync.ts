@@ -119,7 +119,16 @@ export async function write(
   table: SyncTable,
   operations: readonly SyncOperation[],
 ): Promise<UpsertResult> {
-  if (!isKeyed(table) || (keyedMissingAt !== null && Date.now() - keyedMissingAt < ASK_AGAIN_MS)) {
+  if (!isKeyed(table)) {
+    return await upsert(table, operations);
+  }
+
+  // An edit made on a version it read can only go by version: the server that gave the
+  // version has the function, and a plain upsert would overwrite whatever came after.
+  const versioned = operations.some((operation) => typeof operation.base === 'number');
+  const recentlyMissing = keyedMissingAt !== null && Date.now() - keyedMissingAt < ASK_AGAIN_MS;
+
+  if (recentlyMissing && !versioned) {
     return await upsert(table, operations);
   }
 
@@ -138,6 +147,10 @@ export async function write(
 
   if (result.error?.code === NO_FUNCTION) {
     keyedMissingAt = Date.now();
+    // The function is there but the server has not caught up with it yet: wait for it.
+    if (versioned) {
+      return { error: { message: result.error.message, code: NO_FUNCTION }, status: 503 };
+    }
     return await upsert(table, operations);
   }
 
@@ -195,9 +208,11 @@ export function settle(
 
     done.push(operation);
 
-    // My value is now the server's at this version, so whatever I edit next on top of it
-    // stands there, the edit already waiting included.
-    if (operation.base !== undefined) {
+    // Applied is the only proof the version is mine: a duplicate says the value matches,
+    // not who wrote it, so it moves nothing and the next edit at worst asks me to choose.
+    // Once mine, whatever I edit next on top of it stands there, the edit already waiting
+    // included.
+    if (answer.status === 'applied' && operation.base !== undefined) {
       recordOwnStep(table, operation.rowId, operation.owner, operation.base, answer.version);
       rebaseWaiting(table, operation.rowId, operation.owner, operation.base, answer.version);
     }

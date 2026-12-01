@@ -120,7 +120,51 @@ describe('the rows kept by key and by version', () => {
     await useSync.getState().flush();
 
     expect(readQueue()).toHaveLength(0);
-    expect(standingOn('body_metrics', '2026-12-01', 'me', null)).toBe(7);
+    // The same value says nothing of who wrote it: the version is not taken as mine.
+    expect(standingOn('body_metrics', '2026-12-01', 'me', null)).toBeNull();
+  });
+
+  it('does not move a waiting edit onto a version that only matched by value', async () => {
+    enqueue('habit_logs', 'h:2026-12-01', { count: 2 }, 1);
+
+    const sent = keyed((_row, call) => {
+      if (call === 1) {
+        // The other phone wrote 2 at version 2; mine changes to 3 meanwhile.
+        enqueue('habit_logs', 'h:2026-12-01', { count: 3 }, 1);
+        return { status: 'duplicate', version: 2 };
+      }
+      return { status: 'conflict', version: 2, server: { count: 2 } };
+    });
+
+    await useSync.getState().flush();
+    await useSync.getState().flush();
+
+    expect(sent[1][0]).toMatchObject({ base: 1, values: { count: 3 } });
+    expect(conflicts()).toHaveLength(1);
+  });
+
+  it('holds an edit made on a read version when the server says it has no function', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { message: 'no function', code: 'PGRST202' },
+      status: 404,
+    });
+    const upserted: unknown[] = [];
+    from.mockImplementation(() => ({
+      upsert: async (rows: unknown[]) => {
+        upserted.push(...rows);
+        return { error: null };
+      },
+    }));
+
+    enqueue('body_metrics', '2026-12-01', { weight_kg: 80 }, 4);
+    await useSync.getState().flush();
+    await useSync.getState().flush();
+
+    expect(upserted).toHaveLength(0);
+    expect(readQueue()).toHaveLength(1);
+    expect(readQueue()[0].failed).toBeUndefined();
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it('never carries a version of another account', async () => {

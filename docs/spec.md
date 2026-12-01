@@ -112,9 +112,10 @@ avaliação e o item), e dois aparelhos podem escrever a mesma chave longe um do
 - Cada tela guarda a versão junto com o valor que mostra, e a edição leva a versão desse
   valor (`base`), ou nulo quando a tela não tinha linha. Uma leitura que chega depois não
   troca a versão de um valor que a tela já tinha. O aparelho anota os passos que ele mesmo
-  deu (gravou a versão 1 e o servidor respondeu 2): uma tela que ainda mostra a 1 está, na
-  verdade, sobre a 2, e a edição sai sobre ela. Versão feita por outro aparelho nunca entra
-  nessa conta.
+  deu (gravou sobre a versão 1 e o servidor respondeu `applied` com a 2): uma tela que ainda
+  mostra a 1 está, na verdade, sobre a 2, e a edição sai sobre ela. Só `applied` prova que a
+  versão é deste aparelho; `duplicate` diz que o valor bate, não quem gravou, e não avança
+  nada. Versão feita por outro aparelho nunca entra nessa conta.
 - Duas edições da mesma linha antes do envio ficam com a `base` da primeira. Uma edição que
   entra enquanto a anterior está a caminho passa para a versão que aquela gravou.
 - O envio é pela RPC `sync_keyed`, que trava a linha e responde por linha: `applied` (gravou,
@@ -134,8 +135,10 @@ Convivência e janela:
 
 - Enquanto a migração `20261202120000_keyed_versions.sql` não está aplicada, o servidor não
   tem `sync_keyed` (resposta `PGRST202`) e o app volta ao upsert simples, como antes, e
-  pergunta de novo a cada 10 minutos, então a migração vale sem reabrir o app. As leituras
-  pedem todas as colunas, então funcionam com e sem `version`.
+  pergunta de novo a cada 10 minutos, então a migração vale sem reabrir o app. Uma edição
+  feita sobre uma versão lida nunca vai por upsert simples: se o servidor ainda disser que
+  não tem a função, ela espera. As leituras pedem todas as colunas, então funcionam com e
+  sem `version`.
 - Depois da migração, um app antigo ainda faz upsert direto. A escrita dele grava sem
   checar versão, mas move a versão, então o próximo envio condicional de um app novo vê a
   mudança e vira conflito em vez de sobrescrever.
