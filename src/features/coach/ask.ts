@@ -9,16 +9,15 @@ const FAILURE = '\u001e';
 
 /**
  * Splits the stream into the coach's words and a failure that came after them. Once the
- * marker shows up, nothing after it is text: it is the error, read whole at the end.
+ * marker shows up, nothing after it is text: it is the server's note on the failure,
+ * which stays in its log and not on the screen.
  */
 export function streamReader(onChunk: (text: string) => void) {
   let failed = false;
-  let tail = '';
 
   return {
     push(chunk: string) {
       if (failed) {
-        tail += chunk;
         return;
       }
 
@@ -32,7 +31,6 @@ export function streamReader(onChunk: (text: string) => void) {
       if (at > 0) {
         onChunk(chunk.slice(0, at));
       }
-      tail = chunk.slice(at + FAILURE.length);
     },
     /** Throws when the stream ended in a failure, so the answer is never taken as whole. */
     end() {
