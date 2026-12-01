@@ -27,8 +27,14 @@ export type QueueDay = {
   own: OwnOccurrence | null;
 };
 
-/** What the queue offers on each day ahead, by date, for the month grid. */
-export function offeredCodes(plan: TodayPlan, today: LocalDate): Map<LocalDate, string> {
+/**
+ * What the queue offers on each day ahead, by date, for the month grid, and whether the
+ * plan covers a date at all: a covered workout day with no offer has nothing left to do.
+ */
+export function offeredCodes(
+  plan: TodayPlan,
+  today: LocalDate,
+): { codes: Map<LocalDate, string>; covers: (date: LocalDate) => boolean } {
   const codes = new Map<LocalDate, string>();
 
   for (const program of plan.programs) {
@@ -41,7 +47,7 @@ export function offeredCodes(plan: TodayPlan, today: LocalDate): Map<LocalDate, 
     }
   }
 
-  return codes;
+  return { codes, covers: (date) => phaseOn(plan.programs, date) !== null };
 }
 
 /** One day as the queue sees it, for the day sheet. */
@@ -68,16 +74,16 @@ export function queueDay(plan: TodayPlan, date: LocalDate, today: LocalDate): Qu
       : null;
 
   let own: OwnOccurrence | null = null;
+  const doneOn = queue.done.get(date);
+  const skipped = (plan.skips ?? []).some(
+    (row) => row.programId === program.id && row.date === date,
+  );
 
-  if (date < today) {
-    const doneOn = queue.done.get(date);
-    const skipped = (plan.skips ?? []).some(
-      (row) => row.programId === program.id && row.date === date,
-    );
-
-    if (skipped && !doneOn) {
-      own = { state: 'skipped' };
-    } else if (doneOn && doneOn !== date) {
+  // Today's own workout can be skipped too, and the skip taken back the same day.
+  if (date <= today && skipped && !doneOn) {
+    own = { state: 'skipped' };
+  } else if (date < today) {
+    if (doneOn && doneOn !== date) {
       own = { state: 'doneLater', on: doneOn };
     } else if (queue.pending.some((row) => row.date === date)) {
       own = { state: 'waiting', on: queue.offers.find((row) => row.date === date)?.on ?? null };

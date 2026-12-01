@@ -63,6 +63,9 @@ export function feedsReport(operation: SyncOperation, phase: Phase): boolean {
     case 'body_metrics':
     case 'issues':
       return within(phase, payload.local_date);
+    // A skip, or its undo, changes what the phase still owes.
+    case 'day_changes':
+      return payload.program_id === phase.id;
     default:
       return false;
   }

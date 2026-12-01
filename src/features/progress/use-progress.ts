@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { entryOn } from '@/features/phase/schedule';
+import { entryOn, type ScheduleEntry } from '@/features/phase/schedule';
+import { pendingSkips } from '@/features/phase/skip';
 import { tallyOf } from '@/features/phase/tally';
-import { localDateToday, type LocalDate } from '@/lib/local-date';
+import { pendingFinished, type FinishedRow } from '@/features/today/use-today';
+import { type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
+import { landedSince, readQueue, type SyncOperation } from '@/lib/sync-queue';
+import { useLocalDate } from '@/lib/use-local-date';
 
 import {
   buildWeeks,
@@ -19,6 +23,22 @@ import {
   type SetReading,
   type Week,
 } from './model';
+
+/** What the schedule numbers are worked out from, kept so the phone's writes can be laid over. */
+type Basis = {
+  program: {
+    id: string;
+    starts_on: LocalDate;
+    ends_on: LocalDate;
+    weeks: number;
+    queue_from: LocalDate | null;
+  };
+  weekly: (ScheduleEntry & { weekday: number })[];
+  overrides: (ScheduleEntry & { on_date: LocalDate })[];
+  finished: FinishedRow[];
+  skips: LocalDate[];
+  readAt: number;
+};
 
 export type Progress = {
   phase: { id: string; name: string; startsOn: LocalDate; endsOn: LocalDate } | null;
@@ -40,7 +60,53 @@ export type Progress = {
   recovered: number;
   /** Workouts whose day has passed and are still in the queue. */
   behind: number;
+  basis?: Basis;
 };
+
+/**
+ * The numbers that follow the schedule: weeks, run, done on the day, done later and still
+ * behind. Sessions and skips this phone wrote and the read does not hold yet count too,
+ * the way Hoje and the calendar count them.
+ */
+function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperation[]) {
+  const { program } = basis;
+  const pending = pendingFinished(writes).filter((row) => row.programId === program.id);
+  const ids = new Set(pending.map((row) => row.id));
+  const finished = [...basis.finished.filter((row) => !ids.has(row.id)), ...pending];
+  const touched = pendingSkips(writes).filter((row) => row.programId === program.id);
+  const skips = [
+    ...basis.skips.filter((date) => !touched.some((row) => row.date === date)),
+    ...touched.filter((row) => !row.cancelled).map((row) => row.date),
+  ];
+
+  // The same rule Hoje, the calendar and the closing read: an exception on a date wins.
+  const owes = (date: LocalDate) =>
+    entryOn(date, basis.weekly, basis.overrides)?.kind === 'workout';
+  const tally = tallyOf({
+    program,
+    weekly: basis.weekly,
+    overrides: basis.overrides,
+    finished,
+    skipped: skips,
+    today,
+  });
+  const doneDates = new Set(finished.map((row) => row.localDate));
+  const weeks = buildWeeks(
+    { startsOn: program.starts_on, endsOn: program.ends_on, weeks: program.weeks },
+    owes,
+    doneDates,
+    tally.outcome,
+  );
+
+  return {
+    weeks,
+    streak: streakOf(today, owes, doneDates),
+    done: weeks.reduce((total, week) => total + week.done, 0),
+    planned: weeks.reduce((total, week) => total + week.planned, 0),
+    recovered: weeks.reduce((total, week) => total + week.recovered, 0),
+    behind: tally.queue.behind.length,
+  };
+}
 
 const EMPTY: Progress = {
   phase: null,
@@ -63,12 +129,13 @@ const EMPTY: Progress = {
  * it claims to count, and the sets are the thing that happened.
  */
 export function useProgress(userId: string | undefined) {
-  const today = localDateToday();
+  const today = useLocalDate();
 
   return useQuery<Progress>({
     queryKey: ['progress', userId, today],
     enabled: Boolean(userId),
     queryFn: async () => {
+      const readAt = Date.now();
       const { data: program } = await supabase
         .from('programs')
         .select('id, name, starts_on, ends_on, weeks, goals, queue_from')
@@ -128,23 +195,26 @@ export function useProgress(userId: string | undefined) {
             .in('program_workout_id', workoutIds)
         : { data: [] };
 
-      const weekly = schedule.data ?? [];
-      const exceptions = overrides.data ?? [];
-      // The same rule Hoje, the calendar and the closing read: an exception on a date wins.
-      const owes = (date: LocalDate) => entryOn(date, weekly, exceptions)?.kind === 'workout';
-      const tally = tallyOf({
-        program,
-        weekly,
-        overrides: exceptions,
+      const basis: Basis = {
+        program: {
+          id: program.id,
+          starts_on: program.starts_on,
+          ends_on: program.ends_on,
+          weeks: program.weeks,
+          queue_from: program.queue_from,
+        },
+        weekly: schedule.data ?? [],
+        overrides: overrides.data ?? [],
         finished: (sessions.data ?? []).map((row) => ({
+          id: row.id,
+          programId: program.id,
           localDate: row.local_date,
           workoutId: row.program_workout_id,
           occurrenceDate: row.occurrence_date,
         })),
-        skipped: (skips.data ?? []).map((row) => row.local_date),
-        today,
-      });
-      const doneDates = new Set((sessions.data ?? []).map((row) => row.local_date));
+        skips: (skips.data ?? []).map((row) => row.local_date),
+        readAt,
+      };
       const sessionIds = (sessions.data ?? []).map((row) => row.id);
       const dateOf = new Map((sessions.data ?? []).map((row) => [row.id, row.local_date]));
 
@@ -189,12 +259,7 @@ export function useProgress(userId: string | undefined) {
         }
       }
 
-      const weeks = buildWeeks(
-        { startsOn: program.starts_on, endsOn: program.ends_on, weeks: program.weeks },
-        owes,
-        doneDates,
-        tally.outcome,
-      );
+      const schedule_ = scheduleOf(basis, today, []);
 
       const records = recordsOf(sets);
 
@@ -205,8 +270,8 @@ export function useProgress(userId: string | undefined) {
           startsOn: program.starts_on,
           endsOn: program.ends_on,
         },
-        weeks,
-        streak: streakOf(today, owes, doneDates),
+        ...schedule_,
+        basis,
         records,
         histories: historiesOf(sets),
         demands: demandsOf(
@@ -244,11 +309,17 @@ export function useProgress(userId: string | undefined) {
             value: row.value === null ? null : Number(row.value),
           })),
         ),
-        done: weeks.reduce((total, week) => total + week.done, 0),
-        planned: weeks.reduce((total, week) => total + week.planned, 0),
-        recovered: weeks.reduce((total, week) => total + week.recovered, 0),
-        behind: tally.queue.behind.length,
       };
     },
+    select: (progress) =>
+      progress.basis
+        ? {
+            ...progress,
+            ...scheduleOf(progress.basis, today, [
+              ...landedSince(progress.basis.readAt),
+              ...readQueue(),
+            ]),
+          }
+        : progress,
   });
 }

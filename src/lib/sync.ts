@@ -90,8 +90,8 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   exercise_notes: 'user_id,exercise_id',
   // One picture per movement, the same key as the note beside it.
   exercise_images: 'user_id,exercise_id',
-  // One change per day, so a skip from two phones lands on one row.
-  day_changes: 'user_id,local_date',
+  // One change per occurrence, so a skip from two phones lands on one row.
+  day_changes: 'user_id,program_id,local_date',
   profiles: 'id',
 };
 

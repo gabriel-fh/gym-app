@@ -18,7 +18,7 @@ import { useAuthGuard } from '@/features/auth/use-auth-guard';
 import { usePhaseChannel } from '@/features/phase/use-proposed';
 import { parseSettings } from '@/features/settings/settings';
 import { useWorkoutReminders } from '@/features/settings/use-reminders';
-import { livePlan, useToday, type TodayPlan } from '@/features/today/use-today';
+import { useToday } from '@/features/today/use-today';
 import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
@@ -27,7 +27,6 @@ import { migrateStorage } from '@/lib/storage';
 import { BugSheet } from '@/features/bugs/bug-sheet';
 import { useBugFlush } from '@/features/bugs/use-bug-flush';
 import { onLanded, useFlushOnReconnect } from '@/lib/sync';
-import { onEnqueue } from '@/lib/sync-queue';
 import { navigationThemes, useScheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -69,18 +68,6 @@ function Routes() {
 
   // A finished workout or a skip that reached the server leaves the phone's queue, which
   // the plan was read with, so the screens of the schedule read the plan again.
-  // What the phone writes is folded into the saved plan at once, so it stays there after
-  // the queue hands it to the server and until the plan is read again.
-  useEffect(
-    () =>
-      onEnqueue(() => {
-        queryClient.setQueriesData<TodayPlan>({ queryKey: ['today'] }, (plan) =>
-          plan ? livePlan(plan) : plan,
-        );
-      }),
-    [],
-  );
-
   useEffect(
     () =>
       onLanded((tables) => {

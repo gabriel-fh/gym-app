@@ -416,7 +416,8 @@ export default function TodayScreen() {
                         key={exercise.id}
                         exercise={exercise}
                         workoutId={workout.id}
-                        date={data?.localDate ?? null}
+                        // A carried workout keeps the prescription of the week it was planned in.
+                        date={workout.occurrence.date}
                       />
                     ))}
 

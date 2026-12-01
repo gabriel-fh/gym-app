@@ -219,8 +219,10 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
   const own = queue?.own ?? null;
   // Done later counts as done: marking the day too would log the same workout twice.
   const canMark = past && owed && !day?.session && own?.state !== 'doneLater';
-  // Ahead, the day shows what the queue offers it, which may be a carried workout.
-  const offer = !past && day?.kind === 'workout' ? (queue?.offer ?? null) : null;
+  // Ahead, an untrained workout day shows what the queue offers it, which may be a carried
+  // workout, or nothing when the queue has run out before it.
+  const queued = !past && day?.kind === 'workout' && !day.session && queue?.programId != null;
+  const offer = queued ? (queue?.offer ?? null) : null;
   const shownWorkout = offer
     ? {
         code: offer.code,
@@ -228,7 +230,9 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
         exercises: offer.exercises,
         estimatedMinutes: offer.estimatedMinutes,
       }
-    : (day?.workout ?? null);
+    : queued
+      ? null
+      : (day?.workout ?? null);
   const carriedFrom = offer && date && offer.occurrenceDate < date ? offer.occurrenceDate : null;
 
   return (
@@ -262,6 +266,8 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
                 ) : null}
               </View>
             </View>
+          ) : queued ? (
+            <Caption>{strings.calendar.noneQueued}</Caption>
           ) : day?.kind ? (
             <Body>{day.title ?? strings.calendar.dayRest}</Body>
           ) : (

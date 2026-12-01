@@ -266,6 +266,7 @@ export const strings = {
     skipped: 'Treino pulado',
     skippedHint: 'Ele saiu da fila. Desfazer devolve ele para a fila.',
     undoSkip: 'Desfazer pulo',
+    noneQueued: 'A fila não tem treino para este dia.',
   },
   assessment: {
     initial: 'Avaliação inicial',

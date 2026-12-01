@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { appStorage, readJson, writeJson } from './storage';
 
 const QUEUE_KEY = 'sync.queue';
+const LANDED_KEY = 'sync.landed';
 
 /**
  * The tables the app is allowed to write. Program tables are read-only here. The order
@@ -374,8 +375,59 @@ export function acknowledge(done: readonly Revision[]): void {
   }
 
   const accepted = new Set(done.map(revisionKey));
+  const queue = readQueue();
 
-  writeQueue(readQueue().filter((queued) => !accepted.has(revisionKey(queued))));
+  keepLanded(queue.filter((queued) => accepted.has(revisionKey(queued))));
+  writeQueue(queue.filter((queued) => !accepted.has(revisionKey(queued))));
+}
+
+/** The writes a saved read of the schedule has to be told about until it is read again. */
+const LANDED_TABLES: readonly SyncTable[] = ['sessions', 'day_changes'];
+/** Long enough for any read to come back; a read is the moment they stop mattering. */
+const LANDED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const LANDED_MAX = 200;
+
+const landedSchema = z.array(z.unknown()).transform((entries) =>
+  entries.flatMap((entry) => {
+    const parsed = operationSchema.extend({ landedAt: z.number() }).safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  }),
+);
+
+function readLanded() {
+  return readJson(appStorage, LANDED_KEY, landedSchema) ?? [];
+}
+
+function keepLanded(accepted: readonly SyncOperation[]): void {
+  const now = Date.now();
+  const fresh = accepted
+    .filter((operation) => LANDED_TABLES.includes(operation.table))
+    .map((operation) => ({ ...operation, landedAt: now }));
+
+  if (fresh.length === 0) {
+    return;
+  }
+
+  writeJson(
+    appStorage,
+    LANDED_KEY,
+    [...readLanded().filter((entry) => now - entry.landedAt < LANDED_KEEP_MS), ...fresh].slice(
+      -LANDED_MAX,
+    ),
+  );
+}
+
+/**
+ * Writes of this account the server took after a given moment, oldest first. A read of
+ * the schedule that began before they landed does not hold them yet; laid over it with
+ * what is still waiting, it shows what the phone did without waiting for the next read.
+ */
+export function landedSince(time: number): SyncOperation[] {
+  return ownQueue(
+    readLanded()
+      .filter((entry) => entry.landedAt > time)
+      .map(({ landedAt: _landedAt, ...operation }) => operation),
+  );
 }
 
 /**

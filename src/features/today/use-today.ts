@@ -9,11 +9,12 @@ import { pendingSessions } from '@/features/calendar/pending';
 import {
   calendarWeek,
   daysBetween,
-  localDateToday,
   phaseWeek,
   type LocalDate,
 } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
+import { landedSince, readQueue, type SyncOperation } from '@/lib/sync-queue';
+import { useLocalDate } from '@/lib/use-local-date';
 import type { Enums, Tables } from '@/types/database';
 
 type Program = Pick<
@@ -188,6 +189,8 @@ export type TodayPlan = {
   skips?: { programId: string; date: LocalDate }[];
   /** What each week of the phase changes, the same rows a session is built from. */
   weekOverrides?: WeekOverrideRow[];
+  /** When the read began, in milliseconds. Writes that landed later are not in it. */
+  readAt?: number;
 };
 
 function describe(row: TargetRow): string {
@@ -217,6 +220,7 @@ function describe(row: TargetRow): string {
 
 /** One read of the plan. Any part that fails fails the whole, so a gap never gets saved. */
 async function fetchPlan(): Promise<TodayPlan> {
+  const readAt = Date.now();
   const { data: programs, error } = await supabase
     .from('programs')
     .select('id, name, phase_number, weeks, starts_on, ends_on, status, week_offset, queue_from')
@@ -239,6 +243,7 @@ async function fetchPlan(): Promise<TodayPlan> {
       finished: [],
       skips: [],
       weekOverrides: [],
+      readAt,
     };
   }
 
@@ -362,6 +367,7 @@ async function fetchPlan(): Promise<TodayPlan> {
     skips: (skips.data ?? []).flatMap((row) =>
       row.program_id ? [{ programId: row.program_id, date: row.local_date }] : [],
     ),
+    readAt,
   };
 }
 
@@ -663,9 +669,13 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
   };
 }
 
-/** Workouts finished on this phone and still waiting to be sent. */
-export function pendingFinished(): FinishedRow[] {
-  return pendingSessions('0000-01-01', '9999-12-31').flatMap((row) =>
+/** Workouts finished on this phone that the plan does not hold yet, the last write of each. */
+export function pendingFinished(queue: readonly SyncOperation[]): FinishedRow[] {
+  const last = new Map(
+    pendingSessions('0000-01-01', '9999-12-31', queue).map((row) => [row.id, row]),
+  );
+
+  return [...last.values()].flatMap((row) =>
     row.program_id && (row.status === 'completed' || row.status === 'partial')
       ? [
           {
@@ -682,7 +692,9 @@ export function pendingFinished(): FinishedRow[] {
 
 /** The plan with what this phone did and has not sent yet: finished workouts and skips. */
 export function livePlan(plan: TodayPlan): TodayPlan {
-  return withPendingSkips(withPendingFinished(plan, pendingFinished()), pendingSkips());
+  // What landed after the read began, then what still waits: the later write wins.
+  const writes = [...landedSince(plan.readAt ?? 0), ...readQueue()];
+  return withPendingSkips(withPendingFinished(plan, pendingFinished(writes)), pendingSkips(writes));
 }
 
 /** The plan itself, for a screen that reads a day other than today from it. */
@@ -699,7 +711,7 @@ export function usePlan(userId: string | undefined) {
  * so a session that starts at 23:40 still belongs to that day.
  */
 export function useToday(userId: string | undefined) {
-  const localDate = localDateToday();
+  const localDate = useLocalDate();
 
   return useQuery<TodayPlan, Error, Today>({
     queryKey: ['today', userId],
