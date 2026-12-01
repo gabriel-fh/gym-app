@@ -271,6 +271,8 @@ export const strings = {
     unitSeconds: 's',
     unitKg: 'kg',
     missing: 'Esta fase não tem avaliação.',
+    failed: 'Não deu para abrir a avaliação. Veja a conexão e tente de novo.',
+    restAfter: 'Descanso de %s depois',
   },
   progress: {
     streak: 'Sequência',
@@ -431,8 +433,12 @@ export const strings = {
     advance: 'Adiantar',
     repeatTitle: 'Repetir a semana',
     advanceTitle: 'Adiantar a semana',
-    repeatBody: 'A semana que vem volta a ser a semana %s.',
-    advanceBody: 'A semana que vem passa a ser a semana %s.',
+    shiftToday: 'Hoje passa a valer a semana %s, no lugar da %s.',
+    shiftTodaySame: 'Hoje continua na semana %s.',
+    shiftNext: 'A partir de %s, semana %s.',
+    shiftLastOut: 'A fase continua terminando em %s, então a semana %s fica de fora.',
+    shiftLastOutMany: 'A fase continua terminando em %s, então as semanas %s a %s ficam de fora.',
+    shiftLastLonger: 'A fase continua terminando em %s, e a semana %s vale até lá.',
     confirm: 'Confirmar',
     cancel: 'Cancelar',
     atEdge: 'A fase não tem semana para esse lado.',
@@ -460,6 +466,12 @@ export const strings = {
     closeComment: 'O que você diria desta fase',
     closeConfirm: 'A fase vira histórico e o relatório é escrito. Não dá para reabrir pelo app.',
     closeFailed: 'Não deu para fechar a fase. Veja a conexão e tente de novo.',
+    closePending:
+      'Ainda há registros desta fase no celular. Conecte à internet, espere enviar e feche de novo.',
+    closeRefused:
+      'Um registro desta fase foi recusado ao enviar. Toque no aviso de envio para tentar de novo antes de fechar.',
+    closeChanged:
+      'Os dados da fase mudaram enquanto o relatório era montado. Tente fechar de novo.',
     report: 'Relatório da fase',
     reportClosedOn: 'Fechada em %s.',
     reportWorkouts: 'Treinos',

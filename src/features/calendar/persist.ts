@@ -3,6 +3,8 @@ import { randomUUID } from 'expo-crypto';
 import { enqueue } from '@/lib/sync-queue';
 import type { LocalDate } from '@/lib/local-date';
 
+import { pendingSessions } from './pending';
+
 type PastWorkout = {
   userId: string;
   programId: string | null;
@@ -19,6 +21,14 @@ type PastWorkout = {
  * is not before the start, and inventing a duration would be inventing data.
  */
 export function logPastWorkout(input: PastWorkout): string {
+  // A second tap, or a tap before the first one reached the server, is the same workout.
+  const already = pendingSessions(input.date, input.date).find(
+    (row) => row.status === 'completed' || row.status === 'partial',
+  );
+  if (already) {
+    return already.id;
+  }
+
   const id = randomUUID();
   const at = new Date(`${input.date}T12:00:00`).toISOString();
 
@@ -66,7 +76,11 @@ export function queueHabit(input: {
  * stepping on the scale twice in a morning leaves one number and not an average of
  * two moods.
  */
-export function queueWeight(input: { userId: string; date: LocalDate; weightKg: number | null }): void {
+export function queueWeight(input: {
+  userId: string;
+  date: LocalDate;
+  weightKg: number | null;
+}): void {
   enqueue('body_metrics', input.date, {
     user_id: input.userId,
     local_date: input.date,

@@ -10,9 +10,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
-import { closePhase } from '@/features/phase/closing';
+import { ClosingError, closePhase } from '@/features/phase/closing';
 import { weeksWord } from '@/features/phase/label';
-import { shiftFor } from '@/features/phase/model';
+import { shiftEffect, shiftFor } from '@/features/phase/model';
 import { adherenceOf, deltaOf, type PhaseReport } from '@/features/phase/report';
 import { askReview } from '@/features/phase/review';
 import { queueNote } from '@/features/phase/persist';
@@ -21,7 +21,7 @@ import { useNotes } from '@/features/phase/use-notes';
 import { useSync } from '@/lib/sync';
 import { formatMinutes } from '@/lib/duration';
 import { recordError } from '@/lib/error-reporting';
-import { fromLocalDate, localDateToday } from '@/lib/local-date';
+import { addDays, daysBetween, fromLocalDate, localDateToday } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -271,7 +271,17 @@ function Closing({
             await client.invalidateQueries();
           } catch (error) {
             recordError('close-phase', error);
-            Alert.alert(strings.phase.close, strings.phase.closeFailed);
+            const reason = error instanceof ClosingError ? error.reason : 'server';
+            Alert.alert(
+              strings.phase.close,
+              reason === 'pending'
+                ? strings.phase.closePending
+                : reason === 'refused'
+                  ? strings.phase.closeRefused
+                  : reason === 'changed'
+                  ? strings.phase.closeChanged
+                  : strings.phase.closeFailed,
+            );
           } finally {
             setClosing(false);
           }
@@ -440,14 +450,42 @@ export default function PhaseScreen() {
       return;
     }
 
-    const week = Math.min(
-      data.weeks,
-      Math.max(1, data.current + (direction === 'repeat' ? -1 : 1)),
-    );
+    // Said as it will be, worked out from the same rule the app reads the week by: the
+    // shift counts from today and the end date stays where it is.
+    const effect = shiftEffect({
+      elapsedDays: daysBetween(data.startsOn, localDateToday()),
+      totalDays: daysBetween(data.startsOn, data.endsOn),
+      weeks: data.weeks,
+      weekOffset: data.weekOffset,
+      nextOffset: next,
+    });
+    const day = (offset: number) => format(fromLocalDate(addDays(data.startsOn, offset)), 'dd/MM');
+    const end = format(fromLocalDate(data.endsOn), 'dd/MM');
 
-    const body = (
-      direction === 'repeat' ? strings.phase.repeatBody : strings.phase.advanceBody
-    ).replace('%s', String(week));
+    const body = [
+      effect.today.after === effect.today.before
+        ? strings.phase.shiftTodaySame.replace('%s', String(effect.today.after))
+        : strings.phase.shiftToday
+            .replace('%s', String(effect.today.after))
+            .replace('%s', String(effect.today.before)),
+      effect.next
+        ? strings.phase.shiftNext
+            .replace('%s', day(effect.next.from))
+            .replace('%s', String(effect.next.week))
+        : null,
+      effect.last < data.weeks - 1
+        ? strings.phase.shiftLastOutMany
+            .replace('%s', end)
+            .replace('%s', String(effect.last + 1))
+            .replace('%s', String(data.weeks))
+        : effect.last < data.weeks
+          ? strings.phase.shiftLastOut.replace('%s', end).replace('%s', String(data.weeks))
+          : next > 0
+            ? strings.phase.shiftLastLonger.replace('%s', end).replace('%s', String(data.weeks))
+            : null,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     Alert.alert(direction === 'repeat' ? strings.phase.repeat : strings.phase.advance, body, [
       { text: strings.phase.cancel, style: 'cancel' },

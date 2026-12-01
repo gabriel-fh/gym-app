@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
-import { isoWeekday, type LocalDate } from '@/lib/local-date';
+import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
+
+import { pendingSessions } from './pending';
 
 export type DayWorkout = {
   id: string;
@@ -16,6 +18,8 @@ export type DayWorkout = {
 export type DaySession = {
   id: string;
   status: Enums<'session_status'>;
+  /** Breaks a tie between two sessions of the same standing. A day saved before it was kept has none. */
+  startedAt?: string;
   setsDone: number;
   minutes: number | null;
   effort: number | null;
@@ -54,6 +58,35 @@ export type Day = {
  * The exception on the date wins over the weekly pattern, the same rule the month grid
  * and the Hoje screen read by.
  */
+/**
+ * Which assessment a date holds. The one due that day, or, when an exception moved an
+ * assessment day off its due date, the one whose due date is nearest: the initial sits
+ * at the start of the phase and the final at the end, so the nearer one is the one moved.
+ */
+export function assessmentOn(
+  date: LocalDate,
+  kind: Enums<'day_kind'> | null,
+  /** The one an exception names for the date, which says it outright. */
+  named: Enums<'assessment_kind'> | null,
+  assessments: readonly { kind: Enums<'assessment_kind'>; due_on: LocalDate }[],
+): Enums<'assessment_kind'> | null {
+  if (kind === 'assessment' && named) {
+    return named;
+  }
+
+  const due = assessments.find((row) => row.due_on === date);
+  if (due) {
+    return due.kind;
+  }
+
+  if (kind !== 'assessment' || assessments.length === 0) {
+    return null;
+  }
+
+  const gap = (row: { due_on: LocalDate }) => Math.abs(daysBetween(row.due_on, date));
+  return [...assessments].sort((a, b) => gap(a) - gap(b))[0].kind;
+}
+
 export function useDay(userId: string | undefined, date: LocalDate | null) {
   return useQuery<Day>({
     queryKey: ['day', userId, date],
@@ -77,7 +110,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
         program
           ? supabase
               .from('program_schedule_overrides')
-              .select('kind, title, notes, program_workout_id')
+              .select('kind, title, notes, program_workout_id, assessment')
               .eq('program_id', program.id)
               .eq('on_date', on)
               .maybeSingle()
@@ -104,13 +137,8 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           : Promise.resolve({ data: [] }),
         supabase.from('habit_logs').select('habit_id, count').eq('local_date', on),
         program
-          ? supabase
-              .from('program_assessments')
-              .select('kind')
-              .eq('program_id', program.id)
-              .eq('due_on', on)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
+          ? supabase.from('program_assessments').select('kind, due_on').eq('program_id', program.id)
+          : Promise.resolve({ data: [] }),
         supabase.from('body_metrics').select('weight_kg').eq('local_date', on).maybeSingle(),
       ]);
 
@@ -154,17 +182,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
         }
       }
 
-      const minutes =
-        session.data?.finished_at && session.data.started_at
-          ? Math.max(
-              0,
-              Math.round(
-                (new Date(session.data.finished_at).getTime() -
-                  new Date(session.data.started_at).getTime()) /
-                  60_000,
-              ),
-            )
-          : null;
+      const minutes = minutesOf(session.data?.started_at, session.data?.finished_at);
 
       return {
         date: on,
@@ -181,7 +199,12 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               exercises: workout.data.program_workout_exercises?.[0]?.count ?? 0,
             }
           : null,
-        assessmentKind: assessment.data?.kind ?? null,
+        assessmentKind: assessmentOn(
+          on,
+          entry?.kind ?? null,
+          override.data?.assessment ?? null,
+          assessment.data ?? [],
+        ),
         weightKg:
           body.data?.weight_kg === null || body.data?.weight_kg === undefined
             ? null
@@ -199,6 +222,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           ? {
               id: session.data.id,
               status: session.data.status,
+              startedAt: session.data.started_at,
               setsDone,
               minutes,
               effort: session.data.effort,
@@ -207,5 +231,58 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           : null,
       };
     },
+    // A day marked on the phone reads as trained before it reaches the server, offline
+    // included, so the sheet never offers to mark it a second time.
+    select: (day) => withPendingSession(day),
   });
+}
+
+/** The day with the session still on the phone in place of the server's, when there is one. */
+export function withPendingSession(day: Day, queue?: Parameters<typeof pendingSessions>[2]): Day {
+  const pending = sessionOfDay(pendingSessions(day.date, day.date, queue));
+
+  if (!pending) {
+    return day;
+  }
+
+  // The same choice the month makes: the phone's session speaks for the day when it is
+  // the same row, or when it ranks above the server's (finished over cut over open).
+  const same = day.session?.id === pending.id;
+
+  if (day.session && !same) {
+    const server = {
+      id: day.session.id,
+      status: day.session.status,
+      started_at: day.session.startedAt ?? '',
+    };
+    if (sessionOfDay([server, pending])?.id !== pending.id) {
+      return day;
+    }
+  }
+
+  // The sets and the length are the server's only for the same session: another one's
+  // would be passed off as this one's.
+  return {
+    ...day,
+    session: {
+      id: pending.id,
+      status: pending.status,
+      startedAt: pending.started_at,
+      setsDone: same ? (day.session?.setsDone ?? 0) : 0,
+      minutes:
+        minutesOf(pending.started_at, pending.finished_at) ??
+        (same ? (day.session?.minutes ?? null) : null),
+      effort: pending.effort,
+      notes: pending.notes,
+    },
+  };
+}
+
+function minutesOf(startedAt?: string | null, finishedAt?: string | null): number | null {
+  return finishedAt && startedAt
+    ? Math.max(
+        0,
+        Math.round((new Date(finishedAt).getTime() - new Date(startedAt).getTime()) / 60_000),
+      )
+    : null;
 }

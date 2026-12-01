@@ -95,10 +95,7 @@ export function useProgress(userId: string | undefined) {
           .from('program_assessment_items')
           .select('key, label, unit, exercise_id, exercises(slug)')
           .eq('program_id', program.id),
-        supabase
-          .from('assessment_results')
-          .select('item_key, value')
-          .eq('program_id', program.id),
+        supabase.from('assessment_results').select('item_key, value').eq('program_id', program.id),
       ]);
 
       const workoutIds = (workouts.data ?? []).map((row) => row.id);

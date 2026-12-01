@@ -53,13 +53,15 @@ describe('phaseForToday', () => {
   });
 
   it('falls back to the next phase to start', () => {
-    expect(phaseForToday([phase('next', '2026-12-07', '2027-01-03', 'scheduled')], '2026-12-01')?.id).toBe(
-      'next',
-    );
+    expect(
+      phaseForToday([phase('next', '2026-12-07', '2027-01-03', 'scheduled')], '2026-12-01')?.id,
+    ).toBe('next');
   });
 
   it('ignores a closed phase', () => {
-    expect(phaseForToday([phase('done', '2026-11-02', '2026-11-29', 'completed')], '2026-12-01')).toBeNull();
+    expect(
+      phaseForToday([phase('done', '2026-11-02', '2026-11-29', 'completed')], '2026-12-01'),
+    ).toBeNull();
   });
 });
 

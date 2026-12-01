@@ -13,6 +13,8 @@ import {
   type SetReading,
 } from './model';
 
+const isoWeekdayOf = (date: string) => ((new Date(`${date}T12:00:00`).getDay() + 6) % 7) + 1;
+
 const PHASE = { startsOn: '2026-11-23', endsOn: '2026-12-18', weeks: 4 };
 // Monday, Tuesday, Wednesday, Thursday, Friday.
 const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -25,6 +27,15 @@ describe('buildWeeks', () => {
     expect(weeks[0]).toMatchObject({ number: 1, from: '2026-11-23', planned: 5, done: 2 });
     // The phase ends on a Friday, so the last week owes five and not seven days of its own.
     expect(weeks[3]).toMatchObject({ number: 4, to: '2026-12-18', planned: 5, done: 0 });
+  });
+
+  it('reads the exceptions of each date and counts only the days that were owed', () => {
+    // Thursday the 26th moved to a rest day, Saturday the 28th asks for a workout instead.
+    const owed = (date: string) =>
+      date === '2026-11-28' || (date !== '2026-11-26' && WEEKDAYS.includes(isoWeekdayOf(date)));
+    const weeks = buildWeeks(PHASE, owed, new Set(['2026-11-26', '2026-11-28', '2026-11-29']));
+
+    expect(weeks[0]).toMatchObject({ planned: 5, done: 1 });
   });
 
   it('leaves out a week the phase never reaches', () => {

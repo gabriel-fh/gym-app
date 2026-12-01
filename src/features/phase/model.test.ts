@@ -1,4 +1,4 @@
-import { planWeeks, shiftFor, weekInForce } from './model';
+import { planWeeks, shiftEffect, shiftFor, weekInForce } from './model';
 
 describe('planWeeks', () => {
   const exercises = [
@@ -64,5 +64,51 @@ describe('shiftFor', () => {
   it('devolve nada quando o deslocamento sairia da fase', () => {
     expect(shiftFor({ weekOffset: -3, weeks: 4, direction: 'repeat' })).toBeNull();
     expect(shiftFor({ weekOffset: 3, weeks: 4, direction: 'advance' })).toBeNull();
+  });
+});
+
+describe('shiftEffect', () => {
+  // A four-week phase of 28 days, on its tenth day: week 2.
+  const base = { elapsedDays: 9, totalDays: 27, weeks: 4, weekOffset: 0 };
+
+  it('says that repeating changes today and leaves the last week out', () => {
+    expect(shiftEffect({ ...base, nextOffset: -1 })).toEqual({
+      today: { before: 2, after: 1 },
+      next: { from: 14, week: 2 },
+      last: 3,
+    });
+  });
+
+  it('says that skipping ahead runs the last week to the end', () => {
+    expect(shiftEffect({ ...base, nextOffset: 1 })).toEqual({
+      today: { before: 2, after: 3 },
+      next: { from: 14, week: 4 },
+      last: 4,
+    });
+  });
+
+  it('keeps week 1 on the first week when repeating', () => {
+    const effect = shiftEffect({ ...base, elapsedDays: 2, nextOffset: -1 });
+
+    expect(effect.today).toEqual({ before: 1, after: 1 });
+    expect(effect.next).toEqual({ from: 7, week: 1 });
+  });
+
+  it('has no next block in the last days of the phase', () => {
+    expect(shiftEffect({ ...base, elapsedDays: 25, nextOffset: -1 }).next).toBeNull();
+  });
+});
+
+describe('shiftEffect after two weeks back', () => {
+  it('still leaves the last week out when skipping one of them back', () => {
+    const effect = shiftEffect({
+      elapsedDays: 16,
+      totalDays: 27,
+      weeks: 4,
+      weekOffset: -2,
+      nextOffset: -1,
+    });
+
+    expect(effect.last).toBe(3);
   });
 });

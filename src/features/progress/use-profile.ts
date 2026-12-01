@@ -43,10 +43,7 @@ export function useProfile(userId: string | undefined, programId: string | null)
           .select('key, label, unit')
           .eq('program_id', id)
           .order('position', { ascending: true }),
-        supabase
-          .from('assessment_results')
-          .select('kind, item_key, value')
-          .eq('program_id', id),
+        supabase.from('assessment_results').select('kind, item_key, value').eq('program_id', id),
       ]);
 
       const rows = (items.data ?? []).filter((row) => row.key !== 'weight');
@@ -56,9 +53,7 @@ export function useProfile(userId: string | undefined, programId: string | null)
       }
 
       const read = (kind: string, key: string): number | null => {
-        const found = (results.data ?? []).find(
-          (row) => row.kind === kind && row.item_key === key,
-        );
+        const found = (results.data ?? []).find((row) => row.kind === kind && row.item_key === key);
 
         return found?.value === null || found?.value === undefined ? null : Number(found.value);
       };

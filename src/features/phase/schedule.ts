@@ -80,7 +80,11 @@ export type ScheduleEntry = {
 export function entryOn<
   Weekly extends ScheduleEntry & { weekday: number },
   Override extends ScheduleEntry & { on_date: LocalDate },
->(date: LocalDate, weekly: readonly Weekly[], overrides: readonly Override[]): ScheduleEntry | null {
+>(
+  date: LocalDate,
+  weekly: readonly Weekly[],
+  overrides: readonly Override[],
+): ScheduleEntry | null {
   const override = overrides.find((row) => row.on_date === date);
   if (override) {
     return override;

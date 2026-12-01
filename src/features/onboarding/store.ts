@@ -2,13 +2,7 @@ import { create } from 'zustand';
 
 import type { ThemePreference } from '@/features/settings/theme-preference';
 
-export type EquipmentKey =
-  | 'pullUpBar'
-  | 'chair'
-  | 'step'
-  | 'backpack'
-  | 'gripper'
-  | 'mat';
+export type EquipmentKey = 'pullUpBar' | 'chair' | 'step' | 'backpack' | 'gripper' | 'mat';
 
 type OnboardingDraft = {
   displayName: string;

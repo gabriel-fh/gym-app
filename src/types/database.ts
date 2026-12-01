@@ -1382,7 +1382,9 @@ export type Database = {
     }
     Functions: {
       close_phase: {
-        Args: { comments: string; program_id: string; report: Json }
+        Args:
+          | { comments: string; program_id: string; report: Json }
+          | { comments: string; data_version: string; program_id: string; report: Json }
         Returns: {
           created_at: string
           id: string
@@ -1427,6 +1429,10 @@ export type Database = {
       }
       import_program: {
         Args: { payload: Json; target_user: string }
+        Returns: string
+      }
+      phase_data_version: {
+        Args: { program_id: string }
         Returns: string
       }
       reopen_bug: {
