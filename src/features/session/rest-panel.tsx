@@ -5,7 +5,11 @@ import { AppState, Text, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Caption, Label } from '@/components/ui/typography';
 import { formatClock } from '@/lib/duration';
-import { getNotificationPermission, hasExactAlarmPermission } from '@/lib/notifications';
+import {
+  getNotificationPermission,
+  hasExactAlarmPermission,
+  isRestChannelMuted,
+} from '@/lib/notifications';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -22,16 +26,21 @@ type AlarmHealth = 'ok' | 'failed' | 'inexact' | 'blocked';
  */
 function useAlarmHealth(): AlarmHealth {
   const failed = useSessionStore((state) => state.alarmFailed);
+  const sound = useSessionStore((state) => state.sound);
   const [permissions, setPermissions] = useState({ notify: true, exact: true });
 
   useEffect(() => {
     let alive = true;
 
     const check = () => {
-      void Promise.all([getNotificationPermission(), hasExactAlarmPermission()])
-        .then(([notify, exact]) => {
+      void Promise.all([
+        getNotificationPermission(),
+        hasExactAlarmPermission(),
+        isRestChannelMuted(sound),
+      ])
+        .then(([notify, exact, muted]) => {
           if (alive) {
-            setPermissions({ notify, exact });
+            setPermissions({ notify: notify && !muted, exact });
           }
         })
         .catch(() => undefined);
@@ -49,7 +58,7 @@ function useAlarmHealth(): AlarmHealth {
       alive = false;
       app.remove();
     };
-  }, []);
+  }, [sound]);
 
   if (!permissions.notify) return 'blocked';
   if (failed) return 'failed';

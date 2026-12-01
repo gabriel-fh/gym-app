@@ -97,6 +97,20 @@ export async function ensureRestCategory(): Promise<void> {
   ]);
 }
 
+/**
+ * Android lets one channel be silenced while the app's others stay on. The rest alarm
+ * rings on the channel of its sound, so that channel is the one asked about.
+ */
+export async function isRestChannelMuted(sound: RestSound): Promise<boolean> {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+
+  const channel = await Notifications.getNotificationChannelAsync(restChannelId(sound));
+  // Silent counts too: the notice still lands, but nothing rings with the phone in a pocket.
+  return channel !== null && channel.importance < AndroidImportance.DEFAULT;
+}
+
 export async function getNotificationPermission(): Promise<boolean> {
   const { granted } = await Notifications.getPermissionsAsync();
   return granted;

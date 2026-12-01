@@ -67,7 +67,12 @@ function read(): SessionDraft | null {
   // whose end has passed is simply over: the alarm has already rung for it.
   const now = Date.now();
 
-  if (isClockImplausible(draft.rest, now) || readRest(draft.rest, now).done) {
+  // An idle rest is kept as it is, with the generation that just ended: the alarm's
+  // button may be what opened the app, and it is answered against that generation.
+  if (
+    draft.rest.status === 'running' &&
+    (isClockImplausible(draft.rest, now) || readRest(draft.rest, now).done)
+  ) {
     return { ...draft, rest: skipRest(draft.rest) };
   }
 

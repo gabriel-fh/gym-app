@@ -764,6 +764,20 @@ describe('the alarm button answers only its own rest', () => {
     expect(runningRest().exerciseId).toBe('se-a');
   });
 
+  it('answers the alarm that opened the app cold after the rest was saved as over', async () => {
+    await useSessionStore.getState().restFor('se-a');
+    const restId = runningRest().restId;
+    await useSessionStore.getState().stopRest();
+
+    useSessionStore.setState({ draft: null, ready: false, account: null });
+    await useSessionStore.getState().signedIn('user-1');
+
+    expect(useSessionStore.getState().draft?.rest).toEqual({ status: 'idle', lastRestId: restId });
+    expect(
+      await useSessionStore.getState().extend(30, 'se-a', { sessionId: 'session-1', restId }),
+    ).toBe(true);
+  });
+
   it('books the alarm on the channel of the chosen sound, with its rest in the data', async () => {
     await useSessionStore.getState().setSound('soft');
     await useSessionStore.getState().restFor('se-a');
