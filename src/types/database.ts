@@ -341,6 +341,7 @@ export type Database = {
         Row: {
           cancelled_at: string | null;
           created_at: string;
+          decided_at: string | null;
           id: string;
           kind: Database['public']['Enums']['day_change_kind'];
           local_date: string;
@@ -354,6 +355,7 @@ export type Database = {
         Insert: {
           cancelled_at?: string | null;
           created_at?: string;
+          decided_at?: string | null;
           id?: string;
           kind: Database['public']['Enums']['day_change_kind'];
           local_date: string;
@@ -366,6 +368,7 @@ export type Database = {
         Update: {
           cancelled_at?: string | null;
           created_at?: string;
+          decided_at?: string | null;
           id?: string;
           kind?: Database['public']['Enums']['day_change_kind'];
           local_date?: string;
