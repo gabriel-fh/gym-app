@@ -66,7 +66,11 @@ export default function MovementScreen() {
   const data = movement.data;
   const name = data?.name ?? planned?.name ?? '';
   const imageUrl = data?.imageUrl ?? planned?.imageUrl ?? null;
-  const rest = restShown(planned, data?.restSeconds);
+  const rest = restShown({
+    fromWorkout: Boolean(workout),
+    planned,
+    baseRest: data?.restSeconds,
+  });
 
   const navHeight = insets.top + 52;
 

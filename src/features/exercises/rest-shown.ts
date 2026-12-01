@@ -1,16 +1,17 @@
 /**
  * The rest the movement screen shows. Opened from a workout, it is the one of the date's
- * week, which only the plan knows; a plan saved before rests were kept shows none until
- * it is read again, because the catalog's base rest may not be that week's. Without a
- * workout to go by, the base rest is the only one there is.
+ * week, which only the plan knows: while the plan is not on the phone, or was saved
+ * before rests were kept, the screen shows none rather than the catalog's base rest,
+ * which may not be that week's. Without a workout, the base rest is the only one there is.
  */
-export function restShown(
-  planned: { restSeconds?: number | null } | null,
-  baseRest: number | null | undefined,
-): number | null {
-  if (planned) {
-    return planned.restSeconds ?? null;
+export function restShown(input: {
+  fromWorkout: boolean;
+  planned: { restSeconds?: number | null } | null;
+  baseRest: number | null | undefined;
+}): number | null {
+  if (input.fromWorkout) {
+    return input.planned?.restSeconds ?? null;
   }
 
-  return baseRest ?? null;
+  return input.baseRest ?? null;
 }
