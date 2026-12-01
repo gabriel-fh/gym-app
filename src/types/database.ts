@@ -215,31 +215,55 @@ export type Database = {
       };
       coach_messages: {
         Row: {
+          attempt: string | null;
           content: string;
           created_at: string;
           id: string;
+          reply_to: string | null;
           role: Database['public']['Enums']['coach_role'];
+          thread_id: string;
           updated_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
+          attempt?: string | null;
           content: string;
           created_at?: string;
           id: string;
+          reply_to?: string | null;
           role: Database['public']['Enums']['coach_role'];
+          thread_id: string;
           updated_at?: string;
           user_id: string;
         };
         Update: {
+          attempt?: string | null;
           content?: string;
           created_at?: string;
           id?: string;
+          reply_to?: string | null;
           role?: Database['public']['Enums']['coach_role'];
+          thread_id?: string;
           updated_at?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'coach_messages_reply_to_fkey';
+            columns: ['reply_to'];
+            isOneToOne: false;
+            referencedRelation: 'coach_messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'coach_messages_thread_owner_fkey';
+            columns: ['thread_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'coach_threads';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
       };
       coach_state: {
         Row: {
@@ -261,6 +285,53 @@ export type Database = {
           created_at?: string;
           summarized_through?: string | null;
           summary?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      coach_thread_tombstones: {
+        Row: {
+          deleted_at: string;
+          id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          deleted_at?: string;
+          id: string;
+        };
+        Update: {
+          deleted_at?: string;
+          id?: string;
+        };
+        Relationships: [];
+      };
+      coach_threads: {
+        Row: {
+          created_at: string;
+          id: string;
+          last_message_at: string | null;
+          legacy: boolean;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id: string;
+          last_message_at?: string | null;
+          legacy?: boolean;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          last_message_at?: string | null;
+          legacy?: boolean;
+          title?: string;
           updated_at?: string;
           user_id?: string;
         };
@@ -343,6 +414,41 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      exercise_media_lock: {
+        Row: {
+          holder: string;
+          name: string;
+          taken_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          holder?: string;
+          name: string;
+          taken_at?: string;
+        };
+        Update: {
+          holder?: string;
+          name?: string;
+          taken_at?: string;
+        };
+        Relationships: [];
+      };
+      exercise_media_retired: {
+        Row: {
+          path: string;
+          retired_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          path: string;
+          retired_at?: string;
+        };
+        Update: {
+          path?: string;
+          retired_at?: string;
+        };
+        Relationships: [];
       };
       exercise_notes: {
         Row: {
@@ -1494,6 +1600,28 @@ export type Database = {
               isSetofReturn: false;
             };
           };
+      coach_store_reply: {
+        Args: {
+          p_attempt: string;
+          p_content: string;
+          p_id: string;
+          p_question: string;
+        };
+        Returns: boolean;
+      };
+      coach_take_back: {
+        Args: { p_attempt: string; p_question: string };
+        Returns: boolean;
+      };
+      coach_take_send: {
+        Args: {
+          p_after_seconds: number;
+          p_attempt: string;
+          p_id: string;
+          p_user: string;
+        };
+        Returns: boolean;
+      };
       edit_bug: {
         Args: { p_id: string; p_text: string };
         Returns: {
