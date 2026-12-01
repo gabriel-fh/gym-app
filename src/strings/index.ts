@@ -396,8 +396,10 @@ export const strings = {
     batteryOpen: 'Abrir a tela de bateria',
     data: 'Dados',
     export: 'Exportar tudo em JSON',
-    exportHint: 'Um arquivo com tudo o que é seu, para guardar onde quiser.',
+    exportHint:
+      'Um arquivo com tudo o que é seu, para guardar onde quiser, inclusive o que ainda não foi enviado.',
     exportDone: '%s linhas no arquivo.',
+    exportReading: 'Lendo: %s linhas até agora.',
     exportFailed: 'Não deu para montar o arquivo.',
     update: 'Atualização',
     updateCheck: 'Procurar atualização',
