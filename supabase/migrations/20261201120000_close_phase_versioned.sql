@@ -26,32 +26,35 @@ begin
     raise exception 'program not found';
   end if;
 
+  -- Every row by its id and last write, not a count and the newest stamp: a write that
+  -- commits late carries the clock of when its transaction began, and could sit under a
+  -- newer stamp without moving the maximum.
   select md5(concat_ws('|',
-    (select count(*) || ':' || coalesce(max(s.updated_at)::text, '')
+    (select coalesce(string_agg(s.id::text || '@' || s.updated_at::text, ',' order by s.id), '')
        from public.sessions s
       where s.program_id = phase_data_version.program_id),
-    (select count(*) || ':' || coalesce(max(e.updated_at)::text, '')
+    (select coalesce(string_agg(e.id::text || '@' || e.updated_at::text, ',' order by e.id), '')
        from public.session_exercises e
        join public.sessions s on s.id = e.session_id
       where s.program_id = phase_data_version.program_id),
-    (select count(*) || ':' || coalesce(max(l.updated_at)::text, '')
+    (select coalesce(string_agg(l.id::text || '@' || l.updated_at::text, ',' order by l.id), '')
        from public.set_logs l
        join public.session_exercises e on e.id = l.session_exercise_id
        join public.sessions s on s.id = e.session_id
       where s.program_id = phase_data_version.program_id),
-    (select count(*) || ':' || coalesce(max(r.updated_at)::text, '')
+    (select coalesce(string_agg(r.id::text || '@' || r.updated_at::text, ',' order by r.id), '')
        from public.assessment_results r
       where r.program_id = phase_data_version.program_id),
-    (select count(*) || ':' || coalesce(max(b.updated_at)::text, '')
+    (select coalesce(string_agg(b.id::text || '@' || b.updated_at::text, ',' order by b.id), '')
        from public.body_metrics b
       where b.user_id = v_owner and b.local_date between v_starts and v_ends),
-    (select count(*) || ':' || coalesce(max(i.updated_at)::text, '')
+    (select coalesce(string_agg(i.id::text || '@' || i.updated_at::text, ',' order by i.id), '')
        from public.issues i
       where i.user_id = v_owner and i.local_date between v_starts and v_ends),
-    (select count(*) || ':' || coalesce(string_agg(w.weekday::text || w.kind::text, ',' order by w.weekday), '')
+    (select coalesce(string_agg(w.id::text || '@' || w.weekday::text || w.kind::text || coalesce(w.program_workout_id::text, ''), ',' order by w.id), '')
        from public.program_schedule w
       where w.program_id = phase_data_version.program_id),
-    (select count(*) || ':' || coalesce(max(o.updated_at)::text, '')
+    (select coalesce(string_agg(o.id::text || '@' || o.updated_at::text, ',' order by o.id), '')
        from public.program_schedule_overrides o
       where o.program_id = phase_data_version.program_id)
   )) into v_version;
@@ -77,11 +80,20 @@ declare
   v_status public.program_status;
   v_row public.phase_reports;
 begin
+  -- What the report reads holds still until the phase is closed: SHARE waits for the
+  -- writes already under way to commit and keeps new ones out until this commits, so the
+  -- version checked below is the data the phase closes on. The tables come first and the
+  -- phase row after, so a write that checks its key against the phase never waits on a
+  -- closing that waits on it.
+  lock table public.sessions, public.session_exercises, public.set_logs,
+    public.assessment_results, public.body_metrics, public.issues,
+    public.program_schedule, public.program_schedule_overrides in share mode;
+
   -- Two closings of one phase wait for each other here.
   select p.user_id, p.status into v_owner, v_status
   from public.programs p
   where p.id = close_phase.program_id
-  for update;
+  for no key update;
 
   if v_owner is null or v_owner <> (select auth.uid()) then
     raise exception 'program not found';

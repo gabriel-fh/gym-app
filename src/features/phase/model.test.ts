@@ -98,3 +98,17 @@ describe('shiftEffect', () => {
     expect(shiftEffect({ ...base, elapsedDays: 25, nextOffset: -1 }).next).toBeNull();
   });
 });
+
+describe('shiftEffect after two weeks back', () => {
+  it('still leaves the last week out when skipping one of them back', () => {
+    const effect = shiftEffect({
+      elapsedDays: 16,
+      totalDays: 27,
+      weeks: 4,
+      weekOffset: -2,
+      nextOffset: -1,
+    });
+
+    expect(effect.last).toBe(3);
+  });
+});

@@ -11,7 +11,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
 
-import { pendingSessions, withPending } from './pending';
+import { pendingSessions } from './pending';
 
 /**
  * What a day of the month turned out to be. The plan says what was owed and the
@@ -97,6 +97,40 @@ function totals(days: readonly MonthDay[]): Pick<Month, 'done' | 'planned'> {
   };
 }
 
+/**
+ * The days with the sessions still on the phone laid over them. A finished one makes the
+ * day done whatever the server last said; an open one says nothing yet.
+ */
+export function withPendingDays(
+  days: readonly MonthDay[],
+  today: LocalDate,
+  queue?: Parameters<typeof pendingSessions>[2],
+): MonthDay[] {
+  if (days.length === 0) {
+    return [...days];
+  }
+
+  const pending = pendingSessions(days[0].date, days[days.length - 1].date, queue);
+  if (pending.length === 0) {
+    return [...days];
+  }
+
+  return days.map((day) => {
+    const session = sessionOfDay(pending.filter((row) => row.local_date === day.date));
+    if (!session || day.outcome === 'done') {
+      return day;
+    }
+
+    const outcome = outcomeOf(
+      day.kind ? { kind: day.kind } : null,
+      session.status,
+      day.date,
+      today,
+    );
+    return outcome === 'done' || outcome === 'partial' ? { ...day, outcome } : day;
+  });
+}
+
 export function emptyMonth(anchor: LocalDate): Month {
   const today = localDateToday();
   const first = startOfMonth(anchor);
@@ -180,13 +214,8 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         }
       }
 
-      const sessionsByDate = new Map<
-        LocalDate,
-        { id: string; local_date: LocalDate; status: Enums<'session_status'>; started_at: string }[]
-      >();
-      for (const row of withPending(sessions.data ?? [], pendingSessions(from, to)).filter(
-        (session) => session.status !== 'discarded',
-      )) {
+      const sessionsByDate = new Map<LocalDate, NonNullable<typeof sessions.data>>();
+      for (const row of sessions.data ?? []) {
         sessionsByDate.set(row.local_date, [...(sessionsByDate.get(row.local_date) ?? []), row]);
       }
 
@@ -220,7 +249,11 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         ...totals(days),
       };
     },
-    // The saved copy is counted again too, so its totals follow the days it holds.
-    select: (month) => ({ ...month, ...totals(month.days) }),
+    // The saved copy is read again too: the days marked on the phone and not yet sent are
+    // laid over it, offline included, and the totals follow the days it holds.
+    select: (month) => {
+      const days = withPendingDays(month.days, today);
+      return { ...month, days, ...totals(days) };
+    },
   });
 }

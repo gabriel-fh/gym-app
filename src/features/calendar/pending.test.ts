@@ -2,7 +2,8 @@ import { clearQueue, markFailed, readQueue, setQueueOwner } from '@/lib/sync-que
 
 import { pendingSessions, withPending } from './pending';
 import { logPastWorkout } from './persist';
-import { assessmentOn } from './use-day';
+import { assessmentOn, withPendingSession } from './use-day';
+import { withPendingDays } from './use-month';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('expo-crypto', () => {
@@ -84,15 +85,60 @@ describe('assessmentOn', () => {
   ];
 
   it('reads the one due that day', () => {
-    expect(assessmentOn('2026-12-18', 'workout', assessments)).toBe('final');
+    expect(assessmentOn('2026-12-18', 'workout', null, assessments)).toBe('final');
   });
 
   it('finds the assessment an exception moved off its date', () => {
-    expect(assessmentOn('2026-12-20', 'assessment', assessments)).toBe('final');
-    expect(assessmentOn('2026-11-24', 'assessment', assessments)).toBe('initial');
+    expect(assessmentOn('2026-12-20', 'assessment', null, assessments)).toBe('final');
+    expect(assessmentOn('2026-11-24', 'assessment', null, assessments)).toBe('initial');
+  });
+
+  it('takes the assessment the exception names, wherever its date falls', () => {
+    expect(assessmentOn('2026-11-25', 'assessment', 'final', assessments)).toBe('final');
   });
 
   it('finds none on an ordinary day', () => {
-    expect(assessmentOn('2026-12-01', 'workout', assessments)).toBeNull();
+    expect(assessmentOn('2026-12-01', 'workout', null, assessments)).toBeNull();
+  });
+});
+
+describe('the calendar with the phone on top', () => {
+  const day = (date: string, outcome: 'missed' | 'planned' | 'done') => ({
+    date,
+    inMonth: true,
+    outcome,
+    isToday: false,
+    kind: 'workout' as const,
+    code: 'A',
+    title: null,
+  });
+
+  it('shows a day marked on the phone as done before it is sent', () => {
+    logPastWorkout(past);
+
+    const days = withPendingDays(
+      [day('2026-11-24', 'missed'), day('2026-11-25', 'missed')],
+      '2026-12-01',
+    );
+
+    expect(days.map((entry) => entry.outcome)).toEqual(['missed', 'done']);
+  });
+
+  it('gives the sheet the session marked on the phone, so it cannot be marked twice', () => {
+    const id = logPastWorkout(past);
+    const sheet = withPendingSession({
+      date: '2026-11-25',
+      programId: 'p',
+      kind: 'workout',
+      title: null,
+      notes: null,
+      workout: null,
+      assessmentKind: null,
+      weightKg: null,
+      habits: [],
+      session: null,
+    });
+
+    expect(sheet.session).toMatchObject({ id, status: 'completed' });
   });
 });

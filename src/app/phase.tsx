@@ -276,7 +276,9 @@ function Closing({
               strings.phase.close,
               reason === 'pending'
                 ? strings.phase.closePending
-                : reason === 'changed'
+                : reason === 'refused'
+                  ? strings.phase.closeRefused
+                  : reason === 'changed'
                   ? strings.phase.closeChanged
                   : strings.phase.closeFailed,
             );
@@ -471,11 +473,16 @@ export default function PhaseScreen() {
             .replace('%s', day(effect.next.from))
             .replace('%s', String(effect.next.week))
         : null,
-      direction === 'repeat'
-        ? effect.last < data.weeks
+      effect.last < data.weeks - 1
+        ? strings.phase.shiftLastOutMany
+            .replace('%s', end)
+            .replace('%s', String(effect.last + 1))
+            .replace('%s', String(data.weeks))
+        : effect.last < data.weeks
           ? strings.phase.shiftLastOut.replace('%s', end).replace('%s', String(data.weeks))
-          : null
-        : strings.phase.shiftLastLonger.replace('%s', end).replace('%s', String(data.weeks)),
+          : next > 0
+            ? strings.phase.shiftLastLonger.replace('%s', end).replace('%s', String(data.weeks))
+            : null,
     ]
       .filter(Boolean)
       .join('\n\n');

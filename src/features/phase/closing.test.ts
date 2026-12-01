@@ -1,8 +1,8 @@
-import { clearQueue, enqueue, readQueue, setQueueOwner } from '@/lib/sync-queue';
+import { clearQueue, enqueue, markFailed, readQueue, setQueueOwner } from '@/lib/sync-queue';
 
 import { supabase } from '@/lib/supabase';
 
-import { ClosingError, closePhase, feedsReport, unsentFor } from './closing';
+import { ClosingError, closePhase, feedsReport, refusedFor, unsentFor } from './closing';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
 jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn() }));
@@ -152,3 +152,26 @@ async function closingReport() {
   rpc.mockReset();
   return report;
 }
+
+describe('a row of the phase the server refused', () => {
+  it('stops the closing, since it would be left out for good', () => {
+    enqueue('assessment_results', 'r1', { user_id: 'me', program_id: 'p' });
+    enqueue('sessions', 's-old', { user_id: 'me', program_id: 'old', local_date: '2026-10-01' });
+    enqueue('session_exercises', 'e-old', { user_id: 'me', session_id: 's-old' });
+    enqueue('set_logs', 'l-old', { user_id: 'me', session_exercise_id: 'e-old' });
+    enqueue('set_logs', 'l-far', { user_id: 'me', session_exercise_id: 'on-server' });
+
+    const refuse = readQueue().map((operation) => ({
+      table: operation.table,
+      rowId: operation.rowId,
+      revision: operation.revision,
+      owner: operation.owner,
+      message: 'no',
+      code: '23514',
+    }));
+    markFailed(refuse);
+
+    // The assessment is of this phase; the old phase's set and the unplaceable one are not.
+    expect(refusedFor(phase).map((operation) => operation.rowId)).toEqual(['r1']);
+  });
+});

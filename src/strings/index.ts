@@ -437,6 +437,7 @@ export const strings = {
     shiftTodaySame: 'Hoje continua na semana %s.',
     shiftNext: 'A partir de %s, semana %s.',
     shiftLastOut: 'A fase continua terminando em %s, então a semana %s fica de fora.',
+    shiftLastOutMany: 'A fase continua terminando em %s, então as semanas %s a %s ficam de fora.',
     shiftLastLonger: 'A fase continua terminando em %s, e a semana %s vale até lá.',
     confirm: 'Confirmar',
     cancel: 'Cancelar',
@@ -467,6 +468,8 @@ export const strings = {
     closeFailed: 'Não deu para fechar a fase. Veja a conexão e tente de novo.',
     closePending:
       'Ainda há registros desta fase no celular. Conecte à internet, espere enviar e feche de novo.',
+    closeRefused:
+      'Um registro desta fase foi recusado ao enviar. Toque no aviso de envio para tentar de novo antes de fechar.',
     closeChanged:
       'Os dados da fase mudaram enquanto o relatório era montado. Tente fechar de novo.',
     report: 'Relatório da fase',

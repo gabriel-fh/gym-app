@@ -21,7 +21,7 @@ type Phase = {
  * Why a phase did not close. Each one is something I can act on: wait for the rows still
  * on the phone, try again once the data stops moving, or check the connection.
  */
-export type ClosingFailure = 'pending' | 'changed' | 'read' | 'server';
+export type ClosingFailure = 'pending' | 'refused' | 'changed' | 'read' | 'server';
 
 export class ClosingError extends Error {
   constructor(
@@ -72,6 +72,44 @@ export function unsentFor(phase: Phase, queue: readonly SyncOperation[] = readQu
   return ownQueue(queue).filter((operation) => !operation.failed && feedsReport(operation, phase));
 }
 
+/**
+ * Rows the server refused for good that are known to be of this phase. They will never
+ * land, so a report written now would leave them out for good: the closing stops and
+ * says so. A refused set is tied to the phase through its movement and session when
+ * those are on the phone too; one whose session is already on the server cannot be
+ * placed, and an old phase's refused set does not hold up every closing after it.
+ */
+export function refusedFor(phase: Phase, queue: readonly SyncOperation[] = readQueue()) {
+  const mine = ownQueue(queue);
+  const find = (table: SyncOperation['table'], rowId: unknown) =>
+    mine.find((operation) => operation.table === table && operation.rowId === rowId);
+
+  const sessionOf = (operation: SyncOperation): SyncOperation | undefined => {
+    if (operation.table === 'sessions') return operation;
+    if (operation.table === 'session_exercises') {
+      return find('sessions', operation.payload.session_id);
+    }
+    if (operation.table === 'set_logs') {
+      const movement = find('session_exercises', operation.payload.session_exercise_id);
+      return movement ? find('sessions', movement.payload.session_id) : undefined;
+    }
+    return undefined;
+  };
+
+  return mine.filter((operation) => {
+    if (!operation.failed || !feedsReport(operation, phase)) {
+      return false;
+    }
+
+    if (operation.table === 'set_logs' || operation.table === 'session_exercises') {
+      const session = sessionOf(operation);
+      return session !== undefined && feedsReport(session, phase);
+    }
+
+    return true;
+  });
+}
+
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -82,18 +120,26 @@ async function sendFirst(phase: Phase): Promise<void> {
   const deadline = Date.now() + SEND_WAIT_MS;
 
   while (unsentFor(phase).length > 0) {
-    if (Date.now() > deadline) {
+    const left = deadline - Date.now();
+
+    if (left <= 0) {
       throw new ClosingError('pending', 'rows of the phase are still on the phone');
     }
 
     if (useSync.getState().flushing) {
-      await pause(400);
+      await pause(Math.min(400, left));
     } else {
-      await useSync.getState().flush();
+      // A send that hangs does not hold the closing past its wait: the race ends at the
+      // deadline and the loop says what is still on the phone.
+      await Promise.race([useSync.getState().flush(), pause(left)]);
       if (unsentFor(phase).length > 0) {
-        await pause(400);
+        await pause(Math.min(400, Math.max(0, deadline - Date.now())));
       }
     }
+  }
+
+  if (refusedFor(phase).length > 0) {
+    throw new ClosingError('refused', 'the server refused rows of the phase');
   }
 }
 

@@ -5,7 +5,7 @@ import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import type { Enums } from '@/types/database';
 
-import { pendingSessions, withPending } from './pending';
+import { pendingSessions } from './pending';
 
 export type DayWorkout = {
   id: string;
@@ -64,8 +64,14 @@ export type Day = {
 export function assessmentOn(
   date: LocalDate,
   kind: Enums<'day_kind'> | null,
+  /** The one an exception names for the date, which says it outright. */
+  named: Enums<'assessment_kind'> | null,
   assessments: readonly { kind: Enums<'assessment_kind'>; due_on: LocalDate }[],
 ): Enums<'assessment_kind'> | null {
+  if (kind === 'assessment' && named) {
+    return named;
+  }
+
   const due = assessments.find((row) => row.due_on === date);
   if (due) {
     return due.kind;
@@ -102,7 +108,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
         program
           ? supabase
               .from('program_schedule_overrides')
-              .select('kind, title, notes, program_workout_id')
+              .select('kind, title, notes, program_workout_id, assessment')
               .eq('program_id', program.id)
               .eq('on_date', on)
               .maybeSingle()
@@ -139,13 +145,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
       }
 
       // The same rule the month grid reads by, so the sheet never contradicts the dot.
-      const session = {
-        data: sessionOfDay(
-          withPending(sessions.data ?? [], pendingSessions(on, on)).filter(
-            (row) => row.status !== 'discarded',
-          ),
-        ),
-      };
+      const session = { data: sessionOfDay(sessions.data ?? []) };
 
       const counts = new Map((logs.data ?? []).map((row) => [row.habit_id, row.count]));
 
@@ -207,7 +207,12 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
               exercises: workout.data.program_workout_exercises?.[0]?.count ?? 0,
             }
           : null,
-        assessmentKind: assessmentOn(on, entry?.kind ?? null, assessment.data ?? []),
+        assessmentKind: assessmentOn(
+          on,
+          entry?.kind ?? null,
+          override.data?.assessment ?? null,
+          assessment.data ?? [],
+        ),
         weightKg:
           body.data?.weight_kg === null || body.data?.weight_kg === undefined
             ? null
@@ -233,5 +238,29 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
           : null,
       };
     },
+    // A day marked on the phone reads as trained before it reaches the server, offline
+    // included, so the sheet never offers to mark it a second time.
+    select: (day) => withPendingSession(day),
   });
+}
+
+/** The day with the session still on the phone in place of the server's, when there is one. */
+export function withPendingSession(day: Day, queue?: Parameters<typeof pendingSessions>[2]): Day {
+  const pending = sessionOfDay(pendingSessions(day.date, day.date, queue));
+
+  if (!pending || (day.session && day.session.id !== pending.id)) {
+    return day;
+  }
+
+  return {
+    ...day,
+    session: {
+      id: pending.id,
+      status: pending.status,
+      setsDone: day.session?.setsDone ?? 0,
+      minutes: day.session?.minutes ?? null,
+      effort: pending.effort,
+      notes: pending.notes,
+    },
+  };
 }
