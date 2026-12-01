@@ -1,4 +1,4 @@
-import { buildToday, type TodayPlan } from './use-today';
+import { buildToday, workoutOn, type TodayPlan } from './use-today';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -141,5 +141,56 @@ describe('buildToday', () => {
 
     expect(before.next?.date).toBe('2026-11-23');
     expect(before.week[0]?.date).toBe('2026-11-23');
+  });
+
+  it('writes a workout with the week of the day it falls on', () => {
+    const target = {
+      sets: 4,
+      reps_min: 5,
+      reps_max: 5,
+      seconds_min: null,
+      seconds_max: null,
+      rir_target: null,
+    };
+    const weekly: TodayPlan = {
+      ...plan,
+      workouts: [
+        {
+          ...workout('a', 'A'),
+          exercises: [{ id: 'a-1', name: 'Barra', imageUrl: null, prescription: '', target }],
+        },
+        workout('b', 'B'),
+      ],
+      weekOverrides: [
+        {
+          program_workout_exercise_id: 'a-1',
+          week_number: 3,
+          sets: 2,
+          reps_min: null,
+          reps_max: null,
+          seconds_min: null,
+          seconds_max: null,
+          rir_target: null,
+        },
+      ],
+    };
+
+    expect(workoutOn(weekly, 'a', '2026-11-30')?.exercises[0]?.prescription).toBe(
+      '4 séries · 5 reps',
+    );
+    expect(workoutOn(weekly, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
+      '2 séries · 5 reps',
+    );
+
+    // Wednesday's rest points at Monday the 7th, in week 3.
+    const wednesday = buildToday(weekly, '2026-12-02');
+    expect(wednesday.next?.workout.exercises[0]?.prescription).toBe('2 séries · 5 reps');
+    expect(wednesday.weekWorkouts.find((entry) => entry.id === 'a')?.upcoming).toBe('2026-12-07');
+  });
+
+  it('keeps the written prescription of a plan saved before targets were kept', () => {
+    expect(workoutOn(plan, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
+      '5 séries · 3 reps',
+    );
   });
 });

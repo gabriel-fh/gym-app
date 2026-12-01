@@ -36,6 +36,28 @@ type Workout = {
   exercises: PlannedExercise[];
 };
 
+/** The numbers a prescription is written from, before and after a week changes them. */
+type TargetRow = {
+  sets: number | null;
+  reps_min: number | null;
+  reps_max: number | null;
+  seconds_min: number | null;
+  seconds_max: number | null;
+  rir_target: number | null;
+};
+
+type WeekOverrideRow = TargetRow & {
+  program_workout_exercise_id: string;
+  week_number: number;
+};
+
+/**
+ * A movement as the plan keeps it: the base numbers, so each day's prescription can be
+ * written with that day's week. A plan saved by an earlier build has only the written
+ * prescription, and that is what it shows until the next read.
+ */
+type PlanExercise = PlannedExercise & { target?: TargetRow };
+
 export type TodayItem = {
   kind: Enums<'day_kind'>;
   title: string | null;
@@ -64,6 +86,8 @@ export type WeekWorkout = {
   exerciseCount: number;
   weekdays: number[];
   exercises: PlannedExercise[];
+  /** The next day, from today, this workout falls on, so its preview shows that week. */
+  upcoming: LocalDate | null;
 };
 
 /** The next day that asks for a workout, for a day that asks for none. */
@@ -117,19 +141,14 @@ export type TodayPlan = {
   programs: Program[];
   schedule: ScheduleRow[];
   overrides: OverrideRow[];
-  workouts: (Workout & { programId: string })[];
+  workouts: (Omit<Workout, 'exercises'> & { programId: string; exercises: PlanExercise[] })[];
   /** The days each phase has a workout finished on, whole or in part. */
   doneDates: { programId: string; localDate: LocalDate }[];
+  /** What each week of the phase changes, the same rows a session is built from. */
+  weekOverrides?: WeekOverrideRow[];
 };
 
-function describe(row: {
-  sets: number | null;
-  reps_min: number | null;
-  reps_max: number | null;
-  seconds_min: number | null;
-  seconds_max: number | null;
-  rir_target: number | null;
-}): string {
+function describe(row: TargetRow): string {
   const range = (low: number | null, high: number | null, unit: string) => {
     if (low === null && high === null) {
       return null;
@@ -169,7 +188,14 @@ async function fetchPlan(): Promise<TodayPlan> {
   const ids = (programs ?? []).map((row) => row.id);
 
   if (ids.length === 0) {
-    return { programs: [], schedule: [], overrides: [], workouts: [], doneDates: [] };
+    return {
+      programs: [],
+      schedule: [],
+      overrides: [],
+      workouts: [],
+      doneDates: [],
+      weekOverrides: [],
+    };
   }
 
   const [schedule, overrides, workouts, sessions] = await Promise.all([
@@ -216,6 +242,22 @@ async function fetchPlan(): Promise<TodayPlan> {
   }
 
   const rows = exercises ?? [];
+
+  const { data: weekOverrides, error: overridesReadError } = rows.length
+    ? await supabase
+        .from('program_week_overrides')
+        .select(
+          'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, rir_target',
+        )
+        .in(
+          'program_workout_exercise_id',
+          rows.map((row) => row.id),
+        )
+    : { data: [], error: null };
+
+  if (overridesReadError) {
+    throw overridesReadError;
+  }
   const paths = await resolveImagePaths(
     rows.flatMap((row) =>
       row.exercises ? [{ exerciseId: row.exercises.id, imagePath: row.exercises.image_path }] : [],
@@ -246,8 +288,17 @@ async function fetchPlan(): Promise<TodayPlan> {
               ? (signed[paths[row.exercises.id] as string] ?? null)
               : null,
           prescription: describe(row),
+          target: {
+            sets: row.sets,
+            reps_min: row.reps_min,
+            reps_max: row.reps_max,
+            seconds_min: row.seconds_min,
+            seconds_max: row.seconds_max,
+            rir_target: row.rir_target,
+          },
         })),
     })),
+    weekOverrides: weekOverrides ?? [],
     doneDates: (sessions.data ?? []).flatMap((row) =>
       row.program_id ? [{ programId: row.program_id, localDate: row.local_date }] : [],
     ),
@@ -256,6 +307,78 @@ async function fetchPlan(): Promise<TodayPlan> {
 
 /** How far ahead a rest day looks for the next workout. */
 const NEXT_LOOKAHEAD_DAYS = 14;
+
+/** The prescription week a date falls in, the same one a session started that day uses. */
+function weekOn(program: Program, date: LocalDate): number {
+  return weekInForce({
+    elapsedDays: Math.max(0, daysBetween(program.starts_on, date)),
+    weeks: program.weeks,
+    weekOffset: program.week_offset,
+  });
+}
+
+/**
+ * Each movement written for one week: a week that changes a number changes what is
+ * shown, field by field, the way the session applies it (null means unchanged).
+ */
+function writtenFor(
+  exercises: readonly PlanExercise[],
+  overrides: readonly WeekOverrideRow[],
+  week: number | null,
+): PlannedExercise[] {
+  return exercises.map(({ target, ...exercise }) => {
+    if (!target) {
+      return exercise;
+    }
+
+    const change =
+      week === null
+        ? undefined
+        : overrides.find(
+            (row) => row.program_workout_exercise_id === exercise.id && row.week_number === week,
+          );
+    const pick = <K extends keyof TargetRow>(key: K) => change?.[key] ?? target[key];
+
+    return {
+      ...exercise,
+      prescription: describe({
+        sets: pick('sets'),
+        reps_min: pick('reps_min'),
+        reps_max: pick('reps_max'),
+        seconds_min: pick('seconds_min'),
+        seconds_max: pick('seconds_max'),
+        rir_target: pick('rir_target'),
+      }),
+    };
+  });
+}
+
+/**
+ * One workout as it will be on a given day: its movements written with that day's
+ * week. The preview opens on the day the workout next falls on.
+ */
+export function workoutOn(plan: TodayPlan, workoutId: string, date: LocalDate): WeekWorkout | null {
+  const workout = plan.workouts.find((row) => row.id === workoutId);
+  const program = workout ? plan.programs.find((row) => row.id === workout.programId) : undefined;
+
+  if (!workout || !program) {
+    return null;
+  }
+
+  return {
+    id: workout.id,
+    code: workout.code,
+    name: workout.name,
+    focus: workout.focus,
+    estimatedMinutes: workout.estimatedMinutes,
+    exerciseCount: workout.exercises.length,
+    weekdays: plan.schedule
+      .filter((row) => row.program_id === program.id && row.program_workout_id === workout.id)
+      .map((row) => row.weekday),
+    exercises: writtenFor(workout.exercises, plan.weekOverrides ?? [], weekOn(program, date)),
+    upcoming: date,
+  };
+}
 
 /** What the plan asks of one date. Pure, so any day can be read from the same saved plan. */
 export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
@@ -286,9 +409,7 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
 
   const elapsed = daysBetween(program.starts_on, localDate);
   const started = elapsed >= 0;
-  const weekNumber = started
-    ? weekInForce({ elapsedDays: elapsed, weeks: program.weeks, weekOffset: program.week_offset })
-    : null;
+  const weekNumber = started ? weekOn(program, localDate) : null;
   const inPhase = started && localDate <= program.ends_on;
   const within = (date: LocalDate) => date >= program.starts_on && date <= program.ends_on;
 
@@ -321,39 +442,31 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
   // extra, not one of the days the week asked for.
   const weekDone = owed.filter((day) => day.done).length;
 
-  const weekWorkouts: WeekWorkout[] = workouts.map((row) => ({
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    focus: row.focus,
-    estimatedMinutes: row.estimatedMinutes,
-    exerciseCount: row.exercises.length,
-    weekdays: weekly
-      .filter((entry) => entry.program_workout_id === row.id)
-      .map((entry) => entry.weekday),
-    exercises: row.exercises,
-  }));
-  const weekById = new Map(weekWorkouts.map((row) => [row.id, row]));
+  // The days ahead that ask for a workout, today first, each with the workout it asks.
+  const from = started ? localDate : program.starts_on;
+  const ahead: { date: LocalDate; workoutId: string }[] = [];
+  for (let step = 0; step <= NEXT_LOOKAHEAD_DAYS; step += 1) {
+    const date = addDays(from, step);
+    const entry = within(date) ? entryOn(date, weekly, overrides) : null;
+    if (entry?.program_workout_id) {
+      ahead.push({ date, workoutId: entry.program_workout_id });
+    }
+  }
+
+  const weekWorkouts: WeekWorkout[] = workouts.flatMap((row) => {
+    const upcoming = ahead.find((day) => day.workoutId === row.id)?.date ?? null;
+    const shown = workoutOn(plan, row.id, upcoming ?? localDate);
+    return shown ? [{ ...shown, upcoming }] : [];
+  });
 
   // Outside the dates of the phase nothing is owed, even if the weekday has a workout.
   const entry = inPhase ? entryOn(localDate, weekly, overrides) : null;
   const workout = entry?.program_workout_id ? (byId.get(entry.program_workout_id) ?? null) : null;
 
-  let next: NextWorkout | null = null;
-  if (!workout) {
-    const from = started ? localDate : addDays(program.starts_on, -1);
-    for (let step = 1; step <= NEXT_LOOKAHEAD_DAYS && !next; step += 1) {
-      const date = addDays(from, step);
-      if (!within(date)) {
-        continue;
-      }
-      const ahead = entryOn(date, weekly, overrides);
-      const found = ahead?.program_workout_id ? weekById.get(ahead.program_workout_id) : undefined;
-      if (found) {
-        next = { date, workout: found };
-      }
-    }
-  }
+  const following = workout ? undefined : ahead.find((day) => !started || day.date > localDate);
+  const nextWorkout = following ? workoutOn(plan, following.workoutId, following.date) : null;
+  const next: NextWorkout | null =
+    following && nextWorkout ? { date: following.date, workout: nextWorkout } : null;
 
   return {
     localDate,
@@ -379,12 +492,21 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
                 name: workout.name,
                 focus: workout.focus,
                 estimatedMinutes: workout.estimatedMinutes,
-                exercises: workout.exercises,
+                exercises: writtenFor(workout.exercises, plan.weekOverrides ?? [], weekNumber),
               }
             : null,
         }
       : null,
   };
+}
+
+/** The plan itself, for a screen that reads a day other than today from it. */
+export function usePlan(userId: string | undefined) {
+  return useQuery<TodayPlan>({
+    queryKey: ['today', userId],
+    enabled: Boolean(userId),
+    queryFn: fetchPlan,
+  });
 }
 
 /**

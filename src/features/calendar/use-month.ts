@@ -79,6 +79,22 @@ function outcomeOf(
  * really is. It is also what the screen draws while the query is in flight, so the
  * grid never blinks out and back.
  */
+/**
+ * What the month counts, read from its days. It runs on the saved copy as well as on a
+ * fresh read, so a month saved by an earlier build is counted the current way.
+ */
+function totals(days: readonly MonthDay[]): Pick<Month, 'done' | 'planned'> {
+  const inMonth = days.filter((day) => day.inMonth);
+
+  return {
+    // A workout on a rest day is extra: the count is of the days the phase asked for.
+    done: inMonth.filter(
+      (day) => day.kind === 'workout' && (day.outcome === 'done' || day.outcome === 'partial'),
+    ).length,
+    planned: inMonth.filter((day) => day.kind === 'workout').length,
+  };
+}
+
 export function emptyMonth(anchor: LocalDate): Month {
   const today = localDateToday();
   const first = startOfMonth(anchor);
@@ -191,17 +207,13 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         };
       });
 
-      const inMonth = days.filter((day) => day.inMonth);
-
       return {
         anchor,
         days,
-        // A workout on a rest day is extra: the count is of the days the phase asked for.
-        done: inMonth.filter(
-          (day) => day.kind === 'workout' && (day.outcome === 'done' || day.outcome === 'partial'),
-        ).length,
-        planned: inMonth.filter((day) => day.kind === 'workout').length,
+        ...totals(days),
       };
     },
+    // The saved copy is counted again too, so its totals follow the days it holds.
+    select: (month) => ({ ...month, ...totals(month.days) }),
   });
 }

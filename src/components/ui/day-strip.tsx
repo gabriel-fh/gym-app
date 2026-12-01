@@ -1,7 +1,9 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text, View } from 'react-native';
 
 import { dayOfMonth, isoWeekday, type LocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
 import { Caption } from './typography';
@@ -13,6 +15,8 @@ export type DayCell = {
   state: DayState;
   /** The letter of the workout the day asks for, so the strip says what each day is. */
   code: string | null;
+  /** Trained. Today keeps its own fill, so this is what says today is already done. */
+  done?: boolean;
 };
 
 const SPOKEN: Record<DayState, string> = {
@@ -61,6 +65,8 @@ const WEIGHT: Record<DayState, string> = {
  * whose fill says whether it was trained, is today, is still ahead or is a rest day.
  */
 export function DayStrip({ days }: Props) {
+  const colors = useThemeColors();
+
   return (
     <View className="flex-row justify-between">
       {days.slice(0, 7).map((day) => {
@@ -75,6 +81,7 @@ export function DayStrip({ days }: Props) {
                 strings.today.dayLabel.replace('%s', String(dayOfMonth(day.date))),
                 day.code ? strings.today.dayWorkout.replace('%s', day.code) : null,
                 SPOKEN[day.state] || null,
+                day.state === 'today' && day.done ? strings.today.dayDone : null,
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -89,12 +96,16 @@ export function DayStrip({ days }: Props) {
             </View>
 
             {/* Same height on every day, letter or not, so the row never steps. */}
-            <Caption
-              style={{ fontVariant: ['tabular-nums'] }}
-              className={day.state === 'missed' ? 'text-text' : ''}
-            >
-              {day.code ?? ' '}
-            </Caption>
+            {day.state === 'today' && day.done ? (
+              <MaterialCommunityIcons name="check-bold" size={16} color={colors.text} />
+            ) : (
+              <Caption
+                style={{ fontVariant: ['tabular-nums'] }}
+                className={day.state === 'missed' ? 'text-text' : ''}
+              >
+                {day.code ?? ' '}
+              </Caption>
+            )}
           </View>
         );
       })}

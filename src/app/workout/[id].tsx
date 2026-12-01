@@ -7,8 +7,9 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
-import { useToday } from '@/features/today/use-today';
+import { usePlan, workoutOn } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
+import { localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 
 /**
@@ -17,15 +18,16 @@ import { strings } from '@/strings';
  * gym without signal too. Starting stays on Hoje, where the day decides which one is owed.
  */
 export default function WorkoutPreviewScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
   const { session } = useSession();
-  const today = useToday(session?.user.id);
-  const workout = today.data?.weekWorkouts.find((entry) => entry.id === id) ?? null;
+  const plan = usePlan(session?.user.id);
+  // Written for the day it falls on: a week that changes the sets shows them changed.
+  const workout = plan.data ? workoutOn(plan.data, id, date || localDateToday()) : null;
 
   if (!workout) {
     return (
       <Screen title={strings.today.weekWorkouts} above={<Back />}>
-        {today.isLoading ? null : <Muted>{strings.today.previewMissing}</Muted>}
+        {plan.isLoading ? null : <Muted>{strings.today.previewMissing}</Muted>}
       </Screen>
     );
   }

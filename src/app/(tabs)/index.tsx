@@ -70,8 +70,8 @@ function meta(minutes: number | null, count: number): string {
  * One workout of the week, in the carousel. The day's workout wears the ember letter
  * and the others a quiet tile, so the eye finds today without reading.
  */
-function openWorkout(id: string) {
-  router.push({ pathname: '/workout/[id]', params: { id } });
+function openWorkout(id: string, date: string | null) {
+  router.push({ pathname: '/workout/[id]', params: date ? { id, date } : { id } });
 }
 
 function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: boolean }) {
@@ -82,7 +82,7 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
         '%s',
         `${workout.code}, ${workout.name}`,
       )}
-      onPress={() => openWorkout(workout.id)}
+      onPress={() => openWorkout(workout.id, workout.upcoming)}
       className="w-52 gap-3 rounded-lg bg-surface p-4 active:opacity-70"
     >
       <WorkoutBadge code={workout.code} size={34} today={isToday} />
@@ -149,7 +149,7 @@ export default function TodayScreen() {
                 ? 'missed'
                 : 'planned';
 
-      return { date: day.date, state, code: day.code };
+      return { date: day.date, state, code: day.code, done: day.done };
     }) ?? [];
 
   const untilStart =
@@ -408,7 +408,7 @@ export default function TodayScreen() {
                         '%s',
                         `${data.next.workout.code}, ${data.next.workout.name}`,
                       )}
-                      onPress={() => data.next && openWorkout(data.next.workout.id)}
+                      onPress={() => data.next && openWorkout(data.next.workout.id, data.next.date)}
                       className="gap-3 rounded-md bg-surface-muted p-4 active:opacity-70"
                     >
                       <Caption>
