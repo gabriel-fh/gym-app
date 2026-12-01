@@ -26,7 +26,9 @@ type Input = {
   hour: number;
   minute: number;
   /** ISO weekdays the phase asks for a workout on. */
-  weekdays: readonly number[];
+  weekdays?: readonly number[];
+  /** The days the queue offers a workout on. When given, they are the days that ring. */
+  dates?: readonly LocalDate[];
   quiet: QuietHours;
   /** How far ahead to schedule. The app reschedules every time it opens. */
   days?: number;
@@ -37,19 +39,28 @@ type Input = {
  * that was chosen, never inside the quiet window and never in the past. Android holds
  * only so many scheduled notifications, and a week is as far as a plan is trustworthy.
  */
-export function nextReminders({ now, hour, minute, weekdays, quiet, days = 7 }: Input): Date[] {
-  if (weekdays.length === 0 || isQuiet(hour, quiet)) {
+export function nextReminders({
+  now,
+  hour,
+  minute,
+  weekdays = [],
+  dates,
+  quiet,
+  days = 7,
+}: Input): Date[] {
+  if ((dates ? dates.length === 0 : weekdays.length === 0) || isQuiet(hour, quiet)) {
     return [];
   }
 
   const owed = new Set(weekdays);
+  const offered = dates ? new Set(dates) : null;
   const today: LocalDate = localDateToday(now);
   const out: Date[] = [];
 
   for (let ahead = 0; ahead < days; ahead += 1) {
     const date = addDays(today, ahead);
 
-    if (!owed.has(isoWeekday(date))) {
+    if (offered ? !offered.has(date) : !owed.has(isoWeekday(date))) {
       continue;
     }
 

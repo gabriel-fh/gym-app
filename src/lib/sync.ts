@@ -60,6 +60,11 @@ type UpsertResult = {
   status?: number;
   /** For a keyed table, what became of each row. */
   answers?: KeyedAnswer[];
+  /**
+   * For a table the server may keep as it was or change on the way in, the rows it stored,
+   * by row id, with the fields it stored them with. A row missing was kept as it was.
+   */
+  stored?: Map<string, Record<string, unknown>>;
 };
 
 /**
@@ -90,16 +95,61 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   exercise_notes: 'user_id,exercise_id',
   // One picture per movement, the same key as the note beside it.
   exercise_images: 'user_id,exercise_id',
-  day_changes: 'id',
+  // One change per occurrence, so a skip from two phones lands on one row.
+  day_changes: 'user_id,program_id,local_date',
   profiles: 'id',
 };
 
-function upsert(table: SyncTable, operations: readonly SyncOperation[]): Promise<UpsertResult> {
-  return Promise.resolve(
-    supabase.from(table).upsert(operations.map((operation) => operation.payload) as never, {
+async function upsert(
+  table: SyncTable,
+  operations: readonly SyncOperation[],
+): Promise<UpsertResult> {
+  const request = supabase
+    .from(table)
+    .upsert(operations.map((operation) => operation.payload) as never, {
       onConflict: CONFLICT_TARGET[table],
-    }),
-  ) as Promise<UpsertResult>;
+    });
+
+  if (table === 'sessions') {
+    // The server lets go of an occurrence that no longer matches the plan: what the phone
+    // lays over a read is the occurrence it stored, not the one sent.
+    const result = (await Promise.resolve(request.select('id, occurrence_date'))) as {
+      data: { id: string; occurrence_date: string | null }[] | null;
+      error: UpsertResult['error'];
+      status?: number;
+    };
+
+    return {
+      error: result.error,
+      status: result.status,
+      stored: new Map(
+        (result.data ?? []).map((row) => [row.id, { occurrence_date: row.occurrence_date }]),
+      ),
+    };
+  }
+
+  if (table === 'day_changes') {
+    // The server keeps a skip as it is when the write carries an older decision, and says
+    // nothing about it: only the rows it hands back were changed.
+    const result = (await Promise.resolve(request.select('user_id, program_id, local_date'))) as {
+      data: { user_id: string; program_id: string | null; local_date: string }[] | null;
+      error: UpsertResult['error'];
+      status?: number;
+    };
+
+    return {
+      error: result.error,
+      status: result.status,
+      stored: new Map(
+        (result.data ?? []).map((row) => [
+          `${row.user_id}:${row.program_id}:${row.local_date}`,
+          {},
+        ]),
+      ),
+    };
+  }
+
+  return (await Promise.resolve(request)) as UpsertResult;
 }
 
 /** PostgREST's answer for a function it does not have. */
@@ -169,7 +219,7 @@ export function settle(
   result: UpsertResult,
 ): void {
   if (!result.answers) {
-    acknowledge(revisionsOf(table, operations));
+    acknowledge(revisionsOf(table, operations), { sent: operations, stored: result.stored });
     return;
   }
 
@@ -207,7 +257,7 @@ export function settle(
     }
   }
 
-  acknowledge(revisionsOf(table, done));
+  acknowledge(revisionsOf(table, done), { sent: done });
   markConflicts(turnedDown);
 }
 
@@ -222,6 +272,20 @@ function revisionsOf(table: SyncTable, operations: readonly SyncOperation[]) {
 
 /** A write that lands while a flush runs is sent by one more round right after it. */
 let again = false;
+
+type LandedListener = (tables: readonly SyncTable[]) => void;
+const landedListeners = new Set<LandedListener>();
+
+/**
+ * Called with the tables whose rows the server just took. A row the server holds leaves
+ * the phone's queue, so a screen that laid the queue over a saved read has to read again.
+ */
+export function onLanded(listener: LandedListener): () => void {
+  landedListeners.add(listener);
+  return () => {
+    landedListeners.delete(listener);
+  };
+}
 
 export const useSync = create<SyncState>((set, get) => ({
   pending: 0,
@@ -250,6 +314,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
     set({ flushing: true });
     again = false;
+    const landed = new Set<SyncTable>();
 
     // The flush belongs to the account that started it. Once another signs in, the
     // client speaks with the new credentials, and a refusal of my rows under them says
@@ -268,6 +333,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
         if (!whole.error) {
           settle(group.table, group.operations, whole);
+          landed.add(group.table);
           set({ lastError: null });
           continue;
         }
@@ -298,6 +364,7 @@ export const useSync = create<SyncState>((set, get) => ({
 
           if (!one.error) {
             settle(group.table, [operation], one);
+            landed.add(group.table);
             continue;
           }
 
@@ -341,6 +408,12 @@ export const useSync = create<SyncState>((set, get) => ({
         again = true;
       }
       set({ flushing: false, pending: pendingCount(), failed: failedCount() });
+
+      if (landed.size > 0) {
+        for (const listener of landedListeners) {
+          listener([...landed]);
+        }
+      }
     }
 
     if (again) {

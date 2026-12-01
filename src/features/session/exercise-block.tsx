@@ -7,6 +7,7 @@ import { Body, Caption } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
+import { plannedLog } from './actions';
 import { prescriptionOf, setsDone, type SessionExercise } from './model';
 import { RestRow } from './rest-row';
 import type { RestState } from './rest-timer';
@@ -48,9 +49,16 @@ function Check({ done, onPress, label }: { done: boolean; onPress: () => void; l
 /**
  * One exercise of the day, as a block you work through rather than a step you are put
  * in. The whole workout is on the screen at once: what is coming, what is in, and how
- * long the rest after each one is. Tapping the block opens it; the rest row starts the
- * clock without opening anything.
+ * long the rest after each one is. Tapping the block opens it; the rest row logs the set
+ * the phase asks for and starts its clock, without opening anything.
  */
+const LOG_LABEL = {
+  set: strings.session.logAndRest,
+  left: strings.session.logLeft,
+  right: strings.session.logRightAndRest,
+  none: null,
+} as const;
+
 export function ExerciseBlock({
   exercise,
   rest,
@@ -117,6 +125,7 @@ export function ExerciseBlock({
           exerciseId={exercise.id}
           onStart={onStartRest}
           onStop={onStopRest}
+          logs={LOG_LABEL[plannedLog(exercise) ?? 'none']}
           inset
         />
       ) : null}

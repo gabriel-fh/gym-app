@@ -164,4 +164,53 @@ describe('a context read in part', () => {
     expect(dayFrom('2026-02-31')).not.toBe('2026-02-31');
     expect(dayFrom('amanhã')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  describe('with the workout queue', () => {
+    it('names a carried workout as late and prescribes it with the week it was planned in', () => {
+      // Monday 2026-12-07 (week 3) offers Tuesday 2026-12-01's B (week 2).
+      const text = writeContext({
+        ...base,
+        today: '2026-12-07',
+        queue: {
+          offered: { workoutId: 'b', occurrenceDate: '2026-12-01' },
+          doneToday: false,
+          behind: 1,
+          unknown: false,
+        },
+      });
+
+      expect(text).toContain('B Perna e core (atrasado, era de 2026-12-01)');
+      expect(text).toContain('prescrição da semana 2');
+      expect(text).toContain('4 séries');
+      expect(text).toContain('Treinos atrasados na fila: 1.');
+    });
+
+    it('says the day is done once it was trained', () => {
+      const text = writeContext({
+        ...base,
+        queue: { offered: null, doneToday: true, behind: 0, unknown: false },
+      });
+
+      expect(text).toContain('O treino de hoje já foi feito.');
+      expect(text).not.toContain('Treino de hoje:');
+    });
+
+    it('does not name a workout when the queue did not load', () => {
+      const text = writeContext({
+        ...base,
+        queue: { offered: null, doneToday: false, behind: 0, unknown: true },
+      });
+
+      expect(text).toContain('Não afirme qual é o treino de hoje.');
+    });
+
+    it('gives no balance from a queue that did not load', () => {
+      const text = writeContext({
+        ...base,
+        queue: { offered: null, doneToday: false, behind: 3, unknown: true },
+      });
+
+      expect(text).not.toContain('Treinos atrasados na fila');
+    });
+  });
 });

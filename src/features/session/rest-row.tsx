@@ -23,6 +23,8 @@ type Props = {
   inset?: boolean;
   /** Half a row, beside the load, instead of the full width. */
   compact?: boolean;
+  /** When a tap also records a set, what it records, said on the row instead of the rest. */
+  logs?: string | null;
 };
 
 /**
@@ -39,6 +41,7 @@ export function RestRow({
   onStop,
   inset = false,
   compact = false,
+  logs = null,
 }: Props) {
   const colors = useThemeColors();
   const running = rest.status === 'running' && rest.exerciseId === exerciseId;
@@ -60,7 +63,7 @@ export function RestRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={running ? strings.session.restSkip : strings.session.restStart}
+      accessibilityLabel={running ? strings.session.restSkip : (logs ?? strings.session.restStart)}
       onPress={running ? onStop : onStart}
       style={{ minHeight: minTouchTarget }}
       className={`${
@@ -99,10 +102,12 @@ export function RestRow({
             {formatClock(seconds)}
           </Text>
 
-          <Caption className="flex-1">{strings.session.restBetween}</Caption>
+          <Caption className="flex-1">
+            {!running && logs ? logs : strings.session.restBetween}
+          </Caption>
 
           <MaterialCommunityIcons
-            name={running ? 'stop' : 'play'}
+            name={running ? 'stop' : logs ? 'check' : 'play'}
             size={24}
             color={running ? colors.accent : colors.text}
           />

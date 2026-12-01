@@ -32,7 +32,15 @@ export type PhaseReport = {
     endsOn: LocalDate;
     weeks: number;
   };
-  workouts: { done: number; planned: number };
+  workouts: {
+    /** Done on the day the plan put them on. */
+    done: number;
+    planned: number;
+    /** Done on a later day, from the queue. Absent from reports written before it. */
+    recovered?: number;
+    /** Still in the queue when the phase closed. Absent from reports written before it. */
+    owed?: number;
+  };
   /** Week by week, in the order of the phase. */
   weekly: { number: number; done: number; planned: number }[];
   volume: { sets: number; reps: number; seconds: number };
@@ -48,6 +56,8 @@ export type PhaseReport = {
 type Input = {
   phase: PhaseReport['phase'];
   weekly: PhaseReport['weekly'];
+  /** What the queue says at the close. */
+  queue?: { recovered: number; owed: number };
   sets: readonly { reps: number | null; seconds: number | null }[];
   records: readonly ReportRecord[];
   assessment: readonly ReportItem[];
@@ -79,6 +89,7 @@ export function buildReport(input: Input): PhaseReport {
     workouts: {
       done: input.weekly.reduce((total, week) => total + week.done, 0),
       planned: input.weekly.reduce((total, week) => total + week.planned, 0),
+      ...(input.queue ? { recovered: input.queue.recovered, owed: input.queue.owed } : {}),
     },
     weekly: [...input.weekly],
     volume,
@@ -117,7 +128,12 @@ const reportSchema = z.object({
     endsOn: z.string(),
     weeks: z.number(),
   }),
-  workouts: z.object({ done: z.number(), planned: z.number() }),
+  workouts: z.object({
+    done: z.number(),
+    planned: z.number(),
+    recovered: z.number().optional(),
+    owed: z.number().optional(),
+  }),
   weekly: z.array(z.object({ number: z.number(), done: z.number(), planned: z.number() })),
   volume: z.object({ sets: z.number(), reps: z.number(), seconds: z.number() }),
   records: z.array(z.object({ name: z.string(), unit: unitSchema, best: z.number() })),

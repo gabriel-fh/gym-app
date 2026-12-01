@@ -339,7 +339,9 @@ export type Database = {
       };
       day_changes: {
         Row: {
+          cancelled_at: string | null;
           created_at: string;
+          decided_at: string | null;
           id: string;
           kind: Database['public']['Enums']['day_change_kind'];
           local_date: string;
@@ -351,8 +353,10 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          cancelled_at?: string | null;
           created_at?: string;
-          id: string;
+          decided_at?: string | null;
+          id?: string;
           kind: Database['public']['Enums']['day_change_kind'];
           local_date: string;
           moved_to?: string | null;
@@ -362,7 +366,9 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          cancelled_at?: string | null;
           created_at?: string;
+          decided_at?: string | null;
           id?: string;
           kind?: Database['public']['Enums']['day_change_kind'];
           local_date?: string;
@@ -1287,6 +1293,7 @@ export type Database = {
           id: string;
           name: string;
           phase_number: number;
+          queue_from: string | null;
           source: Database['public']['Enums']['program_source'];
           starts_on: string;
           status: Database['public']['Enums']['program_status'];
@@ -1307,6 +1314,7 @@ export type Database = {
           id?: string;
           name: string;
           phase_number: number;
+          queue_from?: string | null;
           source?: Database['public']['Enums']['program_source'];
           starts_on: string;
           status?: Database['public']['Enums']['program_status'];
@@ -1326,6 +1334,7 @@ export type Database = {
           id?: string;
           name?: string;
           phase_number?: number;
+          queue_from?: string | null;
           source?: Database['public']['Enums']['program_source'];
           starts_on?: string;
           status?: Database['public']['Enums']['program_status'];
@@ -1405,6 +1414,7 @@ export type Database = {
           kind: Database['public']['Enums']['day_kind'];
           local_date: string;
           notes: string | null;
+          occurrence_date: string | null;
           program_id: string | null;
           program_workout_id: string | null;
           sleep: number | null;
@@ -1424,6 +1434,7 @@ export type Database = {
           kind?: Database['public']['Enums']['day_kind'];
           local_date: string;
           notes?: string | null;
+          occurrence_date?: string | null;
           program_id?: string | null;
           program_workout_id?: string | null;
           sleep?: number | null;
@@ -1442,6 +1453,7 @@ export type Database = {
           kind?: Database['public']['Enums']['day_kind'];
           local_date?: string;
           notes?: string | null;
+          occurrence_date?: string | null;
           program_id?: string | null;
           program_workout_id?: string | null;
           sleep?: number | null;
@@ -1732,6 +1744,7 @@ export type Database = {
           id: string;
           name: string;
           phase_number: number;
+          queue_from: string | null;
           source: Database['public']['Enums']['program_source'];
           starts_on: string;
           status: Database['public']['Enums']['program_status'];
@@ -1760,6 +1773,7 @@ export type Database = {
           id: string;
           name: string;
           phase_number: number;
+          queue_from: string | null;
           source: Database['public']['Enums']['program_source'];
           starts_on: string;
           status: Database['public']['Enums']['program_status'];

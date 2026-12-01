@@ -52,7 +52,7 @@ describe('what the closing waits for', () => {
 /** A read that answers `result` however it is built. */
 function chain(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {};
-  for (const method of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'order', 'range', 'upsert']) {
+  for (const method of ['select', 'eq', 'in', 'is', 'gte', 'lte', 'order', 'range', 'upsert', 'single']) {
     builder[method] = () => builder;
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);

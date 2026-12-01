@@ -183,6 +183,12 @@ function Report({ report }: { report: PhaseReport }) {
           .replace('%s', String(report.workouts.done))
           .replace('%s', String(report.workouts.planned))}
       />
+      {report.workouts.recovered ? (
+        <Line label={strings.phase.reportRecovered} value={String(report.workouts.recovered)} />
+      ) : null}
+      {report.workouts.owed ? (
+        <Line label={strings.phase.reportOwed} value={String(report.workouts.owed)} />
+      ) : null}
       <Line label={strings.phase.reportAdherence} value={`${percent}%`} />
       <Line label={strings.phase.reportVolume} value={String(report.volume.sets)} />
       <Line label={strings.phase.reportReps} value={String(report.volume.reps)} />

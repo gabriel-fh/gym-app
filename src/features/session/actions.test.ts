@@ -5,6 +5,7 @@ import {
   isSessionComplete,
   logSet,
   nextSet,
+  plannedLog,
   progress,
   skipExercise,
   undoLastSet,
@@ -109,6 +110,20 @@ describe('nextSet', () => {
 
     expect(closesTheSet(find(draft, 'se-a'))).toBe(false);
     expect(closesTheSet(find(press(draft, 'se-a', 1), 'se-a'))).toBe(true);
+  });
+});
+
+describe('plannedLog', () => {
+  it('records a set, or the side the set still owes', () => {
+    expect(plannedLog(find(draftOf([row('a', 1)]), 'se-a'))).toBe('set');
+
+    const sided = draftOf([row('a', 1, {}, { per_side: true })]);
+    expect(plannedLog(find(sided, 'se-a'))).toBe('left');
+    expect(plannedLog(find(press(sided, 'se-a', 1), 'se-a'))).toBe('right');
+  });
+
+  it('records nothing once every set asked for is in', () => {
+    expect(plannedLog(find(press(draftOf([row('a', 1)]), 'se-a', 3), 'se-a'))).toBeNull();
   });
 });
 

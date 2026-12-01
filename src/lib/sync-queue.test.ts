@@ -4,6 +4,7 @@ import {
   clearQueue,
   enqueue,
   groupByTable,
+  landedSince,
   merge,
   readQueue,
   type SyncOperation,
@@ -143,6 +144,78 @@ describe('acknowledging a flush', () => {
     const left = readQueue();
     expect(left).toHaveLength(1);
     expect(left[0].payload.status).toBe('completed');
+  });
+});
+
+describe('what landed after a read', () => {
+  beforeEach(() => {
+    clearQueue();
+    appStorage.remove('sync.landed');
+  });
+
+  it('keeps an accepted skip for a read that began before it landed', () => {
+    const before = Date.now() - 1;
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', local_date: '2026-12-04' });
+    const [sent] = readQueue();
+
+    acknowledge([{ table: 'day_changes', rowId: sent.rowId, revision: sent.revision }]);
+
+    expect(readQueue()).toHaveLength(0);
+    expect(landedSince(before).map((entry) => entry.rowId)).toEqual(['u:p:2026-12-04']);
+    expect(landedSince(Date.now() + 1)).toHaveLength(0);
+  });
+
+  it('does not keep a write the server kept its own row over', () => {
+    const before = Date.now() - 1;
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: 'x' });
+    const sent = readQueue();
+
+    acknowledge(
+      sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
+      { sent, stored: new Map() },
+    );
+
+    expect(readQueue()).toHaveLength(0);
+    expect(landedSince(before)).toHaveLength(0);
+  });
+
+  it('keeps what the server stored instead of what was sent', () => {
+    const before = Date.now() - 1;
+    enqueue('sessions', 's1', { status: 'completed', occurrence_date: '2026-12-04' });
+    const sent = readQueue();
+
+    acknowledge(
+      sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
+      { sent, stored: new Map([['s1', { occurrence_date: null }]]) },
+    );
+
+    expect(landedSince(before)[0].payload.occurrence_date).toBeNull();
+  });
+
+  it('keeps the revision that landed even when a newer one waits in the queue', () => {
+    const before = Date.now() - 1;
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: null });
+    const sent = readQueue();
+    // Taken back while the skip was on its way.
+    enqueue('day_changes', 'u:p:2026-12-04', { kind: 'skipped', cancelled_at: 'x' });
+
+    acknowledge(
+      sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
+      { sent },
+    );
+
+    expect(readQueue()[0].payload.cancelled_at).toBe('x');
+    expect(landedSince(before).map((entry) => entry.payload.cancelled_at)).toEqual([null]);
+  });
+
+  it('does not keep tables the schedule does not read', () => {
+    const before = Date.now() - 1;
+    enqueue('set_logs', 'a', { reps: 2 });
+    const [sent] = readQueue();
+
+    acknowledge([{ table: 'set_logs', rowId: 'a', revision: sent.revision }]);
+
+    expect(landedSince(before)).toHaveLength(0);
   });
 });
 

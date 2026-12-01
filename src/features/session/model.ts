@@ -70,6 +70,8 @@ export const sessionDraftSchema = z.object({
   kind: z.enum(['workout', 'active_recovery', 'rest', 'assessment']).default('workout'),
   localDate: z.string(),
   weekNumber: z.number().int().nullable(),
+  /** The day the plan put this workout on, when it was started from the queue. */
+  occurrenceDate: z.string().nullable().default(null),
   startedAt: z.string(),
   workoutCode: z.string().nullable(),
   workoutName: z.string().nullable(),
