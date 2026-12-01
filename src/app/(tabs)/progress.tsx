@@ -19,6 +19,7 @@ import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
 import type { Record_ } from '@/features/progress/model';
 import { fromLocalDate, localDateToday } from '@/lib/local-date';
+import { ProgressSkeleton } from '@/features/progress/progress-skeleton';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -144,6 +145,14 @@ export default function ProgressScreen() {
     return (
       <Screen title={strings.tabs.progress}>
         <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} items={[]} />
+      </Screen>
+    );
+  }
+
+  if (progress.isLoading && !data) {
+    return (
+      <Screen title={strings.tabs.progress}>
+        <ProgressSkeleton />
       </Screen>
     );
   }

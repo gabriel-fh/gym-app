@@ -28,6 +28,7 @@ import { useNotificationPrompt } from '@/features/settings/use-notification-prom
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { ExerciseRow } from '@/features/today/exercise-row';
+import { TodaySkeleton } from '@/features/today/today-skeleton';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
 import { addDays, daysBetween, fromLocalDate } from '@/lib/local-date';
@@ -277,10 +278,7 @@ export default function TodayScreen() {
       ) : null}
 
       {today.isLoading ? (
-        <View className="gap-6">
-          <View className="h-20 rounded-lg bg-surface" />
-          <View className="h-72 rounded-lg bg-surface" />
-        </View>
+        <TodaySkeleton />
       ) : !data && (offline || today.fetchStatus === 'paused') ? (
         <Card>
           <IconBadge name="cloud-off-outline" size={52} />

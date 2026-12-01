@@ -11,6 +11,7 @@ import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typogr
 import { useSession } from '@/features/auth/session-provider';
 import { useExerciseImage } from '@/features/exercises/exercise-image';
 import { MovementMedia } from '@/features/exercises/movement-media';
+import { MovementSkeleton } from '@/features/exercises/movement-skeleton';
 import { restShown } from '@/features/exercises/rest-shown';
 import { useMovement } from '@/features/exercises/use-movement';
 import { usePlan, workoutOn } from '@/features/today/use-today';
@@ -120,7 +121,13 @@ export default function MovementScreen() {
     return (
       <View className="flex-1 bg-background px-5" style={{ paddingTop: insets.top + 6 }}>
         {back}
-        {movement.isError ? <Muted className="pt-6">{strings.movement.missing}</Muted> : null}
+        {movement.isError ? (
+          <Muted className="pt-6">{strings.movement.missing}</Muted>
+        ) : movement.isLoading ? (
+          <View className="pt-6">
+            <MovementSkeleton headerHeight={HEADER_IMAGE_HEIGHT * 0.7} />
+          </View>
+        ) : null}
       </View>
     );
   }
