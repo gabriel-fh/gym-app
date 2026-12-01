@@ -172,11 +172,24 @@ describe('what landed after a read', () => {
 
     acknowledge(
       sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
-      { sent, applied: new Set() },
+      { sent, stored: new Map() },
     );
 
     expect(readQueue()).toHaveLength(0);
     expect(landedSince(before)).toHaveLength(0);
+  });
+
+  it('keeps what the server stored instead of what was sent', () => {
+    const before = Date.now() - 1;
+    enqueue('sessions', 's1', { status: 'completed', occurrence_date: '2026-12-04' });
+    const sent = readQueue();
+
+    acknowledge(
+      sent.map((entry) => ({ table: entry.table, rowId: entry.rowId, revision: entry.revision })),
+      { sent, stored: new Map([['s1', { occurrence_date: null }]]) },
+    );
+
+    expect(landedSince(before)[0].payload.occurrence_date).toBeNull();
   });
 
   it('keeps the revision that landed even when a newer one waits in the queue', () => {

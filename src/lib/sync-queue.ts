@@ -375,8 +375,11 @@ export function acknowledge(
   landed?: {
     /** What was sent, as sent: a revision written over since is no longer in the queue. */
     sent: readonly SyncOperation[];
-    /** The rows the server changed, when it said; one it kept as it was did not land. */
-    applied?: ReadonlySet<string>;
+    /**
+     * The rows the server stored, when it said, with the fields it stored them with: one
+     * it kept as it was did not land, and one it changed on the way in landed changed.
+     */
+    stored?: ReadonlyMap<string, Record<string, unknown>>;
   },
 ): void {
   if (done.length === 0) {
@@ -388,11 +391,16 @@ export function acknowledge(
   const source = landed?.sent ?? queue;
 
   keepLanded(
-    source.filter(
-      (operation) =>
-        accepted.has(revisionKey(operation)) &&
-        (!landed?.applied || landed.applied.has(operation.rowId)),
-    ),
+    source.flatMap((operation) => {
+      if (!accepted.has(revisionKey(operation))) {
+        return [];
+      }
+      if (!landed?.stored) {
+        return [operation];
+      }
+      const stored = landed.stored.get(operation.rowId);
+      return stored ? [{ ...operation, payload: { ...operation.payload, ...stored } }] : [];
+    }),
   );
   writeQueue(queue.filter((queued) => !accepted.has(revisionKey(queued))));
 }

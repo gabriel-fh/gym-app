@@ -28,4 +28,25 @@ describe('skips in force', () => {
       { programId: 'p', date: '2026-12-04' },
     ]);
   });
+
+  it('does not let a write with no time replace a decision that has one', () => {
+    const read = [decision('2026-12-04', true, '2026-12-04T12:00:00+00:00')];
+    const phone = [decision('2026-12-04', false, null)];
+
+    expect(skipsInForce(read, phone)).toEqual([]);
+  });
+
+  it('keeps a newer skip that landed over an older undo still waiting', () => {
+    const landed = decision('2026-12-04', false, '2026-12-04T12:00:00Z');
+    const waiting = decision('2026-12-04', true, '2026-12-04T11:00:00Z');
+
+    expect(skipsInForce([], [landed, waiting])).toEqual([{ programId: 'p', date: '2026-12-04' }]);
+  });
+
+  it('compares the server time with the phone time as moments', () => {
+    const read = [decision('2026-12-04', true, '2026-12-04 12:00:00+00')];
+    const phone = [decision('2026-12-04', false, '2026-12-04T11:59:00.000Z')];
+
+    expect(skipsInForce(read, phone)).toEqual([]);
+  });
 });

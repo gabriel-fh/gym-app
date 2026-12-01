@@ -60,8 +60,11 @@ type UpsertResult = {
   status?: number;
   /** For a keyed table, what became of each row. */
   answers?: KeyedAnswer[];
-  /** For a table whose server may keep a row as it was, the rows it changed. */
-  applied?: Set<string>;
+  /**
+   * For a table the server may keep as it was or change on the way in, the rows it stored,
+   * by row id, with the fields it stored them with. A row missing was kept as it was.
+   */
+  stored?: Map<string, Record<string, unknown>>;
 };
 
 /**
@@ -107,25 +110,46 @@ async function upsert(
       onConflict: CONFLICT_TARGET[table],
     });
 
-  if (table !== 'day_changes') {
-    return (await Promise.resolve(request)) as UpsertResult;
+  if (table === 'sessions') {
+    // The server lets go of an occurrence that no longer matches the plan: what the phone
+    // lays over a read is the occurrence it stored, not the one sent.
+    const result = (await Promise.resolve(request.select('id, occurrence_date'))) as {
+      data: { id: string; occurrence_date: string | null }[] | null;
+      error: UpsertResult['error'];
+      status?: number;
+    };
+
+    return {
+      error: result.error,
+      status: result.status,
+      stored: new Map(
+        (result.data ?? []).map((row) => [row.id, { occurrence_date: row.occurrence_date }]),
+      ),
+    };
   }
 
-  // The server keeps a skip as it is when the write carries an older decision, and says
-  // nothing about it: only the rows it hands back were changed.
-  const result = (await Promise.resolve(request.select('user_id, program_id, local_date'))) as {
-    data: { user_id: string; program_id: string | null; local_date: string }[] | null;
-    error: UpsertResult['error'];
-    status?: number;
-  };
+  if (table === 'day_changes') {
+    // The server keeps a skip as it is when the write carries an older decision, and says
+    // nothing about it: only the rows it hands back were changed.
+    const result = (await Promise.resolve(request.select('user_id, program_id, local_date'))) as {
+      data: { user_id: string; program_id: string | null; local_date: string }[] | null;
+      error: UpsertResult['error'];
+      status?: number;
+    };
 
-  return {
-    error: result.error,
-    status: result.status,
-    applied: new Set(
-      (result.data ?? []).map((row) => `${row.user_id}:${row.program_id}:${row.local_date}`),
-    ),
-  };
+    return {
+      error: result.error,
+      status: result.status,
+      stored: new Map(
+        (result.data ?? []).map((row) => [
+          `${row.user_id}:${row.program_id}:${row.local_date}`,
+          {},
+        ]),
+      ),
+    };
+  }
+
+  return (await Promise.resolve(request)) as UpsertResult;
 }
 
 /** PostgREST's answer for a function it does not have. */
@@ -195,7 +219,7 @@ export function settle(
   result: UpsertResult,
 ): void {
   if (!result.answers) {
-    acknowledge(revisionsOf(table, operations), { sent: operations, applied: result.applied });
+    acknowledge(revisionsOf(table, operations), { sent: operations, stored: result.stored });
     return;
   }
 

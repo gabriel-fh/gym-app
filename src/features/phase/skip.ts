@@ -43,10 +43,19 @@ export type SkipDecision = {
   decidedAt: string | null;
 };
 
+/** A moment as milliseconds, whether it came from the server or was written on the phone. */
+function timeOf(value: string): number {
+  const iso = value.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00');
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? 0 : time;
+}
+
 /**
- * The skips in force: the read's decisions, each replaced by the phone's unless the read
- * already holds a later one. A write that landed late, or one still waiting, never brings
- * back a decision another phone has since overturned.
+ * The skips in force: the read's decisions with the phone's laid over them in the order
+ * they were written, by the rule the server keeps. A decision gives way only to one made
+ * at the same time or later, and one with no time never replaces one that has it, so a
+ * write that landed late, or one still waiting, never brings back a decision since
+ * overturned.
  */
 export function skipsInForce(
   read: readonly SkipDecision[],
@@ -57,9 +66,10 @@ export function skipsInForce(
   for (const row of phone) {
     const key = `${row.programId}:${row.date}`;
     const known = decided.get(key);
-    const older =
-      known?.decidedAt != null && row.decidedAt != null && row.decidedAt < known.decidedAt;
-    if (!older) {
+    const kept =
+      known?.decidedAt != null &&
+      (row.decidedAt == null || timeOf(row.decidedAt) < timeOf(known.decidedAt));
+    if (!kept) {
       decided.set(key, row);
     }
   }
@@ -69,9 +79,9 @@ export function skipsInForce(
     .map((row) => ({ programId: row.programId, date: row.date }));
 }
 
-/** Skips written on this phone that a read may not hold yet, the last word for each occurrence. */
+/** Skips written on this phone that a read may not hold yet, in the order written. */
 export function pendingSkips(queue: readonly SyncOperation[] = readQueue()): SkipDecision[] {
-  const found = ownQueue(queue).flatMap((operation) => {
+  return ownQueue(queue).flatMap((operation) => {
     const row = operation.payload;
 
     if (
@@ -93,9 +103,6 @@ export function pendingSkips(queue: readonly SyncOperation[] = readQueue()): Ski
       },
     ];
   });
-
-  // In the order written, so a later skip or undo of the same occurrence replaces the earlier.
-  return [...new Map(found.map((row) => [`${row.programId}:${row.date}`, row])).values()];
 }
 
 export function withPendingSkips(plan: TodayPlan, pending: readonly SkipDecision[]): TodayPlan {

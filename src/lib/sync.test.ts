@@ -3,10 +3,33 @@ import { supabase } from './supabase';
 import { useSync } from './sync';
 import { clearQueue, enqueue, failedCount, readQueue, setQueueOwner } from './sync-queue';
 
-jest.mock('./supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
+jest.mock('./supabase', () => {
+  const inner = jest.fn();
+  // Like PostgREST, an upsert can be asked to hand back the rows it stored.
+  const from = (table: string) => {
+    const builder = inner(table);
+    if (!builder?.upsert) {
+      return builder;
+    }
+    return {
+      ...builder,
+      upsert: (rows: unknown[], ...rest: unknown[]) => {
+        const answer = Promise.resolve(builder.upsert(rows, ...rest));
+        return Object.assign(answer, {
+          select: () =>
+            answer.then((result: { error: unknown }) => ({
+              ...result,
+              data: result.error ? null : rows,
+            })),
+        });
+      },
+    };
+  };
+  return { supabase: { from: Object.assign(from, { inner }), rpc: jest.fn() } };
+});
 jest.mock('@react-native-community/netinfo', () => ({ addEventListener: jest.fn() }));
 
-const from = supabase.from as unknown as jest.Mock;
+const from = (supabase.from as unknown as { inner: jest.Mock }).inner;
 const rpc = supabase.rpc as unknown as jest.Mock;
 
 /** Each table answers with its own upsert, so a test can fail one or hold one open. */
