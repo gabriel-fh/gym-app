@@ -30,9 +30,10 @@ export function threadTitle(message: string): string {
 
 /**
  * How long a question can wait for its answer before it counts as abandoned: past the
- * longest an edge function runs, so it cannot still be answering.
+ * longest an edge function runs on any plan (400 s), so it cannot still be answering.
+ * Even if one did, only the attempt that holds the question may store its answer.
  */
-export const ABANDONED_MS = 5 * 60_000;
+export const ABANDONED_MS = 10 * 60_000;
 
 export type SendState = 'new' | 'mismatch' | 'answered' | 'running' | 'abandoned';
 

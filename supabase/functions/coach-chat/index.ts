@@ -100,6 +100,12 @@ Deno.serve(async (request) => {
     return json({ error: 'envio inválido' }, 400);
   }
 
+  // A send is always to a named conversation: without one there is nothing to check a
+  // repeat against.
+  if (sendGiven && !named) {
+    return json({ error: 'envio sem conversa' }, 400);
+  }
+
   // The app keeps one send id for a question until it is answered, so trying again after
   // a lost connection is the same send. An older app sends none, and gets one per request.
   const sendId = sendGiven ?? crypto.randomUUID();
@@ -159,13 +165,17 @@ Deno.serve(async (request) => {
     db.from('coach_messages').select('content').eq('reply_to', sendId).maybeSingle(),
   ]);
 
+  // Not knowing is not the same as nothing there: a failed read is a try-again, never a
+  // reason to ask and pay as if the send were new.
+  if (question.error || reply.error) {
+    return json({ error: 'não deu para ler a conversa, tente de novo' }, 503);
+  }
+
   const state = sendState(
     question.data
       ? {
           createdAt: question.data.created_at,
-          same:
-            question.data.content === message &&
-            (threadId === null || question.data.thread_id === threadId),
+          same: question.data.content === message && question.data.thread_id === threadId,
         }
       : null,
     Boolean(reply.data),
@@ -214,18 +224,16 @@ Deno.serve(async (request) => {
     .map((row) => ({ role: row.role as 'user' | 'assistant', content: row.content }));
 
   if (state === 'abandoned') {
-    // Taken over in one statement, and only while it is still old: of two requests that
-    // both found it abandoned, the second finds it fresh and is turned away.
-    const now = Date.now();
-    const taken = await admin
-      .from('coach_messages')
-      .update({ attempt, created_at: new Date(now).toISOString() })
-      .eq('id', sendId)
-      .eq('user_id', user.id)
-      .lt('created_at', new Date(now - ABANDONED_MS).toISOString())
-      .select('id');
+    // Taken over with the question locked, only while it is still old and still has no
+    // answer: of two requests that both found it abandoned, the second is turned away.
+    const taken = await admin.rpc('coach_take_send', {
+      p_id: sendId,
+      p_user: user.id,
+      p_attempt: attempt,
+      p_after_seconds: ABANDONED_MS / 1000,
+    });
 
-    if (taken.error || (taken.data ?? []).length === 0) {
+    if (taken.error || taken.data !== true) {
       return json({ error: 'essa pergunta ainda está sendo respondida' }, 409);
     }
   } else {
@@ -333,13 +341,12 @@ Deno.serve(async (request) => {
           cost_usd: usage.costUsd,
         });
 
-        const stored = await admin.from('coach_messages').insert({
-          id: crypto.randomUUID(),
-          user_id: user.id,
-          role: 'assistant',
-          content: answer,
-          reply_to: sendId,
-          ...(threadId ? { thread_id: threadId } : {}),
+        // Stored only while this request still holds the question, in its conversation.
+        const stored = await admin.rpc('coach_store_reply', {
+          p_question: sendId,
+          p_attempt: attempt,
+          p_id: crypto.randomUUID(),
+          p_content: answer,
         });
 
         if (stored.error) {
@@ -347,6 +354,10 @@ Deno.serve(async (request) => {
           // again, and the history shows neither.
           console.error('coach-chat store', stored.error.message);
           await takeBack();
+          fail('a resposta não foi salva');
+        } else if (stored.data !== true) {
+          // Another request holds the send now, or answered it: its rows are left alone,
+          // and a repeat of the send gets what it stored.
           fail('a resposta não foi salva');
         }
       } catch (error) {

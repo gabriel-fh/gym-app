@@ -32,6 +32,7 @@ desenvolvimento.
 | `npm run brand:assets`    | regera ícones e splashes a partir de `assets/brand/mark.svg`                                  |
 | `npm run brand:sounds`    | regera os sons do alarme                                                                      |
 | `npm run db:types`        | regera `src/types/database.ts` a partir do banco                                              |
+| `npm run db:test:coach`   | testa corridas das conversas do coach num Postgres descartável (precisa de Docker)            |
 | `npm run db:seed`         | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>`                                |
 | `npm run db:media:build`  | gera animações e imagens de fontes abertas (`supabase/media`) e sobe ao Storage               |
 | `npm run db:media:prune`  | apaga do Storage arquivos que o catálogo deixou de usar há mais de 30 dias                    |

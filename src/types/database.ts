@@ -1600,6 +1600,24 @@ export type Database = {
               isSetofReturn: false;
             };
           };
+      coach_store_reply: {
+        Args: {
+          p_attempt: string;
+          p_content: string;
+          p_id: string;
+          p_question: string;
+        };
+        Returns: boolean;
+      };
+      coach_take_send: {
+        Args: {
+          p_after_seconds: number;
+          p_attempt: string;
+          p_id: string;
+          p_user: string;
+        };
+        Returns: boolean;
+      };
       edit_bug: {
         Args: { p_id: string; p_text: string };
         Returns: {
