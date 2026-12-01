@@ -207,6 +207,7 @@ if (!dry) {
 }
 
 async function store(objectPath, body) {
+  await holdingLock();
   if (dry) {
     const local = path.join('.media-preview', objectPath);
     await mkdir(path.dirname(local), { recursive: true });
@@ -237,6 +238,12 @@ async function referenced() {
   ]);
 }
 
+/** Raised when this run no longer holds the lock: it stops before writing anything more. */
+class LockLost extends Error {}
+
+/** The id of the lock this run holds. */
+let held = null;
+
 /** Only one publication or pruning runs at a time. */
 async function withLock(work) {
   await admin
@@ -245,23 +252,48 @@ async function withLock(work) {
     .eq('name', 'media')
     .lt('taken_at', new Date(Date.now() - LOCK_STALE_MS).toISOString());
 
-  const { error } = await admin.from('exercise_media_lock').insert({ name: 'media' });
+  const { data, error } = await admin
+    .from('exercise_media_lock')
+    .insert({ name: 'media' })
+    .select('holder')
+    .single();
   if (error) {
     throw new Error(
       error.code === '23505' ? 'outra publicação ou poda está em andamento' : error.message,
     );
   }
+  held = data.holder;
 
   try {
     await work();
   } finally {
-    await admin.from('exercise_media_lock').delete().eq('name', 'media');
+    // Only this run's own lock: a lock another run took over is left alone.
+    await admin.from('exercise_media_lock').delete().eq('name', 'media').eq('holder', held);
+  }
+}
+
+/** Checked before every write: a run that stalled past the stale time may have lost it. */
+async function holdingLock() {
+  if (dry) {
+    return;
+  }
+  const { data, error } = await admin
+    .from('exercise_media_lock')
+    .select('holder')
+    .eq('name', 'media')
+    .maybeSingle();
+  if (error) {
+    throw new LockLost(error.message);
+  }
+  if (!data || data.holder !== held) {
+    throw new LockLost('a trava passou para outra execução; esta para aqui');
   }
 }
 
 /** Starts the clock on files the catalog let go of, and stops it on files pointed at again. */
 async function retire(before) {
   const after = await referenced();
+  await holdingLock();
   const gone = [...before].filter((objectPath) => objectPath && !after.has(objectPath));
 
   if (gone.length > 0) {
@@ -321,6 +353,7 @@ async function prune() {
   }
 
   if (stale.length > 0) {
+    await holdingLock();
     const removed = await admin.storage.from(BUCKET).remove(stale);
     if (removed.error) {
       throw new Error(removed.error.message);
@@ -410,12 +443,16 @@ async function publish() {
       }
 
       if (!dry) {
+        await holdingLock();
         const { error } = await admin.from('exercises').update(update).eq('slug', slug);
         if (error) {
           throw new Error(error.message);
         }
       }
     } catch (error) {
+      if (error instanceof LockLost) {
+        throw error;
+      }
       failed += 1;
       process.stderr.write(`${slug}: ${error.message}\n`);
     }
