@@ -1,0 +1,188 @@
+import { queueOf, type FinishedSession } from './queue';
+
+// Mon 2026-12-07 to Sun 2026-12-20. A Mon, B Tue, C Wed, B Thu, A Fri, recovery Sat, rest Sun.
+const program = { id: 'p', starts_on: '2026-12-07', ends_on: '2026-12-20', queue_from: null };
+const day = (
+  weekday: number,
+  id: string | null,
+  kind: 'workout' | 'rest' | 'recovery' = 'workout',
+) => ({
+  weekday,
+  kind,
+  title: null,
+  notes: null,
+  program_workout_id: id,
+});
+const weekly = [
+  day(1, 'A'),
+  day(2, 'B'),
+  day(3, 'C'),
+  day(4, 'B'),
+  day(5, 'A'),
+  day(6, null, 'recovery'),
+  day(7, null, 'rest'),
+];
+
+const run = (
+  today: string,
+  finished: FinishedSession[] = [],
+  skipped: string[] = [],
+  overrides: Parameters<typeof queueOf>[0]['overrides'] = [],
+  from: string | null = null,
+) =>
+  queueOf({
+    program: { ...program, queue_from: from },
+    weekly,
+    overrides,
+    finished,
+    skipped,
+    today,
+  });
+
+const done = (localDate: string, occurrenceDate: string, workoutId: string): FinishedSession => ({
+  localDate,
+  occurrenceDate,
+  workoutId,
+});
+
+const offered = (queue: ReturnType<typeof queueOf>) =>
+  queue.offers.slice(0, 5).map((offer) => `${offer.on}:${offer.workoutId}@${offer.date}`);
+
+describe('workout queue', () => {
+  it('offers each day its own workout when nothing was missed', () => {
+    const queue = run('2026-12-08', [done('2026-12-07', '2026-12-07', 'A')]);
+
+    expect(offered(queue).slice(0, 3)).toEqual([
+      '2026-12-08:B@2026-12-08',
+      '2026-12-09:C@2026-12-09',
+      '2026-12-10:B@2026-12-10',
+    ]);
+    expect(queue.behind).toEqual([]);
+  });
+
+  it('carries a missed workout to the next workout day and moves the rest along', () => {
+    // Tuesday's B was not done.
+    const queue = run('2026-12-09', [done('2026-12-07', '2026-12-07', 'A')]);
+
+    expect(offered(queue).slice(0, 3)).toEqual([
+      '2026-12-09:B@2026-12-08',
+      '2026-12-10:C@2026-12-09',
+      '2026-12-11:B@2026-12-10',
+    ]);
+    expect(queue.behind.map((occurrence) => occurrence.date)).toEqual(['2026-12-08']);
+  });
+
+  it('keeps the missed one at the head after a second missed day', () => {
+    const queue = run('2026-12-10', [done('2026-12-07', '2026-12-07', 'A')]);
+
+    expect(offered(queue)[0]).toBe('2026-12-10:B@2026-12-08');
+    expect(queue.behind).toHaveLength(2);
+  });
+
+  it('never offers on recovery, rest or assessment days', () => {
+    // Friday missed: Saturday (recovery) and Sunday (rest) offer nothing; Monday gets it.
+    const finished = ['07', '08', '09', '10'].map((d, i) =>
+      done(`2026-12-${d}`, `2026-12-${d}`, ['A', 'B', 'C', 'B'][i]),
+    );
+    const queue = run('2026-12-12', finished);
+
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-14', date: '2026-12-11', workoutId: 'A' });
+  });
+
+  it('follows an exception on the date: a holiday takes no workout', () => {
+    const holiday = [
+      {
+        on_date: '2026-12-09',
+        kind: 'rest' as const,
+        title: 'Feriado',
+        notes: null,
+        program_workout_id: null,
+      },
+    ];
+    const queue = run(
+      '2026-12-09',
+      [done('2026-12-07', '2026-12-07', 'A'), done('2026-12-08', '2026-12-08', 'B')],
+      [],
+      holiday,
+    );
+
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-10', date: '2026-12-10', workoutId: 'B' });
+  });
+
+  it('takes today as used once a workout was finished on it', () => {
+    const queue = run('2026-12-09', [
+      done('2026-12-07', '2026-12-07', 'A'),
+      done('2026-12-09', '2026-12-08', 'B'),
+    ]);
+
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-10', date: '2026-12-09', workoutId: 'C' });
+  });
+
+  it('counts two sessions on one day as two workouts', () => {
+    const queue = run('2026-12-10', [
+      done('2026-12-07', '2026-12-07', 'A'),
+      done('2026-12-09', '2026-12-08', 'B'),
+      done('2026-12-09', '2026-12-09', 'C'),
+    ]);
+
+    expect(queue.behind).toEqual([]);
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-10', date: '2026-12-10' });
+  });
+
+  it('never lets a second session for one occurrence take the next', () => {
+    const queue = run('2026-12-09', [
+      done('2026-12-07', '2026-12-07', 'A'),
+      done('2026-12-08', '2026-12-08', 'B'),
+      done('2026-12-08', '2026-12-08', 'B'),
+    ]);
+
+    expect(queue.offers[0]).toMatchObject({ date: '2026-12-09', workoutId: 'C' });
+  });
+
+  it('lets a skip drop one occurrence, and only that one', () => {
+    const queue = run('2026-12-09', [done('2026-12-07', '2026-12-07', 'A')], ['2026-12-08']);
+
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-09', date: '2026-12-09', workoutId: 'C' });
+    expect(queue.behind).toEqual([]);
+  });
+
+  it('reads a session from before the queue as the oldest open one of its workout', () => {
+    const queue = run('2026-12-10', [
+      { localDate: '2026-12-07', occurrenceDate: null, workoutId: 'A' },
+      { localDate: '2026-12-09', occurrenceDate: null, workoutId: 'B' },
+    ]);
+
+    expect(queue.done.get('2026-12-08')).toBe('2026-12-09');
+    expect(queue.offers[0]).toMatchObject({ date: '2026-12-09', workoutId: 'C' });
+  });
+
+  it('carries nothing from before the day the queue was turned on', () => {
+    const queue = run('2026-12-09', [], [], [], '2026-12-09');
+
+    expect(queue.behind).toEqual([]);
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-09', date: '2026-12-09' });
+  });
+
+  it('says what is left when the phase runs out of workout days', () => {
+    // Nothing done in the second week: on its last workout day the queue still holds it all.
+    const first = ['07', '08', '09', '10', '11'].map((d, i) =>
+      done(`2026-12-${d}`, `2026-12-${d}`, ['A', 'B', 'C', 'B', 'A'][i]),
+    );
+    const queue = run('2026-12-18', first);
+
+    expect(queue.offers).toHaveLength(1);
+    expect(queue.left.map((occurrence) => occurrence.date)).toEqual([
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+    ]);
+  });
+
+  it('owes nothing ahead of a phase that has not started', () => {
+    const queue = run('2026-12-01');
+
+    expect(queue.behind).toEqual([]);
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-07', date: '2026-12-07' });
+  });
+});
