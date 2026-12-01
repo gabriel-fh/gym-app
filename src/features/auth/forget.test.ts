@@ -1,8 +1,3 @@
-jest.mock('@react-native-community/netinfo', () => ({
-  addEventListener: jest.fn(),
-  fetch: jest.fn(),
-}));
-
 import { queryClient } from '@/lib/query-client';
 import { appStorage } from '@/lib/storage';
 import { enqueue, readQueue, setQueueOwner, clearQueue } from '@/lib/sync-queue';
