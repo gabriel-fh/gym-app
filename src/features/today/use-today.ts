@@ -21,6 +21,8 @@ type Program = Pick<
 
 export type PlannedExercise = {
   id: string;
+  /** The movement in the catalog. Absent from plans saved before it was kept. */
+  exerciseId?: string;
   name: string;
   imageUrl: string | null;
   /** Already written the way the card shows it: "5 x 2" or "3 x 30 a 60 s". */
@@ -282,6 +284,7 @@ async function fetchPlan(): Promise<TodayPlan> {
         .filter((row) => row.program_workout_id === workout.id)
         .map((row) => ({
           id: row.id,
+          exerciseId: row.exercises?.id,
           name: row.exercises?.name ?? '',
           imageUrl:
             row.exercises && paths[row.exercises.id]
