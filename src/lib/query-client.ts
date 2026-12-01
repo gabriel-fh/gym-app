@@ -83,6 +83,14 @@ const persister = createAsyncStoragePersister({
   },
 });
 
+/**
+ * Drops the saved copy at once. Clearing the client alone leaves the last snapshot on
+ * disk until the throttled save runs, and a process killed meanwhile keeps it.
+ */
+export function dropSavedCache(): void {
+  appStorage.remove(CACHE_KEY);
+}
+
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister,
   maxAge: CACHE_MAX_AGE_MS,

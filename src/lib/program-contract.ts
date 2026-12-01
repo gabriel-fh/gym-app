@@ -248,6 +248,66 @@ export const programContractSchema = z
       });
     }
 
+    const { starts_on: start, ends_on: end } = contract.program;
+    const inPhase = (date: string) => date >= start && date <= end;
+
+    contract.schedule.overrides.forEach((entry, index) => {
+      if (!inPhase(entry.date)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['schedule', 'overrides', index, 'date'],
+          message: `${entry.date} is outside the phase`,
+        });
+      }
+
+      if (entry.assessment && !contract.assessment?.[entry.assessment]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['schedule', 'overrides', index, 'assessment'],
+          message: `the ${entry.assessment} assessment is not described`,
+        });
+      }
+    });
+
+    // An assessment day with nothing to measure opens an empty screen, weekly or not.
+    [...contract.schedule.weekly, ...contract.schedule.overrides].forEach((entry) => {
+      if (entry.kind === 'assessment' && !contract.assessment?.items.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['assessment', 'items'],
+          message: 'an assessment day is scheduled but the assessment has no items',
+        });
+      }
+    });
+
+    (['initial', 'final'] as const).forEach((kind) => {
+      const due = contract.assessment?.[kind]?.due_on;
+      if (due && !inPhase(due)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['assessment', kind, 'due_on'],
+          message: `${due} is outside the phase`,
+        });
+      }
+    });
+
+    // A workout no day points at never reaches the screen: almost always a typo in the
+    // schedule, which would leave the day it meant without a workout.
+    const scheduled = new Set(
+      [...contract.schedule.weekly, ...contract.schedule.overrides]
+        .map((entry) => entry.workout)
+        .filter(Boolean),
+    );
+    contract.workouts.forEach((workout, index) => {
+      if (!scheduled.has(workout.code)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['workouts', index, 'code'],
+          message: `workout ${workout.code} is on no day of the schedule`,
+        });
+      }
+    });
+
     const itemKeys = (contract.assessment?.items ?? []).map((item) => item.key);
     if (new Set(itemKeys).size !== itemKeys.length) {
       ctx.addIssue({

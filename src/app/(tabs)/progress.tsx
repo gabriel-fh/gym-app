@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
-import { barRatioFor, paceOf, shortLabels } from '@/features/progress/model';
+import { barRatioFor, paceOf, shortLabels, wholeTicks } from '@/features/progress/model';
 import { usePhases } from '@/features/progress/use-phases';
 import { useProfile } from '@/features/progress/use-profile';
 import { useProgress } from '@/features/progress/use-progress';
@@ -177,7 +177,12 @@ export default function ProgressScreen() {
           <View className="gap-0.5">
             <Label>{strings.progress.ladder}</Label>
             <Caption numberOfLines={2}>
-              {ladder.next === null ? strings.progress.ladderDone : strings.progress.ladderHint}
+              {ladder.next === null
+                ? strings.progress.ladderDone
+                : strings.progress.ladderNext
+                    .replace('%s', ladder.label)
+                    .replace('%s', `${ladder.next - ladder.current} ${UNIT[ladder.unit]}`)
+                    .replace('%s', String(ladder.next))}
             </Caption>
           </View>
 
@@ -232,7 +237,7 @@ export default function ProgressScreen() {
           <BarChart.Root
             data={bars}
             maxY={ceiling}
-            tickCount={3}
+            tickCount={wholeTicks(ceiling)}
             barRatio={barRatioFor(bars.length)}
             style={{ height: 150 }}
           >
@@ -241,7 +246,8 @@ export default function ProgressScreen() {
               format={(value) => String(Math.round(value))}
               style={{ color: colors.textMuted, fontSize: typeScale.caption.size }}
             />
-            <BarChart.Bars color={planned ? colors.surfaceMuted : colors.accentFill} radius={12} />
+            {/* A round end as wide as the bar turned a one-workout week into a dot. */}
+            <BarChart.Bars color={planned ? colors.surfaceMuted : colors.accentFill} radius={6} />
             <BarChart.XAxis style={{ color: colors.textMuted, fontSize: typeScale.caption.size }} />
           </BarChart.Root>
         ) : null}

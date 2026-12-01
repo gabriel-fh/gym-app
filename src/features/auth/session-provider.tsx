@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 
+import { forgetAccount, profileKey } from '@/features/auth/forget';
 import { useSessionStore } from '@/features/session/store';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { storedSession, supabase } from '@/lib/supabase';
@@ -26,10 +27,6 @@ type Profile = Tables<'profiles'>;
 const profileSchema = z
   .object({ id: z.string(), onboarded_at: z.string().nullable(), settings: z.unknown() })
   .passthrough();
-
-function profileKey(userId: string): string {
-  return `profile.${userId}`;
-}
 
 function savedProfile(userId: string): Profile | null {
   return readJson(appStorage, profileKey(userId), profileSchema) as Profile | null;
@@ -189,7 +186,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       loading,
       refreshProfile: () => loadProfile(session?.user.id),
       signOut: async () => {
+        const leaving = session?.user.id;
         await supabase.auth.signOut();
+        forgetAccount(leaving);
       },
     }),
     [session, profile, loading, loadProfile],

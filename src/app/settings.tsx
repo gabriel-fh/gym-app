@@ -82,6 +82,7 @@ export default function SettingsScreen() {
   const [notifications, setNotifications] = useState(false);
   const [exact, setExact] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState<number | null>(null);
   const [checking, setChecking] = useState(false);
   const [updateLine, setUpdateLine] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -111,10 +112,11 @@ export default function SettingsScreen() {
 
   const exportAll = async () => {
     setExporting(true);
+    setExported(0);
 
     try {
-      const result = await exportData();
-      await shareExport(result.path);
+      const result = await exportData(setExported);
+      await shareExport(result);
       Alert.alert(
         strings.settings.export,
         strings.settings.exportDone.replace('%s', String(result.rows)),
@@ -123,6 +125,7 @@ export default function SettingsScreen() {
       Alert.alert(strings.settings.export, strings.settings.exportFailed);
     } finally {
       setExporting(false);
+      setExported(null);
     }
   };
 
@@ -339,7 +342,11 @@ export default function SettingsScreen() {
       <View className="gap-3 rounded-lg bg-surface p-4">
         <View className="gap-0.5">
           <Label>{strings.settings.data}</Label>
-          <Caption>{strings.settings.exportHint}</Caption>
+          <Caption>
+            {exported === null
+              ? strings.settings.exportHint
+              : strings.settings.exportReading.replace('%s', String(exported))}
+          </Caption>
         </View>
 
         <Button

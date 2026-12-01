@@ -331,6 +331,21 @@ export function demandsOf(
  * row of eight and half the card when there is one. These keep the bar itself at a
  * sane width whichever it is.
  */
+/**
+ * How many marks the axis of a count needs so each one lands on a whole number: the
+ * smallest whole step that keeps it to five gaps. A ceiling of 5 split in two gaps put a
+ * mark at 2.5, printed as 3.
+ */
+export function wholeTicks(ceiling: number): number {
+  const top = Math.max(1, Math.round(ceiling));
+  for (let step = 1; step <= top; step += 1) {
+    if (top % step === 0 && top / step <= 5) {
+      return top / step + 1;
+    }
+  }
+  return 2;
+}
+
 export function barRatioFor(count: number): number {
   if (count <= 1) {
     return 0.12;

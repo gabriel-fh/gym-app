@@ -1,5 +1,6 @@
 import {
   barRatioFor,
+  wholeTicks,
   paceOf,
   buildWeeks,
   historiesOf,
@@ -198,6 +199,17 @@ describe('shortLabels, nomes longos', () => {
   it('deixa em paz o que já cabe', () => {
     expect(shortLabels(['Chin-up (palma virada para você)'])).toEqual(['Chin-up']);
     expect(shortLabels(['Prancha'])).toEqual(['Prancha']);
+  });
+});
+
+describe('wholeTicks', () => {
+  it('puts every mark on a whole number', () => {
+    expect(wholeTicks(5)).toBe(6);
+    expect(wholeTicks(3)).toBe(4);
+    expect(wholeTicks(6)).toBe(4);
+    expect(wholeTicks(10)).toBe(6);
+    expect(wholeTicks(7)).toBe(2);
+    expect(wholeTicks(0)).toBe(2);
   });
 });
 
