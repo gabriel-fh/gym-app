@@ -78,20 +78,46 @@ function openWorkout(id: string, date: string | null) {
   router.push({ pathname: '/workout/[id]', params: date ? { id, date } : { id } });
 }
 
+/** "Hoje", "Amanhã", "Em 3 dias", or nothing when the phase does not come back to it. */
+function whenOf(upcoming: string | null, today: string): string | null {
+  if (!upcoming) {
+    return null;
+  }
+
+  const days = daysBetween(today, upcoming);
+
+  if (days === null || days < 0) {
+    return null;
+  }
+
+  if (days === 0) {
+    return strings.today.todayLabel;
+  }
+
+  return days === 1
+    ? strings.today.cardTomorrow
+    : strings.today.cardInDays.replace('%s', String(days));
+}
+
 function WorkoutCard({
   workout,
-  isToday,
+  isNext,
+  today,
   open,
   busy,
   onStart,
 }: {
   workout: WeekWorkout;
-  isToday: boolean;
+  /** The one the sequence is on now: the day's own, or the next after the day's is in. */
+  isNext: boolean;
+  today: string;
   /** A workout of today is already open: the card leads to it instead of starting it. */
   open: boolean;
   busy: boolean;
   onStart: () => void;
 }) {
+  const when = whenOf(workout.upcoming, today);
+
   return (
     <View className="w-52 gap-3 rounded-lg bg-surface p-4">
       <Pressable
@@ -103,13 +129,24 @@ function WorkoutCard({
         onPress={() => openWorkout(workout.id, workout.upcoming)}
         className="gap-3 active:opacity-70"
       >
-        <WorkoutBadge code={workout.code} size={34} today={isToday} />
+        <View className="flex-row items-center justify-between gap-2">
+          <WorkoutBadge code={workout.code} size={34} today={isNext} />
+          {when ? (
+            <Caption numberOfLines={1} className={isNext ? 'text-text' : ''}>
+              {when}
+            </Caption>
+          ) : null}
+        </View>
 
         <Body className="font-medium" numberOfLines={2}>
           {workout.name}
         </Body>
 
-        <Caption>{meta(workout.estimatedMinutes, workout.exerciseCount)}</Caption>
+        <Caption numberOfLines={1}>
+          {isNext && !workout.startsToday
+            ? strings.today.cardNext
+            : meta(workout.estimatedMinutes, workout.exerciseCount)}
+        </Caption>
       </Pressable>
 
       {/* The day's own workout starts here too, and leads back to it once it is open. */}
@@ -407,11 +444,13 @@ export default function TodayScreen() {
                 contentContainerStyle={{ gap: 12, paddingRight: 20 }}
                 className="-mx-5 px-5"
               >
-                {data.weekWorkouts.map((entry) => (
+                {data.weekWorkouts.map((entry, index) => (
                   <WorkoutCard
                     key={entry.id}
                     workout={entry}
-                    isToday={entry.id === workout?.id}
+                    // The strip is sorted by what comes up next, so the lead card is it.
+                    isNext={index === 0 && entry.upcoming !== null}
+                    today={data.localDate}
                     open={open}
                     busy={starting || !sessionReady}
                     onStart={() => void begin(entry.id)}

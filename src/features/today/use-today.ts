@@ -129,7 +129,7 @@ export type Today = {
    * week runs from the weekday the phase started on, so it matches "Semana N".
    */
   week: WeekDay[];
-  /** The workouts this week runs, in the order of the phase. */
+  /** The phase's workouts, in the order they come up next, the nearest one first. */
   weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
@@ -579,19 +579,24 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
   const weekPlanned = weekDays.filter((day) => day.kind === 'workout' || day.done).length;
   const weekDone = weekDays.filter((day) => day.done).length;
 
-  const weekWorkouts: WeekWorkout[] = workouts.flatMap((row) => {
-    const asked = queue.ahead.find((day) => day.workoutId === row.id);
-    const shown = workoutOn(plan, row.id, asked?.date ?? localDate);
-    return shown
-      ? [
-          {
-            ...shown,
-            upcoming: asked?.date ?? null,
-            startsToday: asked?.date === localDate && !doneToday,
-          },
-        ]
-      : [];
-  });
+  // The sequence moved on the moment a workout was marked, so the strip moves with it:
+  // the one that just went in goes to the back and the next one leads.
+  const weekWorkouts: WeekWorkout[] = workouts
+    .flatMap((row) => {
+      const asked = queue.ahead.find((day) => day.workoutId === row.id);
+      const shown = workoutOn(plan, row.id, asked?.date ?? localDate);
+      return shown
+        ? [
+            {
+              ...shown,
+              upcoming: asked?.date ?? null,
+              startsToday: asked?.date === localDate && !doneToday,
+            },
+          ]
+        : [];
+    })
+    // A workout the phase no longer comes back to goes after the ones it does.
+    .sort((a, b) => (a.upcoming ?? '9999-12-31').localeCompare(b.upcoming ?? '9999-12-31'));
 
   // Outside the dates of the phase nothing is asked, and an exception on the date wins.
   const override = inPhase ? entryOn(localDate, overrides) : null;

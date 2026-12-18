@@ -283,6 +283,31 @@ describe('buildToday', () => {
       expect(monday.item?.workout?.code).toBe('A');
     });
 
+    it('leads the strip with the workout the sequence is on', () => {
+      const tuesday = buildToday(queued, '2026-12-01');
+
+      expect(tuesday.weekWorkouts.map((row) => row.code)).toEqual(['B', 'A']);
+      expect(tuesday.weekWorkouts[0].startsToday).toBe(true);
+    });
+
+    it('sends the workout just marked to the back of the strip', () => {
+      const trainedToday = buildToday(
+        {
+          ...queued,
+          doneDates: [
+            { programId: 'p', localDate: '2026-11-30' },
+            { programId: 'p', localDate: '2026-12-01' },
+          ],
+          finished: [trained('2026-11-30', 'a'), trained('2026-12-01', 'b')],
+        },
+        '2026-12-01',
+      );
+
+      // B went in today, so A leads and nothing starts here any more.
+      expect(trainedToday.weekWorkouts.map((row) => row.code)).toEqual(['A', 'B']);
+      expect(trainedToday.weekWorkouts.every((row) => !row.startsToday)).toBe(true);
+    });
+
     it('lists the days the reminders ring on, today left out once trained', () => {
       const monday = buildToday(queued, '2026-11-30');
 
