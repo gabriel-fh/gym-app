@@ -29,6 +29,8 @@ import { queueIssue } from '@/features/issues/persist';
 import { closesExercise, DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
+import { HoldClock } from '@/features/session/hold-clock';
+import { readHold } from '@/features/session/hold-timer';
 import { RestPanel } from '@/features/session/rest-panel';
 import { RestRow } from '@/features/session/rest-row';
 import { SetSheet } from '@/features/session/set-sheet';
@@ -97,6 +99,8 @@ export default function ExerciseScreen() {
   // have to be corrected afterwards, and it is cleared after each set: it is of one set.
   const [rir, setRir] = useState<number | null>(null);
   const [editingRir, setEditingRir] = useState(false);
+  // A set held for time, counting since this instant. Null while no hold is running.
+  const [holdStartedAt, setHoldStartedAt] = useState<number | null>(null);
   const [editingLoad, setEditingLoad] = useState(false);
   const [lastPress, setLastPress] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
@@ -171,7 +175,7 @@ export default function ExerciseScreen() {
         .replace('%s', String(exercise.target.sets))
     : strings.session.setOpen.replace('%s', String(upcoming.setNumber));
 
-  const log = () => {
+  const log = (seconds?: number) => {
     const now = Date.now();
     if (now - lastPress < DOUBLE_TAP_GUARD_MS) {
       return;
@@ -181,13 +185,15 @@ export default function ExerciseScreen() {
     const closing = closesExercise(exercise);
     void store.completeSet({
       exerciseId: exercise.id,
-      value,
+      // A hold is worth what it really lasted, not what was asked for.
+      value: seconds ?? value,
       addedLoadKg: load > 0 ? load : null,
       rir,
     });
 
     setRir(null);
     setEditingRir(false);
+    setHoldStartedAt(null);
 
     // The last set asked for closes the exercise: back to the list, where the rest goes on,
     // even when the exercise was opened from a rest notification on top of another screen.
@@ -645,29 +651,72 @@ export default function ExerciseScreen() {
               </Caption>
             )}
 
-            <ValueStepper
-              value={value}
-              onChange={setValue}
-              unit={unit}
-              label={unit}
-              size="inline"
-            />
+            {byTime && holdStartedAt !== null ? (
+              <HoldClock
+                startedAt={holdStartedAt}
+                // A hold to failure has no mark to pass, so nothing buzzes at the default.
+                targetSeconds={exercise.tracking === 'max_time' || value <= 0 ? null : value}
+              />
+            ) : (
+              <ValueStepper
+                value={value}
+                onChange={setValue}
+                unit={unit}
+                label={unit}
+                size="inline"
+              />
+            )}
 
             <Button
               label={
-                !planDone
-                  ? strings.session.logSet
-                  : !exercise.perSide
-                    ? strings.session.extraSet
-                    : upcoming.side === 'right'
-                      ? strings.session.extraSetRight
-                      : strings.session.extraSetLeft
+                byTime && holdStartedAt !== null
+                  ? strings.session.holdFinish
+                  : byTime
+                    ? strings.session.holdStart
+                    : !planDone
+                      ? strings.session.logSet
+                      : !exercise.perSide
+                        ? strings.session.extraSet
+                        : upcoming.side === 'right'
+                          ? strings.session.extraSetRight
+                          : strings.session.extraSetLeft
               }
-              icon={planDone ? 'plus' : 'check-bold'}
-              variant={planDone ? 'secondary' : undefined}
-              onPress={log}
+              icon={
+                byTime && holdStartedAt === null
+                  ? 'play'
+                  : planDone && !byTime
+                    ? 'plus'
+                    : 'check-bold'
+              }
+              variant={planDone && !byTime ? 'secondary' : undefined}
+              onPress={() => {
+                if (!byTime) {
+                  log();
+                  return;
+                }
+
+                if (holdStartedAt === null) {
+                  setHoldStartedAt(Date.now());
+                  return;
+                }
+
+                log(Math.max(1, readHold(holdStartedAt, Date.now(), null).seconds));
+              }}
               testID="log-set"
             />
+
+            {/* The clock is the way in; marking by hand stays for a hold already counted
+                on a watch, and for giving up one that went wrong. */}
+            {byTime ? (
+              <Button
+                label={
+                  holdStartedAt === null ? strings.session.holdManual : strings.session.holdCancel
+                }
+                variant="ghost"
+                size="md"
+                onPress={() => (holdStartedAt === null ? log() : setHoldStartedAt(null))}
+              />
+            ) : null}
           </>
         )}
       </View>
