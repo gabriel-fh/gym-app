@@ -29,6 +29,7 @@ import {
   stretchRest,
   resumeExercise,
   setImage,
+  setLoadOn,
   skipExercise,
   lastSetOf,
   undoLastSet,
@@ -259,6 +260,8 @@ type Actions = {
   saveNote: (exerciseId: string, note: string) => void;
   /** The picture of a movement, replaced while the workout is open. */
   changeImage: (exerciseId: string, change: ImageChange) => void;
+  /** Puts one load on every set of an exercise that is already in, and saves it. */
+  changeLoad: (exerciseId: string, addedLoadKg: number | null) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
   /**
@@ -504,6 +507,13 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       if (!draft) return;
 
       commit(setImage(draft, exerciseId, change), false);
+    },
+
+    changeLoad: (exerciseId, addedLoadKg) => {
+      const draft = get().draft;
+      if (!draft) return;
+
+      commit(setLoadOn(draft, exerciseId, addedLoadKg), true);
     },
 
     edit: (exerciseId, setId, change) => {

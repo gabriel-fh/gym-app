@@ -171,6 +171,23 @@ export function editSet(
   }));
 }
 
+/**
+ * The same load on every set of an exercise that is already in. The load belongs to the
+ * exercise far more often than to the set: it is the vest, the plate or the band worn
+ * for all of them, and it is remembered after the fact, when the weight was logged
+ * wrong or not at all. A single set that really differs is still corrected on its own.
+ */
+export function setLoadOn(
+  draft: SessionDraft,
+  exerciseId: string,
+  addedLoadKg: number | null,
+): SessionDraft {
+  return replace(draft, exerciseId, (entry) => ({
+    ...entry,
+    sets: entry.sets.map((set) => ({ ...set, addedLoadKg })),
+  }));
+}
+
 /** What the movement shows after I put a picture of mine in, or took it back out. */
 export type ImageChange = {
   imagePath: string | null;

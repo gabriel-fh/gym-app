@@ -162,6 +162,8 @@ export const strings = {
     left: 'Esquerda',
     right: 'Direita',
     logSet: 'Série feita',
+    loadApply: 'Aplicar %s kg às séries já feitas',
+    loadApplyOne: 'Aplicar %s kg à série já feita',
     hold: 'Tempo',
     holdStart: 'Iniciar o tempo',
     holdFinish: 'Finalizar a série',

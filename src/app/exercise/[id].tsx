@@ -94,7 +94,9 @@ export default function ExerciseScreen() {
 
   const exercise = draft?.exercises.find((entry) => entry.id === id) ?? null;
 
-  const [load, setLoad] = useState(0);
+  // Opens on the load the last set of this exercise went in with, so coming back to the
+  // screen shows the weight that is on the body rather than zero.
+  const [load, setLoad] = useState(() => exercise?.sets.at(-1)?.addedLoadKg ?? 0);
   // Reps in reserve for the set about to be logged. It is set here so the number does not
   // have to be corrected afterwards, and it is cleared after each set: it is of one set.
   const [rir, setRir] = useState<number | null>(null);
@@ -169,6 +171,10 @@ export default function ExerciseScreen() {
   const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
   // Every set asked for is in: one more is still allowed, but as an extra, said plainly.
   const planDone = exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets;
+  // Sets already in that do not carry the load now on the chip.
+  const staleLoad = exercise.sets.filter(
+    (set) => (set.addedLoadKg ?? 0) !== (load > 0 ? load : 0),
+  ).length;
   const setLabel = exercise.target.sets
     ? strings.session.setOf
         .replace('%s', String(upcoming.setNumber))
@@ -461,13 +467,32 @@ export default function ExerciseScreen() {
           </View>
 
           {editingLoad ? (
-            <ValueStepper
-              value={load}
-              onChange={setLoad}
-              max={80}
-              unit="kg"
-              label={strings.session.load}
-            />
+            <View className="gap-3">
+              <ValueStepper
+                value={load}
+                onChange={setLoad}
+                max={80}
+                unit="kg"
+                label={strings.session.load}
+                typeable
+                decimals
+              />
+
+              {/* The load is remembered after the fact as often as before, so the sets
+                  already in can take it without going through each one. */}
+              {load > 0 && staleLoad > 0 ? (
+                <Button
+                  label={(staleLoad === 1
+                    ? strings.session.loadApplyOne
+                    : strings.session.loadApply
+                  ).replace('%s', String(load))}
+                  variant="secondary"
+                  size="md"
+                  icon="content-save-outline"
+                  onPress={() => store.changeLoad(exercise.id, load > 0 ? load : null)}
+                />
+              ) : null}
+            </View>
           ) : null}
 
           {editingRir ? (

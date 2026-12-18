@@ -8,6 +8,7 @@ import {
   nextSet,
   plannedLog,
   progress,
+  setLoadOn,
   skipExercise,
   undoLastSet,
 } from './actions';
@@ -86,6 +87,29 @@ function find(draft: SessionDraft, id: string): SessionExercise {
   }
   return exercise;
 }
+
+describe('setLoadOn', () => {
+  it('puts one load on every set of the exercise', () => {
+    const draft = press(draftOf([row('a', 1), row('b', 2)]), 'se-a', 3);
+    const next = setLoadOn(draft, 'se-a', 12.5);
+
+    expect(find(next, 'se-a').sets.map((set) => set.addedLoadKg)).toEqual([12.5, 12.5, 12.5]);
+  });
+
+  it('takes the load back off', () => {
+    const draft = setLoadOn(press(draftOf([row('a', 1)]), 'se-a', 2), 'se-a', 20);
+
+    expect(find(setLoadOn(draft, 'se-a', null), 'se-a').sets.map((set) => set.addedLoadKg)).toEqual(
+      [null, null],
+    );
+  });
+
+  it('leaves the other exercises alone', () => {
+    const draft = press(press(draftOf([row('a', 1), row('b', 2)]), 'se-a', 1), 'se-b', 1);
+
+    expect(find(setLoadOn(draft, 'se-a', 10), 'se-b').sets[0].addedLoadKg).toBeNull();
+  });
+});
 
 describe('nextSet', () => {
   it('counts up one set at a time on a plain exercise', () => {

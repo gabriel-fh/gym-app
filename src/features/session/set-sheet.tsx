@@ -82,6 +82,8 @@ function SetForm({
           unit="kg"
           label={strings.session.load}
           size="inline"
+          typeable
+          decimals
         />
       </View>
 
