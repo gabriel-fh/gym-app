@@ -225,6 +225,78 @@ export function onEnqueue(listener: Listener): () => void {
   };
 }
 
+export type Write = {
+  table: SyncTable;
+  rowId: string;
+  payload: Record<string, unknown>;
+  /**
+   * For a keyed table, the version of the value the edit was made on, as the screen had
+   * it when it took the value: null when the screen had no row.
+   */
+  shown?: number | null;
+};
+
+/**
+ * Several writes folded in at once: the queue is read and written a single time, and
+ * whoever sends it is told a single time.
+ *
+ * A finished set used to queue the session, every exercise and every set one by one,
+ * and each of those read, validated and rewrote the whole queue. By the end of a
+ * workout that was thirty reads and thirty writes of a growing file behind one tap,
+ * which is the tap feeling slow.
+ */
+export function enqueueMany(writes: readonly Write[]): void {
+  if (writes.length === 0) {
+    return;
+  }
+
+  const account = owner ?? undefined;
+  const at = Date.now();
+  let queue = readQueue();
+
+  for (const write of writes) {
+    const operation: SyncOperation = {
+      table: write.table,
+      rowId: write.rowId,
+      payload: write.payload,
+      queuedAt: at,
+      revision: 1,
+      ...(owner ? { owner } : {}),
+      ...(isKeyed(write.table)
+        ? { base: standingOn(write.table, write.rowId, account, write.shown ?? null) }
+        : {}),
+    };
+
+    // A row already waiting with this exact content has nothing to say again. Every
+    // finished set re-queues the sets before it, and resending them costs the flush
+    // what it costs the tap.
+    const waiting = queue.find((queued) => sameRow(queued, operation));
+
+    if (waiting && same(waiting.payload, write.payload)) {
+      continue;
+    }
+
+    queue = merge(queue, operation);
+  }
+
+  writeQueue(queue);
+
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+/** Whether a row would be written again as it already stands. Payloads are flat rows. */
+function same(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = Object.keys(b);
+
+  if (keys.length !== Object.keys(a).length) {
+    return false;
+  }
+
+  return keys.every((key) => Object.is(a[key], b[key]));
+}
+
 /**
  * `shown` is, for a keyed table, the version of the value the edit was made on, as the
  * screen had it when it took the value: null when the screen had no row.
@@ -235,23 +307,7 @@ export function enqueue(
   payload: Record<string, unknown>,
   shown: number | null = null,
 ): void {
-  const account = owner ?? undefined;
-
-  writeQueue(
-    merge(readQueue(), {
-      table,
-      rowId,
-      payload,
-      queuedAt: Date.now(),
-      revision: 1,
-      ...(owner ? { owner } : {}),
-      ...(isKeyed(table) ? { base: standingOn(table, rowId, account, shown) } : {}),
-    }),
-  );
-
-  for (const listener of listeners) {
-    listener();
-  }
+  enqueueMany([{ table, rowId, payload, shown }]);
 }
 
 type Revision = { table: SyncTable; rowId: string; revision: number; owner?: string };
