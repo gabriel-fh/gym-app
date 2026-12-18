@@ -73,31 +73,42 @@ export async function ownImagePaths(): Promise<Record<string, string>> {
   return Object.fromEntries((data ?? []).map((row) => [row.exercise_id, row.image_path]));
 }
 
+/** What I put in place of the catalog's picture of a movement. */
+export type OwnMedia = {
+  /** A photo of mine, or the opening frame of my GIF. */
+  imagePath: string;
+  /** The GIF made from a clip of mine, when that is what I sent. */
+  animationPath: string | null;
+};
+
 /**
- * The path each movement's picture should actually be read from: mine when I replaced
- * it, the seeded one otherwise. The override is a row of its own, so the catalog is
- * never written to and the original picture is always there to fall back on.
+ * The same as `ownImagePaths`, with the GIF beside each still, for the screens that open
+ * a movement and so play it.
  */
-export async function resolveImagePaths(
-  exercises: readonly { exerciseId: string; imagePath: string | null }[],
-): Promise<Record<string, string | null>> {
-  const ids = Array.from(new Set(exercises.map((entry) => entry.exerciseId)));
-  const resolved: Record<string, string | null> = Object.fromEntries(
-    exercises.map((entry) => [entry.exerciseId, entry.imagePath]),
-  );
-
-  if (ids.length === 0) {
-    return resolved;
-  }
-
+export async function ownMedia(): Promise<Record<string, OwnMedia>> {
   const { data } = await supabase
     .from('exercise_images')
-    .select('exercise_id, image_path')
-    .in('exercise_id', ids);
+    .select('exercise_id, image_path, animation_path');
 
-  for (const row of data ?? []) {
-    resolved[row.exercise_id] = row.image_path;
-  }
+  return Object.fromEntries(
+    (data ?? []).map((row) => [
+      row.exercise_id,
+      { imagePath: row.image_path, animationPath: row.animation_path },
+    ]),
+  );
+}
 
-  return resolved;
+/**
+ * What I put in place of one movement's picture, if anything. The override is a row of
+ * its own, so the catalog is never written to and its picture is always there to fall
+ * back on. A failed read leaves the catalog's.
+ */
+export async function ownMediaOf(exerciseId: string): Promise<OwnMedia | null> {
+  const { data } = await supabase
+    .from('exercise_images')
+    .select('image_path, animation_path')
+    .eq('exercise_id', exerciseId)
+    .maybeSingle();
+
+  return data ? { imagePath: data.image_path, animationPath: data.animation_path } : null;
 }

@@ -35,6 +35,7 @@ import {
   writeNote,
   DOUBLE_TAP_GUARD_MS,
   plannedLog,
+  type ImageChange,
   type LogInput,
 } from './actions';
 import { defaultValue, sessionDraftSchema, type SessionDraft } from './model';
@@ -257,7 +258,7 @@ type Actions = {
   /** Saves what I wrote about a movement, against the movement itself. */
   saveNote: (exerciseId: string, note: string) => void;
   /** The picture of a movement, replaced while the workout is open. */
-  changeImage: (exerciseId: string, imagePath: string | null) => void;
+  changeImage: (exerciseId: string, change: ImageChange) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
   /**
@@ -498,11 +499,11 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       await settle();
     },
 
-    changeImage: (exerciseId, imagePath) => {
+    changeImage: (exerciseId, change) => {
       const draft = get().draft;
       if (!draft) return;
 
-      commit(setImage(draft, exerciseId, imagePath), false);
+      commit(setImage(draft, exerciseId, change), false);
     },
 
     edit: (exerciseId, setId, change) => {

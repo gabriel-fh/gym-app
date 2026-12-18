@@ -148,6 +148,7 @@ export default function MovementScreen() {
         HeaderComponent={
           <MovementMedia
             animationPath={animationPath}
+            ownAnimationPath={data?.ownAnimationPath}
             imagePath={imagePath}
             imageUrl={imageUrl}
             ownImage={data?.ownImage}

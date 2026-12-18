@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
-import { resolveImagePaths } from './media';
+import { ownMediaOf } from './media';
 
 export type Movement = {
   exerciseId: string;
@@ -15,7 +15,9 @@ export type Movement = {
   // holds a signed URL instead.
   imagePath?: string | null;
   animationPath?: string | null;
-  /** The still is a photo I chose in place of the catalog's. */
+  /** The GIF I made of the movement from a clip of mine. */
+  ownAnimationPath?: string | null;
+  /** The still is mine, in place of the catalog's: a photo, or the opening of my GIF. */
   ownImage?: boolean;
   imageUrl?: string | null;
   /** Who drew or shot each picture, as their licences ask; none for a photo of mine. */
@@ -56,22 +58,22 @@ export function useMovement(userId: string | undefined, lineId: string) {
         throw new Error('line without a movement');
       }
 
-      const [note, paths] = await Promise.all([
+      const [note, own] = await Promise.all([
         supabase
           .from('exercise_notes')
           .select('text')
           .eq('user_id', userId as string)
           .eq('exercise_id', exercise.id)
           .maybeSingle(),
-        resolveImagePaths([{ exerciseId: exercise.id, imagePath: exercise.image_path }]),
+        ownMediaOf(exercise.id),
       ]);
 
       if (note.error) {
         throw note.error;
       }
 
-      const path = paths[exercise.id] ?? null;
-      const mine = path !== exercise.image_path;
+      const path = own?.imagePath ?? exercise.image_path;
+      const mine = Boolean(own);
       const credits: NonNullable<Movement['credits']> = [];
 
       if (exercise.animation_path && exercise.animation_credit) {
@@ -99,7 +101,8 @@ export function useMovement(userId: string | undefined, lineId: string) {
         videoUrl: exercise.video_url,
         imagePath: path,
         animationPath: exercise.animation_path,
-        ownImage: Boolean(path) && mine,
+        ownAnimationPath: own?.animationPath ?? null,
+        ownImage: mine,
         credits,
         restSeconds: line.data.rest_seconds,
         tempo: line.data.tempo,

@@ -171,12 +171,19 @@ export function editSet(
   }));
 }
 
+/** What the movement shows after I put a picture of mine in, or took it back out. */
+export type ImageChange = {
+  imagePath: string | null;
+  ownAnimationPath: string | null;
+  ownImage: boolean;
+};
+
 export function setImage(
   draft: SessionDraft,
   exerciseId: string,
-  imagePath: string | null,
+  change: ImageChange,
 ): SessionDraft {
-  return replace(draft, exerciseId, (entry) => ({ ...entry, imagePath, imageUrl: null }));
+  return replace(draft, exerciseId, (entry) => ({ ...entry, ...change, imageUrl: null }));
 }
 
 export function writeNote(draft: SessionDraft, exerciseId: string, note: string): SessionDraft {

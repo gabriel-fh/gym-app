@@ -13,10 +13,15 @@ import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
 import { ValueStepper } from '@/components/ui/value-stepper';
 import { useExerciseImage } from '@/features/exercises/exercise-image';
 import { MovementMedia } from '@/features/exercises/movement-media';
+import { GIF_MAX_MS } from '@/features/exercises/gif-encode';
+import { MediaSheet, type MediaWork } from '@/features/exercises/media-sheet';
 import {
   hasOwnImage,
+  discardPickedVideo,
   replaceExerciseImage,
+  pickExerciseVideo,
   restoreExerciseImage,
+  replaceExerciseVideo,
 } from '@/features/exercises/replace-image';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { queueIssue } from '@/features/issues/persist';
@@ -98,6 +103,9 @@ export default function ExerciseScreen() {
   const catalogId = exercise?.exerciseId ?? null;
 
   useEffect(() => {
+  const [work, setWork] = useState<MediaWork | null>(null);
+  /** Raised to stop a clip being turned into a GIF; read between its frames. */
+  const stopWork = useRef(false);
     if (!userId || !catalogId) {
       return;
     }
@@ -122,6 +130,15 @@ export default function ExerciseScreen() {
   const [key, setKey] = useState(signature);
   const [value, setValue] = useState(() => (exercise ? defaultValue(exercise) : 0));
 
+  const mediaSheet = useRef<BottomSheetModal | null>(null);
+
+  // Leaving the exercise gives up a GIF still being made.
+  useEffect(
+    () => () => {
+      stopWork.current = true;
+    },
+    [],
+  );
   // The stepper reopens on what the phase asked for after every set.
   if (key !== signature) {
     setKey(signature);
@@ -169,6 +186,9 @@ export default function ExerciseScreen() {
       router.dismissTo('/session');
     }
   };
+    setRir(null);
+    setEditingRir(false);
+
 
   const swapImage = async () => {
     if (!draft || swapping) {
@@ -191,7 +211,11 @@ export default function ExerciseScreen() {
       }
 
       if (result.status === 'done') {
-        store.changeImage(exercise.id, result.path);
+        store.changeImage(exercise.id, {
+          imagePath: result.path,
+          ownAnimationPath: null,
+          ownImage: true,
+        });
         setOwn(true);
       }
     } finally {
@@ -205,6 +229,95 @@ export default function ExerciseScreen() {
     }
 
     setSwapping(true);
+  const convert = async (uri: string) => {
+    stopWork.current = false;
+    let shown = -1;
+    setWork({ step: 'reading', fraction: 0 });
+
+    try {
+      const result = await replaceExerciseVideo(draft.userId, exercise.exerciseId, uri, {
+        // A frame is a fraction of a percent: the bar is told when a whole one passes.
+        progress: (step, fraction) => {
+          const mark =
+            (step === 'reading' ? 0 : step === 'encoding' ? 1000 : 2000) +
+            Math.round(fraction * 100);
+
+          if (mark !== shown) {
+            shown = mark;
+            setWork({ step, fraction });
+          }
+        },
+        cancelled: () => stopWork.current,
+      });
+
+      setWork(null);
+      mediaSheet.current?.dismiss();
+
+      if (result.status === 'done') {
+        store.changeImage(exercise.id, {
+          imagePath: result.path,
+          ownAnimationPath: result.animationPath,
+          ownImage: true,
+        });
+        setOwn(true);
+      } else if (result.status !== 'cancelled') {
+        Alert.alert(
+          strings.session.mediaVideo,
+          result.status === 'unreadable'
+            ? strings.session.videoUnreadable
+            : result.status === 'tooBig'
+              ? strings.session.gifTooBig
+              : strings.session.gifFailed,
+        );
+      }
+    } finally {
+      discardPickedVideo(uri);
+    }
+  };
+
+  const swapVideo = async () => {
+    if (!draft || swapping || work) {
+      return;
+    }
+
+    setSwapping(true);
+
+    try {
+      const picked = await pickExerciseVideo();
+
+      if (picked.status === 'denied') {
+        Alert.alert(strings.session.mediaVideo, strings.session.imageDenied);
+        return;
+      }
+
+      if (picked.status !== 'picked') {
+        return;
+      }
+
+      // Half a second of grace: a clip cut at twenty seconds rarely measures exactly that.
+      if (picked.durationMs <= GIF_MAX_MS + 500) {
+        void convert(picked.uri);
+        return;
+      }
+
+      Alert.alert(
+        strings.session.videoLongTitle,
+        strings.session.videoLong.replace('%s', String(Math.round(picked.durationMs / 1000))),
+        [
+          {
+            text: strings.common.cancel,
+            style: 'cancel',
+            onPress: () => discardPickedVideo(picked.uri),
+          },
+          { text: strings.session.videoLongUse, onPress: () => void convert(picked.uri) },
+        ],
+        { onDismiss: () => undefined },
+      );
+    } finally {
+      setSwapping(false);
+    }
+  };
+
 
     try {
       const result = await restoreExerciseImage(draft.userId, exercise.exerciseId);
@@ -214,7 +327,11 @@ export default function ExerciseScreen() {
         return;
       }
 
-      store.changeImage(exercise.id, result.path);
+      store.changeImage(exercise.id, {
+        imagePath: result.path,
+        ownAnimationPath: null,
+        ownImage: false,
+      });
       setOwn(false);
     } finally {
       setSwapping(false);
@@ -290,8 +407,11 @@ export default function ExerciseScreen() {
             label={exercise.name}
           />
         }
+            animationPath={exercise.animationPath}
+            ownAnimationPath={exercise.ownAnimationPath}
         HeaderNavbarComponent={
           <View style={{ paddingTop: insets.top + 6 }} className="px-5">
+            ownImage={exercise.ownImage || own}
             {back}
           </View>
         }
@@ -447,13 +567,13 @@ export default function ExerciseScreen() {
             />
 
             <Button
-              label={own ? strings.session.restoreImage : strings.session.replaceImage}
+              label={strings.session.replaceImage}
               variant="ghost"
               size="md"
               fullWidth={false}
-              icon={own ? 'image-off-outline' : 'image-outline'}
+              icon="image-outline"
               loading={swapping}
-              onPress={() => void (own ? restoreImage() : swapImage())}
+              onPress={() => mediaSheet.current?.present()}
             />
           </View>
         </View>
@@ -540,6 +660,28 @@ export default function ExerciseScreen() {
         onClose={() => setSheet.current?.dismiss()}
         onDismiss={() => setEditing(null)}
       />
+      <MediaSheet
+        ref={mediaSheet}
+        own={own}
+        work={work}
+        onPhoto={() => {
+          mediaSheet.current?.dismiss();
+          void swapImage();
+        }}
+        onVideo={() => void swapVideo()}
+        onRestore={() => {
+          mediaSheet.current?.dismiss();
+          void restoreImage();
+        }}
+        onCancelWork={() => {
+          stopWork.current = true;
+        }}
+        onDismiss={() => {
+          // Closed by the back button while a GIF is made: the same as cancelling it.
+          stopWork.current = true;
+        }}
+      />
+
 
       <IssueSheet
         ref={issueSheet}

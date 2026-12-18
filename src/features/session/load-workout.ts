@@ -2,7 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
-import { ownImagePaths } from '@/features/exercises/media';
+import { ownMedia } from '@/features/exercises/media';
 import { queryClient } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 
@@ -63,6 +63,8 @@ const exerciseRowSchema = z.object({
     tracking: trackingSchema,
     per_side: z.boolean(),
     image_path: z.string().nullable(),
+    // Absent from a prescription an older build saved.
+    animation_path: z.string().nullable().default(null),
   }),
 });
 
@@ -88,6 +90,17 @@ export const prescriptionSchema = z.object({
   notes: z.record(z.string(), z.string()),
   /** The storage path of each movement's picture, mine when I replaced it. */
   imagePaths: z.record(z.string(), z.string().nullable()),
+  /** What moves, by movement. Absent from a prescription an older build saved. */
+  media: z
+    .record(
+      z.string(),
+      z.object({
+        animationPath: z.string().nullable(),
+        ownAnimationPath: z.string().nullable(),
+        ownImage: z.boolean(),
+      }),
+    )
+    .default({}),
 });
 
 export type Prescription = z.infer<typeof prescriptionSchema>;
@@ -111,7 +124,7 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
   const { data, error } = await supabase
     .from('program_workout_exercises')
     .select(
-      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path)',
+      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path, animation_path)',
     )
     .eq('program_workout_id', programWorkoutId)
     .order('position', { ascending: true });
@@ -144,7 +157,7 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
         'exercise_id',
         rows.map((row) => row.exercise_id),
       ),
-    ownImagePaths(),
+    ownMedia(),
   ]);
 
   // A copy missing the week's exceptions would be saved as if it were whole.
@@ -154,7 +167,20 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
   }
 
   const imagePaths = Object.fromEntries(
-    rows.map((row) => [row.exercise.id, ownImages[row.exercise.id] ?? row.exercise.image_path]),
+    rows.map((row) => [
+      row.exercise.id,
+      ownImages[row.exercise.id]?.imagePath ?? row.exercise.image_path,
+    ]),
+  );
+  const media = Object.fromEntries(
+    rows.map((row) => [
+      row.exercise.id,
+      {
+        animationPath: row.exercise.animation_path,
+        ownAnimationPath: ownImages[row.exercise.id]?.animationPath ?? null,
+        ownImage: Boolean(ownImages[row.exercise.id]),
+      },
+    ]),
   );
 
   return {
@@ -163,6 +189,7 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
     warmup: warmupLines(workout.data?.warmup),
     notes: Object.fromEntries((noteRows.data ?? []).map((row) => [row.exercise_id, row.text])),
     imagePaths,
+    media,
   };
 }
 
@@ -260,6 +287,7 @@ export async function loadSessionDraft(options: Options): Promise<SessionDraft> 
     warmup: prescription.warmup,
     exerciseIds: rows.map(() => randomUUID()),
     imagePaths: prescription.imagePaths,
+    media: prescription.media,
     notes: prescription.notes,
   });
 }

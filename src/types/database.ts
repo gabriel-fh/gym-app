@@ -390,6 +390,7 @@ export type Database = {
       };
       exercise_images: {
         Row: {
+          animation_path: string | null;
           created_at: string;
           exercise_id: string;
           image_path: string;
@@ -398,6 +399,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          animation_path?: string | null;
           created_at?: string;
           exercise_id: string;
           image_path: string;
@@ -405,6 +407,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          animation_path?: string | null;
           created_at?: string;
           exercise_id?: string;
           image_path?: string;

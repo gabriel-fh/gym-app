@@ -42,6 +42,10 @@ example
 /ios
 /android
 
+# gradle output of the local native modules
+modules/*/android/build/
+modules/*/android/.gradle/
+
 # secrets
 .env
 .env.*

@@ -62,6 +62,11 @@ export type DraftContext = {
   exerciseIds: string[];
   /** The storage path of each movement's picture, by movement. */
   imagePaths?: Record<string, string | null>;
+  /** What moves, by movement: the catalog's drawing, my GIF, and whether the still is mine. */
+  media?: Record<
+    string,
+    { animationPath: string | null; ownAnimationPath: string | null; ownImage: boolean }
+  >;
   notes?: Record<string, string>;
 };
 
@@ -112,6 +117,9 @@ export function buildDraft(
       cues: row.exercise.cues,
       imagePath: context.imagePaths?.[row.exercise_id] ?? null,
       imageUrl: null,
+      animationPath: context.media?.[row.exercise_id]?.animationPath ?? null,
+      ownAnimationPath: context.media?.[row.exercise_id]?.ownAnimationPath ?? null,
+      ownImage: context.media?.[row.exercise_id]?.ownImage ?? false,
       tracking: row.exercise.tracking,
       perSide: row.exercise.per_side,
       position: index,
