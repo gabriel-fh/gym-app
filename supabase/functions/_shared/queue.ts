@@ -4,9 +4,12 @@
  * Each workout day of the plan is an occurrence, named by the phase and the date the plan
  * put it on. The days themselves never move: rest, recovery and assessments stay where
  * they are, and only workout days take workouts. A day offers the oldest occurrence not
- * yet done, so if Tuesday's B is missed, Wednesday offers B, Thursday the C that was
- * Wednesday's, and so on. Only a finished session (whole or cut short) takes one off the
- * queue, and skipping one is an explicit act, never the passing of a day.
+ * yet done, so if Tuesday's B is missed, Wednesday offers B. The day that pays an older
+ * workout gives up its own, so Thursday goes back to the B the plan put on it and Friday
+ * to its A: a missed day costs the one workout it displaced and never relabels every day
+ * after it, which would move legs day off Tuesday for the rest of the phase. Only a
+ * finished session (whole or cut short) takes one off the queue, and skipping one is an
+ * explicit act, never the passing of a day.
  *
  * Nothing is written when a day turns: the queue is worked out from the plan and what
  * was done, the same way on every phone, so two phones never disagree and reopening the
@@ -81,7 +84,10 @@ export type Queue = {
   offers: Offer[];
   /** Occurrences done, with the day each was done on. */
   done: Map<LocalDate, LocalDate>;
-  /** Occurrences still to do, oldest first: the ones behind, then the ones ahead. */
+  /**
+   * Occurrences still to do, oldest first: the ones behind, then the ones ahead. One
+   * whose day went to an older workout is not here: it was spent, not postponed.
+   */
   pending: Occurrence[];
   /** Of those, the ones whose own day has passed. */
   behind: Occurrence[];
@@ -177,9 +183,24 @@ export function queueOf(input: {
     }
   }
 
-  const pending = held.filter(
+  const open = held.filter(
     (occurrence) => !done.has(occurrence.date) && !skipped.has(occurrence.date),
   );
+
+  /**
+   * The days whose own workout gave up its place to an older one. Without this the debt
+   * would roll forward for the rest of the phase: pay Wednesday's C on Thursday and
+   * Thursday's B lands on Friday, Friday's A on Monday, and every day after a single
+   * missed one carries the workout of the day before it.
+   */
+  const given = new Set<LocalDate>();
+
+  // A day already spent on an older workout, unless something was done for its own too.
+  for (const [date, on] of done) {
+    if (on !== date && !done.has(on)) {
+      given.add(on);
+    }
+  }
 
   // A day is taken once something was finished on it, today's included.
   const trained = new Set(input.finished.map((session) => session.localDate));
@@ -187,13 +208,31 @@ export function queueOf(input: {
     .map((occurrence) => occurrence.date)
     .filter((date) => date >= from && date >= today && !trained.has(date));
 
-  const offers = days.slice(0, pending.length).map((on, index) => ({ ...pending[index], on }));
+  const queued = open.filter((occurrence) => !given.has(occurrence.date));
+  const offers: Offer[] = [];
+
+  for (const on of days) {
+    const index = queued.findIndex((occurrence) => !given.has(occurrence.date));
+
+    if (index === -1) {
+      break;
+    }
+
+    const [next] = queued.splice(index, 1);
+    offers.push({ ...next, on });
+
+    if (next.date !== on) {
+      given.add(on);
+    }
+  }
+
+  const pending = open.filter((occurrence) => !given.has(occurrence.date));
 
   return {
     offers,
     done,
     pending,
     behind: pending.filter((occurrence) => occurrence.date < today),
-    left: pending.slice(days.length),
+    left: queued.filter((occurrence) => !given.has(occurrence.date)),
   };
 }

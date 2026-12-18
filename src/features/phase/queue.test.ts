@@ -60,16 +60,30 @@ describe('workout queue', () => {
     expect(queue.behind).toEqual([]);
   });
 
-  it('carries a missed workout to the next workout day and moves the rest along', () => {
+  it('carries a missed workout to the next workout day and leaves the rest in place', () => {
     // Tuesday's B was not done.
     const queue = run('2026-12-09', [done('2026-12-07', '2026-12-07', 'A')]);
 
     expect(offered(queue).slice(0, 3)).toEqual([
       '2026-12-09:B@2026-12-08',
-      '2026-12-10:C@2026-12-09',
-      '2026-12-11:B@2026-12-10',
+      '2026-12-10:B@2026-12-10',
+      '2026-12-11:A@2026-12-11',
     ]);
     expect(queue.behind.map((occurrence) => occurrence.date)).toEqual(['2026-12-08']);
+    // Wednesday paid Tuesday's B, so its own C is spent, not pushed to Thursday.
+    expect(queue.pending.some((occurrence) => occurrence.date === '2026-12-09')).toBe(false);
+  });
+
+  it('keeps the plan on its own days after the carried one is done', () => {
+    // Wednesday's C was missed and done on Thursday: Friday still asks for its own A.
+    const queue = run('2026-12-11', [
+      done('2026-12-07', '2026-12-07', 'A'),
+      done('2026-12-08', '2026-12-08', 'B'),
+      done('2026-12-10', '2026-12-09', 'C'),
+    ]);
+
+    expect(offered(queue)[0]).toBe('2026-12-11:A@2026-12-11');
+    expect(queue.behind).toEqual([]);
   });
 
   it('keeps the missed one at the head after a second missed day', () => {
@@ -110,12 +124,14 @@ describe('workout queue', () => {
   });
 
   it('takes today as used once a workout was finished on it', () => {
+    // Tuesday's B was done on Wednesday, so Wednesday's own C gave up its place and
+    // Thursday asks for the B the plan put on it.
     const queue = run('2026-12-09', [
       done('2026-12-07', '2026-12-07', 'A'),
       done('2026-12-09', '2026-12-08', 'B'),
     ]);
 
-    expect(queue.offers[0]).toMatchObject({ on: '2026-12-10', date: '2026-12-09', workoutId: 'C' });
+    expect(queue.offers[0]).toMatchObject({ on: '2026-12-10', date: '2026-12-10', workoutId: 'B' });
   });
 
   it('counts two sessions on one day as two workouts', () => {
@@ -153,7 +169,7 @@ describe('workout queue', () => {
     ]);
 
     expect(queue.done.get('2026-12-08')).toBe('2026-12-09');
-    expect(queue.offers[0]).toMatchObject({ date: '2026-12-09', workoutId: 'C' });
+    expect(queue.offers[0]).toMatchObject({ date: '2026-12-10', workoutId: 'B' });
   });
 
   it('carries nothing from before the day the queue was turned on', () => {
@@ -171,11 +187,11 @@ describe('workout queue', () => {
     const queue = run('2026-12-18', first);
 
     expect(queue.offers).toHaveLength(1);
+    // Friday pays Monday's A, so its own A is spent and three are owed when the phase ends.
     expect(queue.left.map((occurrence) => occurrence.date)).toEqual([
       '2026-12-15',
       '2026-12-16',
       '2026-12-17',
-      '2026-12-18',
     ]);
   });
 

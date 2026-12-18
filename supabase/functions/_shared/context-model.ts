@@ -237,7 +237,8 @@ export type ContextInput = {
   changesUnknown?: boolean;
   /**
    * What the workout queue offers today. A missed workout goes to the next workout day,
-   * so today's may be an earlier one. Absent: the grid alone says what today asks.
+   * so today's may be an earlier one, and that day's own workout gives up its place.
+   * Absent: the grid alone says what today asks.
    */
   queue?: {
     offered: { workoutId: string; occurrenceDate: string } | null;
@@ -326,7 +327,7 @@ export function writeContext(input: ContextInput): string {
     // A queue read from missing rows would count a wrong balance, so none is given.
     if (queue && !queue.unknown && queue.behind > 0) {
       lines.push(
-        `Treinos atrasados na fila: ${queue.behind}. Um treino que falta vai para o próximo dia de treino; só sai da fila se a pessoa pular.`,
+        `Treinos atrasados na fila: ${queue.behind}. Um treino que falta vai para o próximo dia de treino, e o treino daquele dia cede o lugar; os dias seguintes seguem o que o plano pôs neles.`,
       );
     }
 
