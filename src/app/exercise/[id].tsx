@@ -10,18 +10,19 @@ import { Button } from '@/components/ui/button';
 import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
+import { Scale } from '@/components/ui/scale';
 import { ValueStepper } from '@/components/ui/value-stepper';
 import { useExerciseImage } from '@/features/exercises/exercise-image';
-import { MovementMedia } from '@/features/exercises/movement-media';
 import { GIF_MAX_MS } from '@/features/exercises/gif-encode';
 import { MediaSheet, type MediaWork } from '@/features/exercises/media-sheet';
+import { MovementMedia } from '@/features/exercises/movement-media';
 import {
-  hasOwnImage,
   discardPickedVideo,
-  replaceExerciseImage,
+  hasOwnImage,
   pickExerciseVideo,
-  restoreExerciseImage,
+  replaceExerciseImage,
   replaceExerciseVideo,
+  restoreExerciseImage,
 } from '@/features/exercises/replace-image';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { queueIssue } from '@/features/issues/persist';
@@ -92,20 +93,24 @@ export default function ExerciseScreen() {
   const exercise = draft?.exercises.find((entry) => entry.id === id) ?? null;
 
   const [load, setLoad] = useState(0);
+  // Reps in reserve for the set about to be logged. It is set here so the number does not
+  // have to be corrected afterwards, and it is cleared after each set: it is of one set.
+  const [rir, setRir] = useState<number | null>(null);
+  const [editingRir, setEditingRir] = useState(false);
   const [editingLoad, setEditingLoad] = useState(false);
   const [lastPress, setLastPress] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
   const [editing, setEditing] = useState<SetLog | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [own, setOwn] = useState(false);
+  const [work, setWork] = useState<MediaWork | null>(null);
+  /** Raised to stop a clip being turned into a GIF; read between its frames. */
+  const stopWork = useRef(false);
 
   const userId = draft?.userId ?? null;
   const catalogId = exercise?.exerciseId ?? null;
 
   useEffect(() => {
-  const [work, setWork] = useState<MediaWork | null>(null);
-  /** Raised to stop a clip being turned into a GIF; read between its frames. */
-  const stopWork = useRef(false);
     if (!userId || !catalogId) {
       return;
     }
@@ -125,11 +130,6 @@ export default function ExerciseScreen() {
 
   const setSheet = useRef<BottomSheetModal | null>(null);
   const issueSheet = useRef<BottomSheetModal | null>(null);
-
-  const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
-  const [key, setKey] = useState(signature);
-  const [value, setValue] = useState(() => (exercise ? defaultValue(exercise) : 0));
-
   const mediaSheet = useRef<BottomSheetModal | null>(null);
 
   // Leaving the exercise gives up a GIF still being made.
@@ -139,6 +139,11 @@ export default function ExerciseScreen() {
     },
     [],
   );
+
+  const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
+  const [key, setKey] = useState(signature);
+  const [value, setValue] = useState(() => (exercise ? defaultValue(exercise) : 0));
+
   // The stepper reopens on what the phase asked for after every set.
   if (key !== signature) {
     setKey(signature);
@@ -178,7 +183,11 @@ export default function ExerciseScreen() {
       exerciseId: exercise.id,
       value,
       addedLoadKg: load > 0 ? load : null,
+      rir,
     });
+
+    setRir(null);
+    setEditingRir(false);
 
     // The last set asked for closes the exercise: back to the list, where the rest goes on,
     // even when the exercise was opened from a rest notification on top of another screen.
@@ -186,9 +195,6 @@ export default function ExerciseScreen() {
       router.dismissTo('/session');
     }
   };
-    setRir(null);
-    setEditingRir(false);
-
 
   const swapImage = async () => {
     if (!draft || swapping) {
@@ -223,12 +229,6 @@ export default function ExerciseScreen() {
     }
   };
 
-  const restoreImage = async () => {
-    if (!draft || swapping) {
-      return;
-    }
-
-    setSwapping(true);
   const convert = async (uri: string) => {
     stopWork.current = false;
     let shown = -1;
@@ -318,6 +318,12 @@ export default function ExerciseScreen() {
     }
   };
 
+  const restoreImage = async () => {
+    if (!draft || swapping) {
+      return;
+    }
+
+    setSwapping(true);
 
     try {
       const result = await restoreExerciseImage(draft.userId, exercise.exerciseId);
@@ -401,17 +407,17 @@ export default function ExerciseScreen() {
         topBarHeight={navHeight}
         HeaderComponent={
           <MovementMedia
+            animationPath={exercise.animationPath}
+            ownAnimationPath={exercise.ownAnimationPath}
             imagePath={exercise.imagePath}
             imageUrl={exercise.imageUrl}
+            ownImage={exercise.ownImage || own}
             height={HEADER_IMAGE_HEIGHT}
             label={exercise.name}
           />
         }
-            animationPath={exercise.animationPath}
-            ownAnimationPath={exercise.ownAnimationPath}
         HeaderNavbarComponent={
           <View style={{ paddingTop: insets.top + 6 }} className="px-5">
-            ownImage={exercise.ownImage || own}
             {back}
           </View>
         }
@@ -430,6 +436,11 @@ export default function ExerciseScreen() {
               label={`${strings.session.load} (kg)`}
               value={String(load)}
               onPress={() => setEditingLoad((open) => !open)}
+            />
+            <Fact
+              label={strings.session.rirShort}
+              value={rir === null ? strings.session.rirEmpty : String(rir)}
+              onPress={() => setEditingRir((open) => !open)}
             />
             {rest > 0 ? (
               <RestRow
@@ -451,6 +462,19 @@ export default function ExerciseScreen() {
               unit="kg"
               label={strings.session.load}
             />
+          ) : null}
+
+          {editingRir ? (
+            <View className="gap-1.5">
+              <Caption>{strings.session.rirHelp}</Caption>
+              <Scale
+                label={strings.session.rir}
+                words={strings.session.rirWords}
+                value={rir}
+                onChange={setRir}
+                startsAt={0}
+              />
+            </View>
           ) : null}
 
           <View className="gap-3">
@@ -660,6 +684,7 @@ export default function ExerciseScreen() {
         onClose={() => setSheet.current?.dismiss()}
         onDismiss={() => setEditing(null)}
       />
+
       <MediaSheet
         ref={mediaSheet}
         own={own}
@@ -681,7 +706,6 @@ export default function ExerciseScreen() {
           stopWork.current = true;
         }}
       />
-
 
       <IssueSheet
         ref={issueSheet}

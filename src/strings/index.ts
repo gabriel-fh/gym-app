@@ -256,6 +256,7 @@ export const strings = {
     discardEdit: 'Cancelar',
     rir: 'Repetições em reserva',
     rirShort: 'RIR',
+    rirEmpty: 'não marcado',
     rirHelp: 'Quantas ainda dariam quando você parou. Não marcou, deixe a barra parada.',
     // One word per step, and none of them repeats the number beside it.
     rirWords: ['fui à falha', 'no limite', 'quase lá', 'com folga', 'tranquilo', 'bem longe'],
@@ -645,8 +646,8 @@ export const strings = {
     untilStartOne: 'dia para começar',
     start: 'Começar treino',
     resume: 'Continuar treino',
-    staleTitle: 'Você tem um treino aberto',
     seeWorkout: 'Ver treino',
+    staleTitle: 'Você tem um treino aberto',
     staleBody: 'Ele é de outro dia. Finalize como parcial ou descarte antes de começar hoje.',
     stalePartial: 'Finalizar como parcial',
     staleDiscard: 'Descartar',
