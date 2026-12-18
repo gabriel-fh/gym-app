@@ -1,4 +1,4 @@
-import { isoWeekday, type LocalDate } from '@/lib/local-date';
+import type { LocalDate } from '@/lib/local-date';
 import type { Enums } from '@/types/database';
 
 /**
@@ -76,21 +76,15 @@ export type ScheduleEntry = {
   program_workout_id: string | null;
 };
 
-/** What a date asks for: an exception written for that date wins over the weekday. */
-export function entryOn<
-  Weekly extends ScheduleEntry & { weekday: number },
-  Override extends ScheduleEntry & { on_date: LocalDate },
->(
+/**
+ * The exception written for a date, which wins over what the sequence asks for. With none,
+ * the day is whatever the rhythm says, which only the queue knows.
+ */
+export function entryOn<Override extends ScheduleEntry & { on_date: LocalDate }>(
   date: LocalDate,
-  weekly: readonly Weekly[],
   overrides: readonly Override[],
 ): ScheduleEntry | null {
-  const override = overrides.find((row) => row.on_date === date);
-  if (override) {
-    return override;
-  }
-
-  return weekly.find((row) => row.weekday === isoWeekday(date)) ?? null;
+  return overrides.find((row) => row.on_date === date) ?? null;
 }
 
 const RANK: Record<Enums<'session_status'>, number> = {

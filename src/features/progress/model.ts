@@ -8,10 +8,8 @@ export type Week = {
   from: LocalDate;
   to: LocalDate;
   planned: number;
-  /** Workouts done on the day the plan put them on. */
+  /** Days of the week that were trained. */
   done: number;
-  /** Workouts of the week done on a later day, from the queue. */
-  recovered: number;
 };
 
 export type Phase = {
@@ -30,7 +28,7 @@ export function buildWeeks(
   /** The weekdays that ask for a workout, or a rule that reads each date's exceptions too. */
   workoutDays: readonly number[] | ((date: LocalDate) => boolean),
   doneDates: ReadonlySet<LocalDate>,
-  /** What came of each day's workout, from the queue. Without it, a day trained is a day done. */
+  /** What each day came to, from the queue. Without it, a day trained is a day done. */
   outcome?: (date: LocalDate) => Outcome,
 ): Week[] {
   const weekdays = typeof workoutDays === 'function' ? null : new Set(workoutDays);
@@ -52,9 +50,6 @@ export function buildWeeks(
       done: dates.filter(
         (date) => owes(date) && (outcome ? outcome(date) === 'day' : doneDates.has(date)),
       ).length,
-      recovered: outcome
-        ? dates.filter((date) => owes(date) && outcome(date) === 'later').length
-        : 0,
     };
   }).filter((week) => week.planned > 0 || week.done > 0);
 }

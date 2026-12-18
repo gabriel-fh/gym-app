@@ -40,11 +40,6 @@ type Props = {
   onDismiss: () => void;
 };
 
-/** "terça, 01/12". */
-function shortDay(date: LocalDate): string {
-  return format(fromLocalDate(date), "EEEE', 'dd/MM", { locale: ptBR });
-}
-
 function title(date: LocalDate): string {
   const written = format(fromLocalDate(date), "EEEE, d 'de' MMMM", { locale: ptBR });
   return written.charAt(0).toUpperCase() + written.slice(1);
@@ -215,12 +210,10 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
   const past = date !== null && date < localDateToday();
   // This morning's weighing belongs to today, so the field opens on today as well.
   const weighable = date !== null && date <= localDateToday();
-  const owed = day?.kind === 'workout' && day.workout !== null;
   const own = queue?.own ?? null;
-  // Done later counts as done: marking the day too would log the same workout twice.
-  const canMark = past && owed && !day?.session && own?.state !== 'doneLater';
-  // Ahead, an untrained workout day shows what the queue offers it, which may be a carried
-  // workout, or nothing when the queue has run out before it.
+  const canMark = past && !day?.session;
+  // Ahead, a day with no workout marked shows what the rhythm asks of it, and nothing when
+  // the day is a day off.
   const queued = !past && day?.kind === 'workout' && !day.session && queue?.programId != null;
   const offer = queued ? (queue?.offer ?? null) : null;
   const shownWorkout = offer
@@ -233,7 +226,6 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
     : queued
       ? null
       : (day?.workout ?? null);
-  const carriedFrom = offer && date && offer.occurrenceDate < date ? offer.occurrenceDate : null;
 
   return (
     <Sheet
@@ -261,9 +253,6 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
                     .replace('%s', String(shownWorkout.exercises))
                     .replace('%s', formatMinutes(shownWorkout.estimatedMinutes ?? 0))}
                 </Caption>
-                {carriedFrom ? (
-                  <Caption>{strings.calendar.carried.replace('%s', shortDay(carriedFrom))}</Caption>
-                ) : null}
               </View>
             </View>
           ) : queued ? (
@@ -304,14 +293,8 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
                 onPress={onUndoSkip}
               />
             </View>
-          ) : !day?.session && own?.state === 'waiting' ? (
-            <Caption>
-              {own.on
-                ? strings.calendar.waiting.replace('%s', shortDay(own.on))
-                : strings.calendar.waitingLate}
-            </Caption>
-          ) : !day?.session && own?.state === 'doneLater' ? (
-            <Caption>{strings.calendar.doneLater.replace('%s', shortDay(own.on))}</Caption>
+          ) : !day?.session && own?.state === 'rested' ? (
+            <Caption>{strings.calendar.rested}</Caption>
           ) : null}
 
           {day?.assessmentKind ? (

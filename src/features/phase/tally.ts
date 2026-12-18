@@ -2,8 +2,8 @@ import type { LocalDate } from '@/lib/local-date';
 
 import { queueOf, type FinishedSession, type Queue } from './queue';
 
-/** What came of a workout the plan put on a day: done that day, done later, or neither. */
-export type Outcome = 'day' | 'later' | null;
+/** What a day came to: trained, taken as a day off, or still to come. */
+export type Outcome = 'day' | 'rest' | null;
 
 type Input = Parameters<typeof queueOf>[0] & {
   /** Sessions with no program workout or occurrence, from before the queue. */
@@ -11,25 +11,34 @@ type Input = Parameters<typeof queueOf>[0] & {
 };
 
 /**
- * The queue of a phase and, for each of its workout days, what came of the workout the
- * plan put there. Kept apart so adherence (done on the day) and recovery (done later)
- * are two numbers, and a workout done on another day never counts for both days.
- * Before the queue started a day counts only if something was done on it.
+ * What each day of a phase came to. Kept apart from the queue itself so the screens that
+ * count days read one answer. Before the phase's first counted day, a day counts only if
+ * something was done on it.
  */
-export function tallyOf(input: Input): { queue: Queue; outcome: (date: LocalDate) => Outcome } {
+export function tallyOf(input: Input): {
+  queue: Queue;
+  outcome: (date: LocalDate) => Outcome;
+  /** Whether the day asks a workout of the phase, which is what the week counts. */
+  asks: (date: LocalDate) => boolean;
+} {
   const queue = queueOf(input);
   const from = input.program.queue_from ?? input.program.starts_on;
   const trained = new Set(input.finished.map((row) => row.localDate));
+  const asked = new Map(queue.ahead.map((day) => [day.date, day]));
+
+  const outcome = (date: LocalDate): Outcome => {
+    if (date < from) {
+      return trained.has(date) ? 'day' : null;
+    }
+
+    const spent = queue.past.get(date);
+    return spent === undefined ? null : spent.state === 'done' ? 'day' : 'rest';
+  };
 
   return {
     queue,
-    outcome: (date) => {
-      if (date < from) {
-        return trained.has(date) ? 'day' : null;
-      }
-
-      const on = queue.done.get(date);
-      return on === undefined ? null : on === date ? 'day' : 'later';
-    },
+    outcome,
+    asks: (date) =>
+      trained.has(date) || outcome(date) === 'day' || asked.get(date)?.kind === 'workout',
   };
 }

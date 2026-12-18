@@ -212,9 +212,6 @@ export default function TodayScreen() {
 
   const carried =
     workout && data && workout.occurrence.date < data.localDate ? workout.occurrence.date : null;
-  const behindAfter =
-    data && workout ? data.behind.filter((row) => row.date !== workout.occurrence.date).length : 0;
-
   const begin = async (programWorkoutId: string) => {
     // Until the account is confirmed, the workout saved on the phone is not loaded yet.
     if (!session || !data?.program || !sessionReady) {
@@ -258,9 +255,8 @@ export default function TodayScreen() {
         workoutCode: workout?.code ?? null,
         workoutName: workout?.name ?? null,
         localDate: data.localDate,
-        // A carried workout keeps the week of the day it was planned for.
         weekNumber: workout?.occurrence.weekNumber ?? data.weekNumber,
-        occurrenceDate: workout?.occurrence.date ?? null,
+        occurrenceDate: null,
       });
 
       // Refused when a workout turned up while this one was being built: that one is
@@ -402,14 +398,6 @@ export default function TodayScreen() {
                     </View>
                   </View>
 
-                  {behindAfter > 0 ? (
-                    <Caption>
-                      {behindAfter === 1
-                        ? strings.today.behindOne
-                        : strings.today.behindMany.replace('%s', String(behindAfter))}
-                    </Caption>
-                  ) : null}
-
                   <View className="gap-4">
                     {workout.exercises.slice(0, 3).map((exercise) => (
                       <ExerciseRow
@@ -465,13 +453,6 @@ export default function TodayScreen() {
                             format(fromLocalDate(data.program.starts_on), 'dd/MM'),
                           )}
                     </Caption>
-                    {data.started && data.left > 0 ? (
-                      <Caption className="text-text">
-                        {data.left === 1
-                          ? strings.today.leftOne
-                          : strings.today.leftMany.replace('%s', String(data.left))}
-                      </Caption>
-                    ) : null}
                   </View>
                 </Pressable>
               ) : (
@@ -503,9 +484,7 @@ export default function TodayScreen() {
                         '%s',
                         `${data.next.workout.code}, ${data.next.workout.name}`,
                       )}
-                      onPress={() =>
-                        data.next && openWorkout(data.next.workout.id, data.next.occurrenceDate)
-                      }
+                      onPress={() => data.next && openWorkout(data.next.workout.id, data.next.date)}
                       className="gap-3 rounded-md bg-surface-muted p-4 active:opacity-70"
                     >
                       <Caption>

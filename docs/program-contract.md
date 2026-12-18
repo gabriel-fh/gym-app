@@ -17,7 +17,7 @@ exercícios por `slug`, grava tudo numa transação e devolve o id da fase.
 ```sql
 select public.import_program(
   $json$
-  { "contract_version": 1, "program": { ... }, "exercises": [ ... ] }
+  { "contract_version": 2, "program": { ... }, "exercises": [ ... ] }
   $json$::jsonb,
   '00000000-0000-0000-0000-000000000000'::uuid
 );
@@ -112,13 +112,26 @@ leve. Semana além de `program.weeks` é recusada.
 
 ### `schedule`
 
-`weekly` tem uma entrada por dia da semana, `weekday` na ISO, com 1 para segunda. Dia
-de `kind` `workout` precisa de `workout` com o código do treino; qualquer outro `kind`
-não pode citar treino. `active_recovery` e `rest` usam `title` e `notes`.
+O treino não é preso a dia da semana, e a sequência da fase é a ordem de `workouts`:
+A, B, C e volta para o A. O próximo treino é sempre o seguinte ao último registrado, então
+marcar um treino diferente do sugerido continua a sequência a partir dele.
 
-`overrides` é a exceção por data, com `date` em vez de `weekday`. Dia de `kind`
-`assessment` precisa de `assessment` (`initial` ou `final`), e só ele pode ter esse
-campo.
+O descanso é contado por dias seguidos de treino, não por lugar numa lista:
+
+- `workouts_in_a_row`: quantos dias seguidos de treino até o descanso.
+- `rest_days`: quantos dias de descanso vêm depois.
+
+Os dois são opcionais. Sem eles vale a regra pelo tamanho da fase: até 3 treinos é
+`workouts_in_a_row` 3 e `rest_days` 1; 4 treinos ou mais é `workouts_in_a_row` igual ao
+número de treinos e `rest_days` 2.
+
+Dia passado sem nada registrado é descanso e zera a contagem. Hoje sem nada registrado
+ainda não é descanso: segue pedindo o que ia pedir. Descanso é sugestão, nunca bloqueio, e
+treino marcado em dia de descanso continua a contagem normalmente. Os dias futuros são
+projeção pelas mesmas regras, supondo treino em todo dia pedido.
+
+`overrides` é a exceção por data, com `date`. Dia de `kind` `assessment` precisa de
+`assessment` (`initial` ou `final`), e só ele pode ter esse campo.
 
 ### `assessment`
 
@@ -149,7 +162,7 @@ A avaliação inicial e a final rodam a mesma lista, na mesma ordem.
 
 ```json
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "program": {
     "phase_number": 2,
     "name": "Fase 2: Teste",
@@ -181,15 +194,8 @@ A avaliação inicial e a final rodam a mesma lista, na mesma ordem.
     }
   ],
   "schedule": {
-    "weekly": [
-      { "weekday": 1, "kind": "workout", "workout": "A" },
-      { "weekday": 2, "kind": "rest", "title": "Descanso total" },
-      { "weekday": 3, "kind": "workout", "workout": "A" },
-      { "weekday": 4, "kind": "rest", "title": "Descanso total" },
-      { "weekday": 5, "kind": "workout", "workout": "A" },
-      { "weekday": 6, "kind": "active_recovery", "title": "Caminhada de 30 min" },
-      { "weekday": 7, "kind": "rest", "title": "Descanso total" }
-    ],
+    "workouts_in_a_row": 3,
+    "rest_days": 1,
     "overrides": []
   },
   "assessment": {
@@ -204,15 +210,15 @@ A avaliação inicial e a final rodam a mesma lista, na mesma ordem.
 
 ## O que a função recusa
 
-- `contract_version` diferente de 1.
+- `contract_version` diferente de 2.
 - Conta que não existe.
 - `phase_number` já usado pela conta.
 - Treino, aquecimento ou item de avaliação que cita um slug fora de `exercises`.
-- Dia de treino que cita um código que não é desta fase.
+- Lugar de treino que cita um código que não é desta fase.
 - Semana além de `program.weeks`.
 - Série fora de 1 a 12, descanso fora de 0 a 600 s, RIR fora de 0 a 10, faixa com o
   máximo menor que o mínimo.
-- Dois dias com o mesmo `weekday`, ou duas exceções na mesma data.
+- Duas exceções na mesma data.
 
 Erro em qualquer ponto desfaz a fase inteira: nunca sobra meia fase no banco.
 

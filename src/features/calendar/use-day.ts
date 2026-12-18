@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { phaseOn, sessionOfDay } from '@/features/phase/schedule';
-import { daysBetween, isoWeekday, type LocalDate } from '@/lib/local-date';
+import { daysBetween, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { versionOf } from '@/lib/sync-queue';
 import type { Enums } from '@/types/database';
@@ -59,9 +59,9 @@ export type Day = {
 };
 
 /**
- * One date, opened from the calendar: what the phase asked of it and what came of it.
- * The exception on the date wins over the weekly pattern, the same rule the month grid
- * and the Hoje screen read by.
+ * One date, opened from the calendar: what the phase asked of it and what came of it. The
+ * exception written for the date is all the plan says about it; what an ordinary day asks
+ * for is the rhythm's to say, and the sheet reads that from the queue.
  */
 /**
  * Which assessment a date holds. The one due that day, or, when an exception moved an
@@ -111,21 +111,13 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
 
       const program = phaseOn(programs ?? [], on);
 
-      const [override, weekly, sessions, habits, logs, assessment, body] = await Promise.all([
+      const [override, sessions, habits, logs, assessment, body] = await Promise.all([
         program
           ? supabase
               .from('program_schedule_overrides')
               .select('kind, title, notes, program_workout_id, assessment')
               .eq('program_id', program.id)
               .eq('on_date', on)
-              .maybeSingle()
-          : Promise.resolve({ data: null }),
-        program
-          ? supabase
-              .from('program_schedule')
-              .select('kind, title, notes, program_workout_id')
-              .eq('program_id', program.id)
-              .eq('weekday', isoWeekday(on))
               .maybeSingle()
           : Promise.resolve({ data: null }),
         supabase
@@ -160,7 +152,7 @@ export function useDay(userId: string | undefined, date: LocalDate | null) {
       // Each value with the version it was read at, so an edit says what it was made on.
       const versions = new Map((logs.data ?? []).map((row) => [row.habit_id, versionOf(row)]));
 
-      const entry = override.data ?? weekly.data ?? null;
+      const entry = override.data ?? null;
 
       const workout = entry?.program_workout_id
         ? await supabase

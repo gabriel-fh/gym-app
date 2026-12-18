@@ -72,6 +72,14 @@ no registro. A seção de design do brief proíbe cada um por nome.
   IDs são UUID do aparelho, envio por upsert idempotente, conflito resolvido pelo `updated_at`
   mais recente.
 - O dia de treino é um `local_date` no fuso do aparelho. Nunca derive o dia de UTC.
+- Treino nunca é preso a dia da semana. A sequência da fase é a ordem dos treinos (A, B,
+  C e volta para o A) e o próximo é sempre o seguinte ao último registrado, então marcar
+  outro continua a sequência a partir dele. O descanso é contado por dias seguidos de
+  treino: `programs.workouts_in_a_row` dias de treino, depois `programs.rest_days` de
+  descanso. Dia passado sem registro é descanso e zera a contagem; hoje sem registro ainda
+  não é descanso. Descanso é sugestão, nunca bloqueio. Tudo sai do histórico de registros,
+  nunca de ponteiro salvo, para editar dia passado reordenar sozinho. Planilha chega no
+  formato do `docs/program-contract.md`, nunca com `weekday`.
 - zod em toda fronteira: Supabase, Edge Function, saída da IA e leitura do MMKV.
 - Cor e tipografia vêm de `src/theme/tokens.ts`. `src/global.css` espelha os tokens e
   `src/theme/tokens.test.ts` falha se os dois divergirem.

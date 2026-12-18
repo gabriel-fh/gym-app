@@ -18,10 +18,12 @@ export type Phase = {
   status: string;
   /** The first day the workout queue holds; null from the first day of the phase. */
   queue_from?: string | null;
+  /** Days in a row of training before a day off, and days off after. Null: the rule. */
+  workouts_in_a_row?: number | null;
+  rest_days?: number | null;
 };
 
 export type ScheduleRow = {
-  weekday: number;
   kind: string;
   title: string | null;
   program_workout_id: string | null;
@@ -140,17 +142,9 @@ export function phaseOn(phases: readonly Phase[], date: string): Phase | null {
   return [...open].sort((a, b) => (a.starts_on < b.starts_on ? -1 : 1))[0] ?? null;
 }
 
-/** What a date asks for: an exception written for it wins over the weekday. */
-export function entryOn(
-  date: string,
-  weekly: readonly ScheduleRow[],
-  exceptions: readonly ExceptionRow[],
-): ScheduleRow | null {
-  return (
-    exceptions.find((row) => row.on_date === date) ??
-    weekly.find((row) => row.weekday === isoWeekday(date)) ??
-    null
-  );
+/** The exception written for a date, which wins over what the rhythm asks of it. */
+export function entryOn(date: string, exceptions: readonly ExceptionRow[]): ScheduleRow | null {
+  return exceptions.find((row) => row.on_date === date) ?? null;
 }
 
 const range = (min: number | null, max: number | null, unit: string) =>
@@ -218,7 +212,6 @@ export type ContextInput = {
     equipment: string[] | null;
   } | null;
   phase: Phase | null;
-  weekly: readonly ScheduleRow[];
   exceptions: readonly ExceptionRow[];
   workouts: readonly WorkoutRow[];
   /** The movements of today's workout, with the base numbers. */
@@ -231,20 +224,22 @@ export type ContextInput = {
   issues: readonly IssueRow[];
   /** Reads that failed, named, so the coach says what it does not know instead of guessing. */
   missing: readonly string[];
-  /** The grid or today's exceptions did not load: what today asks cannot be said. */
+  /** Today's exceptions did not load: what today asks cannot be said. */
   todayUnknown?: boolean;
   /** The week's changes did not load: the base numbers are all there is. */
   changesUnknown?: boolean;
   /**
-   * What the workout queue offers today. A missed workout goes to the next workout day,
-   * so today's may be an earlier one, and that day's own workout gives up its place.
-   * Absent: the grid alone says what today asks.
+   * What the rhythm asks of today: the next workout in the sequence, or a day off once the
+   * days in a row are up. Absent: nothing can be said about today.
    */
   queue?: {
-    offered: { workoutId: string; occurrenceDate: string } | null;
+    asked: { workoutId: string | null; kind: string } | null;
     doneToday: boolean;
-    behind: number;
-    /** The sessions or skips did not load: today's workout cannot be told. */
+    /** Days in a row of training up to yesterday, and the rhythm in force. */
+    inARow: number;
+    workoutsInARow: number;
+    restDays: number;
+    /** The sessions did not load: today's workout cannot be told. */
     unknown: boolean;
   };
 };
@@ -255,7 +250,7 @@ export function prescribedWeek(input: ContextInput): number | null {
     return null;
   }
 
-  return weekOf(input.phase, input.queue?.offered?.occurrenceDate ?? input.today);
+  return weekOf(input.phase, input.today);
 }
 
 /** The context the coach answers from, in plain lines. */
@@ -301,33 +296,25 @@ export function writeContext(input: ContextInput): string {
         ? (code.get(row.program_workout_id) ?? 'treino')
         : (row.title ?? KINDS[row.kind] ?? row.kind);
 
-    const grid = [...input.weekly]
-      .sort((a, b) => a.weekday - b.weekday)
-      .map((row) => `${WEEKDAYS[row.weekday]} ${label(row)}`);
-    if (grid.length > 0) {
-      lines.push(`Grade da semana: ${grid.join('; ')}.`);
+    const sequence = input.workouts.map((row) => `${row.code} ${row.name}`);
+    if (sequence.length > 0) {
+      lines.push(`Sequência da fase, nesta ordem e voltando ao começo: ${sequence.join('; ')}.`);
     }
 
     const queue = input.queue;
-    const planned =
-      today <= phase.ends_on && started && !input.todayUnknown && !queue?.unknown
-        ? entryOn(today, input.weekly, input.exceptions)
+    const override =
+      today <= phase.ends_on && started && !input.todayUnknown
+        ? entryOn(today, input.exceptions)
         : null;
-    // On a workout day the queue decides which workout it is: the oldest one not done.
-    const offered = queue && planned?.kind === 'workout' ? queue.offered : undefined;
+    // The sequence says which workout the day is, and the days in a row say if it rests.
+    const asked = queue && !queue.unknown && !override ? queue.asked : undefined;
     const entry =
-      planned && offered !== undefined
-        ? offered
-          ? { ...planned, program_workout_id: offered.workoutId }
-          : null
-        : planned;
-    const carried = offered && offered.occurrenceDate < today ? offered.occurrenceDate : null;
+      override ?? (asked ? { ...asked, title: null, program_workout_id: asked.workoutId } : null);
     const shownWeek = prescribedWeek(input) ?? week;
 
-    // A queue read from missing rows would count a wrong balance, so none is given.
-    if (queue && !queue.unknown && queue.behind > 0) {
+    if (queue && !queue.unknown) {
       lines.push(
-        `Treinos atrasados na fila: ${queue.behind}. Um treino que falta vai para o próximo dia de treino, e o treino daquele dia cede o lugar; os dias seguintes seguem o que o plano pôs neles.`,
+        `O descanso é contado por dias seguidos de treino: ${queue.workoutsInARow} de treino e ${queue.restDays} de descanso. Dias seguidos até ontem: ${queue.inARow}. Dia passado sem treino registrado entra como descanso e zera a contagem; descanso é sugestão, nunca bloqueio.`,
       );
     }
 
@@ -335,13 +322,13 @@ export function writeContext(input: ContextInput): string {
       lines.push(
         'Não deu para saber o que a agenda pede hoje. Não afirme qual é o treino de hoje.',
       );
-    } else if (planned?.kind === 'workout' && queue?.doneToday) {
+    } else if (queue?.doneToday) {
       lines.push('O treino de hoje já foi feito.');
     } else if (!entry) {
       lines.push('Hoje a fase não pede nada.');
     } else if (entry.program_workout_id) {
       const changes = input.changes.filter((row) => row.week_number === shownWeek);
-      const what = carried ? `${label(entry)} (atrasado, era de ${carried})` : label(entry);
+      const what = label(entry);
       lines.push(
         input.changesUnknown
           ? `Treino de hoje: ${what}. Os ajustes da semana ${shownWeek} não carregaram: os números abaixo são a base da fase, não a prescrição desta semana.`

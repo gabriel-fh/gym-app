@@ -56,6 +56,7 @@ function outcomeOf(
   status: Enums<'session_status'> | null,
   date: LocalDate,
   today: LocalDate,
+  inPhase = false,
 ): DayOutcome {
   if (status === 'completed') {
     return 'done';
@@ -66,7 +67,8 @@ function outcomeOf(
   }
 
   if (!entry) {
-    return 'off';
+    // What an ordinary day asks for is the rhythm's to say, and only the queue knows it.
+    return inPhase ? 'rest' : 'off';
   }
 
   if (entry.kind !== 'workout') {
@@ -85,7 +87,7 @@ function outcomeOf(
  * What the month counts, read from its days. It runs on the saved copy as well as on a
  * fresh read, so a month saved by an earlier build is counted the current way.
  */
-function totals(days: readonly MonthDay[]): Pick<Month, 'done' | 'planned'> {
+export function totals(days: readonly MonthDay[]): Pick<Month, 'done' | 'planned'> {
   const inMonth = days.filter((day) => day.inMonth);
 
   return {
@@ -180,13 +182,7 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
 
       const ids = (programs ?? []).map((row) => row.id);
 
-      const [schedule, overrides, workouts, sessions] = await Promise.all([
-        ids.length
-          ? supabase
-              .from('program_schedule')
-              .select('program_id, weekday, kind, title, notes, program_workout_id')
-              .in('program_id', ids)
-          : Promise.resolve({ data: [] }),
+      const [overrides, workouts, sessions] = await Promise.all([
         ids.length
           ? supabase
               .from('program_schedule_overrides')
@@ -208,7 +204,7 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
 
       const codes = new Map((workouts.data ?? []).map((row) => [row.id, row.code]));
       // A month read with a gap would be saved as if it were whole.
-      for (const part of [schedule, overrides, workouts, sessions]) {
+      for (const part of [overrides, workouts, sessions]) {
         if ('error' in part && part.error) {
           throw part.error;
         }
@@ -225,7 +221,6 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         const entry = program
           ? entryOn(
               date,
-              (schedule.data ?? []).filter((row) => row.program_id === program.id),
               (overrides.data ?? []).filter((row) => row.program_id === program.id),
             )
           : null;
@@ -235,9 +230,10 @@ export function useMonth(userId: string | undefined, anchor: LocalDate) {
         return {
           date,
           inMonth: date.slice(0, 7) === first.slice(0, 7),
-          outcome: outcomeOf(entry, session?.status ?? null, date, today),
+          outcome: outcomeOf(entry, session?.status ?? null, date, today, program !== null),
           isToday: date === today,
-          kind: entry?.kind ?? null,
+          // A day trained asked for a workout, whatever else the phase had in mind.
+          kind: entry?.kind ?? (session ? 'workout' : null),
           code: entry?.program_workout_id ? (codes.get(entry.program_workout_id) ?? null) : null,
           title: entry?.title ?? null,
         };

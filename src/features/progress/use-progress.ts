@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { entryOn, type ScheduleEntry } from '@/features/phase/schedule';
-import { pendingSkips, skipsInForce, type SkipDecision } from '@/features/phase/skip';
+import { type SkipDecision } from '@/features/phase/skip';
 import { tallyOf } from '@/features/phase/tally';
 import { decisionsOf, pendingFinished, type FinishedRow } from '@/features/today/use-today';
 import { type LocalDate } from '@/lib/local-date';
@@ -33,9 +32,11 @@ type Basis = {
     ends_on: LocalDate;
     weeks: number;
     queue_from: LocalDate | null;
+    workouts_in_a_row: number | null;
+    rest_days: number | null;
   };
-  weekly: (ScheduleEntry & { weekday: number })[];
-  overrides: (ScheduleEntry & { on_date: LocalDate })[];
+  /** The workouts of the phase, in the order of the sequence. */
+  workouts: { id: string; code: string; position: number }[];
   finished: FinishedRow[];
   skips: SkipDecision[];
   readAt: number;
@@ -54,42 +55,26 @@ export type Progress = {
   weights: { date: LocalDate; value: number }[];
   /** The rungs the phase set for one movement, and where the best set stands. */
   ladder: Ladder | null;
-  /** Workouts done in the phase on their day, and workouts the phase asks for. */
+  /** Days of the phase trained, and days it asks a workout of. */
   done: number;
   planned: number;
-  /** Workouts done on a later day than the one they were planned for. */
-  recovered: number;
-  /** Workouts whose day has passed and are still in the queue. */
-  behind: number;
   basis?: Basis;
 };
 
 /**
- * The numbers that follow the schedule: weeks, run, done on the day, done later and still
- * behind. Sessions and skips this phone wrote and the read does not hold yet count too,
- * the way Hoje and the calendar count them.
+ * The numbers that follow the plan: weeks, run and days trained. Sessions this phone wrote
+ * and the read does not hold yet count too, the way Hoje and the calendar count them.
  */
 function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperation[]) {
   const { program } = basis;
   const pending = pendingFinished(writes).filter((row) => row.programId === program.id);
   const ids = new Set(pending.map((row) => row.id));
   const finished = [...basis.finished.filter((row) => !ids.has(row.id)), ...pending];
-  const skips = skipsInForce(
-    basis.skips,
-    pendingSkips(writes).filter((row) => row.programId === program.id),
-  ).map((row) => row.date);
 
-  // The same rule Hoje, the calendar and the closing read: an exception on a date wins.
-  const owes = (date: LocalDate) =>
-    entryOn(date, basis.weekly, basis.overrides)?.kind === 'workout';
-  const tally = tallyOf({
-    program,
-    weekly: basis.weekly,
-    overrides: basis.overrides,
-    finished,
-    skipped: skips,
-    today,
-  });
+  const tally = tallyOf({ program, workouts: basis.workouts, finished, today });
+  // The same rule Hoje, the calendar and the closing read: a day the rhythm asks a workout
+  // of, which is every day trained and every day ahead that is not a day off.
+  const owes = (date: LocalDate) => tally.asks(date);
   const doneDates = new Set(finished.map((row) => row.localDate));
   const weeks = buildWeeks(
     { startsOn: program.starts_on, endsOn: program.ends_on, weeks: program.weeks },
@@ -103,8 +88,6 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
     streak: streakOf(today, owes, doneDates),
     done: weeks.reduce((total, week) => total + week.done, 0),
     planned: weeks.reduce((total, week) => total + week.planned, 0),
-    recovered: weeks.reduce((total, week) => total + week.recovered, 0),
-    behind: tally.queue.behind.length,
   };
 }
 
@@ -119,8 +102,6 @@ const EMPTY: Progress = {
   ladder: null,
   done: 0,
   planned: 0,
-  recovered: 0,
-  behind: 0,
 };
 
 /**
@@ -139,7 +120,9 @@ export function useProgress(userId: string | undefined) {
       const readAt = Date.now();
       const { data: program } = await supabase
         .from('programs')
-        .select('id, name, starts_on, ends_on, weeks, goals, queue_from')
+        .select(
+          'id, name, starts_on, ends_on, weeks, goals, queue_from, workouts_in_a_row, rest_days',
+        )
         .in('status', ['scheduled', 'active'])
         .order('starts_on', { ascending: false })
         .limit(1)
@@ -149,42 +132,34 @@ export function useProgress(userId: string | undefined) {
         return EMPTY;
       }
 
-      const [schedule, overrides, skips, sessions, body, workouts, items, measured] =
-        await Promise.all([
-          supabase
-            .from('program_schedule')
-            .select('weekday, kind, title, notes, program_workout_id')
-            .eq('program_id', program.id),
-          supabase
-            .from('program_schedule_overrides')
-            .select('on_date, kind, title, notes, program_workout_id')
-            .eq('program_id', program.id),
-          supabase
-            .from('day_changes')
-            .select('program_id, local_date, cancelled_at, decided_at')
-            .eq('program_id', program.id)
-            .eq('kind', 'skipped'),
-          supabase
-            .from('sessions')
-            .select('id, local_date, program_workout_id, occurrence_date')
-            .eq('program_id', program.id)
-            .in('status', ['completed', 'partial']),
-          supabase
-            .from('body_metrics')
-            .select('local_date, weight_kg')
-            .gte('local_date', program.starts_on)
-            .lte('local_date', program.ends_on)
-            .order('local_date', { ascending: true }),
-          supabase.from('program_workouts').select('id').eq('program_id', program.id),
-          supabase
-            .from('program_assessment_items')
-            .select('key, label, unit, exercise_id, exercises(slug)')
-            .eq('program_id', program.id),
-          supabase
-            .from('assessment_results')
-            .select('item_key, value')
-            .eq('program_id', program.id),
-        ]);
+      const [skips, sessions, body, workouts, items, measured] = await Promise.all([
+        supabase
+          .from('day_changes')
+          .select('program_id, local_date, cancelled_at, decided_at')
+          .eq('program_id', program.id)
+          .eq('kind', 'skipped'),
+        supabase
+          .from('sessions')
+          .select('id, local_date, program_workout_id')
+          .eq('program_id', program.id)
+          .in('status', ['completed', 'partial']),
+        supabase
+          .from('body_metrics')
+          .select('local_date, weight_kg')
+          .gte('local_date', program.starts_on)
+          .lte('local_date', program.ends_on)
+          .order('local_date', { ascending: true }),
+        supabase
+          .from('program_workouts')
+          .select('id, code, position')
+          .eq('program_id', program.id)
+          .order('position', { ascending: true }),
+        supabase
+          .from('program_assessment_items')
+          .select('key, label, unit, exercise_id, exercises(slug)')
+          .eq('program_id', program.id),
+        supabase.from('assessment_results').select('item_key, value').eq('program_id', program.id),
+      ]);
 
       const workoutIds = (workouts.data ?? []).map((row) => row.id);
 
@@ -202,15 +177,19 @@ export function useProgress(userId: string | undefined) {
           ends_on: program.ends_on,
           weeks: program.weeks,
           queue_from: program.queue_from,
+          workouts_in_a_row: program.workouts_in_a_row,
+          rest_days: program.rest_days,
         },
-        weekly: schedule.data ?? [],
-        overrides: overrides.data ?? [],
+        workouts: (workouts.data ?? []).map((row, position) => ({
+          id: row.id,
+          code: row.code,
+          position,
+        })),
         finished: (sessions.data ?? []).map((row) => ({
           id: row.id,
           programId: program.id,
           localDate: row.local_date,
           workoutId: row.program_workout_id,
-          occurrenceDate: row.occurrence_date,
         })),
         skips: decisionsOf(skips.data ?? []).decisions,
         readAt,

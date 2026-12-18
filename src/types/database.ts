@@ -1297,6 +1297,7 @@ export type Database = {
           name: string;
           phase_number: number;
           queue_from: string | null;
+          rest_days: number | null;
           source: Database['public']['Enums']['program_source'];
           starts_on: string;
           status: Database['public']['Enums']['program_status'];
@@ -1304,6 +1305,7 @@ export type Database = {
           user_id: string;
           week_offset: number;
           weeks: number;
+          workouts_in_a_row: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1318,6 +1320,7 @@ export type Database = {
           name: string;
           phase_number: number;
           queue_from?: string | null;
+          rest_days?: number | null;
           source?: Database['public']['Enums']['program_source'];
           starts_on: string;
           status?: Database['public']['Enums']['program_status'];
@@ -1325,6 +1328,7 @@ export type Database = {
           user_id: string;
           week_offset?: number;
           weeks: number;
+          workouts_in_a_row?: number | null;
         };
         Update: {
           accepted_at?: string | null;
@@ -1338,6 +1342,7 @@ export type Database = {
           name?: string;
           phase_number?: number;
           queue_from?: string | null;
+          rest_days?: number | null;
           source?: Database['public']['Enums']['program_source'];
           starts_on?: string;
           status?: Database['public']['Enums']['program_status'];
@@ -1345,6 +1350,7 @@ export type Database = {
           user_id?: string;
           week_offset?: number;
           weeks?: number;
+          workouts_in_a_row?: number | null;
         };
         Relationships: [];
       };
@@ -1748,6 +1754,7 @@ export type Database = {
           name: string;
           phase_number: number;
           queue_from: string | null;
+          rest_days: number | null;
           source: Database['public']['Enums']['program_source'];
           starts_on: string;
           status: Database['public']['Enums']['program_status'];
@@ -1755,6 +1762,7 @@ export type Database = {
           user_id: string;
           week_offset: number;
           weeks: number;
+          workouts_in_a_row: number | null;
         };
         SetofOptions: {
           from: '*';
@@ -1777,6 +1785,7 @@ export type Database = {
           name: string;
           phase_number: number;
           queue_from: string | null;
+          rest_days: number | null;
           source: Database['public']['Enums']['program_source'];
           starts_on: string;
           status: Database['public']['Enums']['program_status'];
@@ -1784,6 +1793,7 @@ export type Database = {
           user_id: string;
           week_offset: number;
           weeks: number;
+          workouts_in_a_row: number | null;
         };
         SetofOptions: {
           from: '*';
