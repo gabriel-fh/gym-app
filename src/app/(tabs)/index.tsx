@@ -78,25 +78,53 @@ function openWorkout(id: string, date: string | null) {
   router.push({ pathname: '/workout/[id]', params: date ? { id, date } : { id } });
 }
 
-function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: boolean }) {
+function WorkoutCard({
+  workout,
+  isToday,
+  open,
+  busy,
+  onStart,
+}: {
+  workout: WeekWorkout;
+  isToday: boolean;
+  /** A workout of today is already open: the card leads to it instead of starting it. */
+  open: boolean;
+  busy: boolean;
+  onStart: () => void;
+}) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={strings.today.openWorkout.replace(
-        '%s',
-        `${workout.code}, ${workout.name}`,
-      )}
-      onPress={() => openWorkout(workout.id, workout.upcoming)}
-      className="w-52 gap-3 rounded-lg bg-surface p-4 active:opacity-70"
-    >
-      <WorkoutBadge code={workout.code} size={34} today={isToday} />
+    <View className="w-52 gap-3 rounded-lg bg-surface p-4">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={strings.today.openWorkout.replace(
+          '%s',
+          `${workout.code}, ${workout.name}`,
+        )}
+        onPress={() => openWorkout(workout.id, workout.upcoming)}
+        className="gap-3 active:opacity-70"
+      >
+        <WorkoutBadge code={workout.code} size={34} today={isToday} />
 
-      <Body className="font-medium" numberOfLines={2}>
-        {workout.name}
-      </Body>
+        <Body className="font-medium" numberOfLines={2}>
+          {workout.name}
+        </Body>
 
-      <Caption>{meta(workout.estimatedMinutes, workout.exerciseCount)}</Caption>
-    </Pressable>
+        <Caption>{meta(workout.estimatedMinutes, workout.exerciseCount)}</Caption>
+      </Pressable>
+
+      {/* The day's own workout starts here too, and leads back to it once it is open. */}
+      {workout.startsToday ? (
+        <Button
+          label={open ? strings.today.seeWorkout : strings.today.start}
+          icon={open ? 'chevron-right' : 'play'}
+          variant="secondary"
+          size="md"
+          fullWidth
+          loading={busy}
+          onPress={onStart}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -248,12 +276,19 @@ export default function TodayScreen() {
     setStarting(true);
 
     try {
+      // The card of the week can start the day's workout too, so its letter and name are
+      // read from the one being started, not from the day's.
+      const started =
+        workout?.id === programWorkoutId
+          ? workout
+          : (data.weekWorkouts.find((entry) => entry.id === programWorkoutId) ?? null);
+
       const next = await loadSessionDraft({
         userId: session.user.id,
         programId: data.program.id,
         programWorkoutId,
-        workoutCode: workout?.code ?? null,
-        workoutName: workout?.name ?? null,
+        workoutCode: started?.code ?? null,
+        workoutName: started?.name ?? null,
         localDate: data.localDate,
         weekNumber: workout?.occurrence.weekNumber ?? data.weekNumber,
         occurrenceDate: null,
@@ -373,7 +408,14 @@ export default function TodayScreen() {
                 className="-mx-5 px-5"
               >
                 {data.weekWorkouts.map((entry) => (
-                  <WorkoutCard key={entry.id} workout={entry} isToday={entry.id === workout?.id} />
+                  <WorkoutCard
+                    key={entry.id}
+                    workout={entry}
+                    isToday={entry.id === workout?.id}
+                    open={open}
+                    busy={starting || !sessionReady}
+                    onStart={() => void begin(entry.id)}
+                  />
                 ))}
               </ScrollView>
             </Animated.View>

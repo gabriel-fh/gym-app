@@ -646,6 +646,7 @@ export const strings = {
     start: 'Começar treino',
     resume: 'Continuar treino',
     staleTitle: 'Você tem um treino aberto',
+    seeWorkout: 'Ver treino',
     staleBody: 'Ele é de outro dia. Finalize como parcial ou descarte antes de começar hoje.',
     stalePartial: 'Finalizar como parcial',
     staleDiscard: 'Descartar',
