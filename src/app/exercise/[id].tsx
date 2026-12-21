@@ -97,10 +97,9 @@ export default function ExerciseScreen() {
   // Opens on the load the last set of this exercise went in with, so coming back to the
   // screen shows the weight that is on the body rather than zero.
   const [load, setLoad] = useState(() => exercise?.sets.at(-1)?.addedLoadKg ?? 0);
-  // Reps in reserve for the set about to be logged. It is set here so the number does not
-  // have to be corrected afterwards, and it is cleared after each set: it is of one set.
-  const [rir, setRir] = useState<number | null>(null);
-  const [editingRir, setEditingRir] = useState(false);
+  // A set was logged on this visit, so the set that just went in can be rated where it
+  // was finished. Reps in reserve belong to one set, not to the exercise.
+  const [rated, setRated] = useState(false);
   // A set held for time, counting since this instant. Null while no hold is running.
   const [holdStartedAt, setHoldStartedAt] = useState<number | null>(null);
   const [editingLoad, setEditingLoad] = useState(false);
@@ -171,6 +170,10 @@ export default function ExerciseScreen() {
   const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
   // Every set asked for is in: one more is still allowed, but as an extra, said plainly.
   const planDone = exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets;
+  // The set logged on this visit that has no reps in reserve on it yet.
+  const last = exercise.sets.at(-1) ?? null;
+  const unrated = rated && last && last.rir === null ? last : null;
+
   // Sets already in that do not carry the load now on the chip.
   const staleLoad = exercise.sets.filter(
     (set) => (set.addedLoadKg ?? 0) !== (load > 0 ? load : 0),
@@ -194,11 +197,9 @@ export default function ExerciseScreen() {
       // A hold is worth what it really lasted, not what was asked for.
       value: seconds ?? value,
       addedLoadKg: load > 0 ? load : null,
-      rir,
     });
 
-    setRir(null);
-    setEditingRir(false);
+    setRated(true);
     setHoldStartedAt(null);
 
     // The last set asked for closes the exercise: back to the list, where the rest goes on,
@@ -449,11 +450,6 @@ export default function ExerciseScreen() {
               value={String(load)}
               onPress={() => setEditingLoad((open) => !open)}
             />
-            <Fact
-              label={strings.session.rirShort}
-              value={rir === null ? strings.session.rirEmpty : String(rir)}
-              onPress={() => setEditingRir((open) => !open)}
-            />
             {rest > 0 ? (
               <RestRow
                 plannedSeconds={rest}
@@ -492,19 +488,6 @@ export default function ExerciseScreen() {
                   onPress={() => store.changeLoad(exercise.id, load > 0 ? load : null)}
                 />
               ) : null}
-            </View>
-          ) : null}
-
-          {editingRir ? (
-            <View className="gap-1.5">
-              <Caption>{strings.session.rirHelp}</Caption>
-              <Scale
-                label={strings.session.rir}
-                words={strings.session.rirWords}
-                value={rir}
-                onChange={setRir}
-                startsAt={0}
-              />
             </View>
           ) : null}
 
@@ -646,6 +629,27 @@ export default function ExerciseScreen() {
           shadowOffset: { width: 0, height: -4 },
         }}
       >
+        {/* The set that just went in, rated where it was finished and while the hands
+            remember it. It leaves the moment it is answered, and the set's own line in
+            the list carries the number from then on. */}
+        {unrated ? (
+          <View className="gap-2.5 border-b border-border pb-3">
+            <Scale
+              label={strings.session.rirForSet
+                .replace('%s', String(unrated.setNumber))
+                .concat(
+                  unrated.side
+                    ? `, ${unrated.side === 'left' ? strings.session.left : strings.session.right}`.toLowerCase()
+                    : '',
+                )}
+              words={strings.session.rirWords}
+              value={unrated.rir}
+              onChange={(next) => store.edit(exercise.id, unrated.id, { rir: next })}
+              startsAt={0}
+            />
+          </View>
+        ) : null}
+
         {exercise.status === 'skipped' ? (
           <Button
             label={strings.session.resume}

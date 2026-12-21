@@ -265,7 +265,7 @@ export const strings = {
     discardEdit: 'Cancelar',
     rir: 'Repetições em reserva',
     rirShort: 'RIR',
-    rirEmpty: 'não marcado',
+    rirForSet: 'RIR da série %s',
     rirHelp: 'Quantas ainda dariam quando você parou. Não marcou, deixe a barra parada.',
     // One word per step, and none of them repeats the number beside it.
     rirWords: ['fui à falha', 'no limite', 'quase lá', 'com folga', 'tranquilo', 'bem longe'],
