@@ -13,6 +13,8 @@ export type ExerciseRow = {
   cues: string[];
   tracking: SessionExercise['tracking'];
   per_side: boolean;
+  // Absent from a prescription an older build saved.
+  video_url?: string | null;
 };
 
 export type WorkoutExerciseRow = {
@@ -115,6 +117,7 @@ export function buildDraft(
       programWorkoutExerciseId: row.id,
       name: row.exercise.name,
       cues: row.exercise.cues,
+      videoUrl: row.exercise.video_url ?? null,
       imagePath: context.imagePaths?.[row.exercise_id] ?? null,
       imageUrl: null,
       animationPath: context.media?.[row.exercise_id]?.animationPath ?? null,

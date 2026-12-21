@@ -65,6 +65,7 @@ const exerciseRowSchema = z.object({
     image_path: z.string().nullable(),
     // Absent from a prescription an older build saved.
     animation_path: z.string().nullable().default(null),
+    video_url: z.string().nullable().default(null),
   }),
 });
 
@@ -124,7 +125,7 @@ async function fetchPrescription(programWorkoutId: string): Promise<Prescription
   const { data, error } = await supabase
     .from('program_workout_exercises')
     .select(
-      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path, animation_path)',
+      'id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, tempo, notes, exercise:exercises(id, name, cues, tracking, per_side, image_path, animation_path, video_url)',
     )
     .eq('program_workout_id', programWorkoutId)
     .order('position', { ascending: true });

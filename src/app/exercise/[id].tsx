@@ -3,6 +3,7 @@ import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
+import * as WebBrowser from 'expo-web-browser';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -437,6 +438,21 @@ export default function ExerciseScreen() {
             <ScreenTitle numberOfLines={3}>{exercise.name}</ScreenTitle>
             <Caption>{prescriptionOf(exercise)}</Caption>
           </View>
+
+          {/* Doubt about the movement comes while it is being done, so the clip is
+              one tap from the set, not only from the day read beforehand. */}
+          {exercise.videoUrl ? (
+            <View className="flex-row">
+              <Button
+                label={strings.movement.video}
+                variant="secondary"
+                size="md"
+                fullWidth={false}
+                icon="play-circle-outline"
+                onPress={() => void WebBrowser.openBrowserAsync(exercise.videoUrl as string)}
+              />
+            </View>
+          ) : null}
 
           <View className="flex-row gap-3">
             <Fact

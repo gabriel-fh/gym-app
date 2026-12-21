@@ -45,6 +45,8 @@ export const sessionExerciseSchema = z.object({
   programWorkoutExerciseId: z.string().nullable(),
   name: z.string(),
   cues: z.array(z.string()).default([]),
+  /** The catalog's clip of the movement, opened in the browser. */
+  videoUrl: z.string().nullable().default(null),
   /** The picture's path in the bucket, signed when it is drawn. */
   imagePath: z.string().nullable().default(null),
   /** What a session saved by an older build holds instead of a path. */
