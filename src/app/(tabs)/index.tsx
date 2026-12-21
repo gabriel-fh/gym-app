@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
 import { useEffect, useReducer, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
@@ -116,52 +116,62 @@ function WorkoutCard({
   busy: boolean;
   onStart: () => void;
 }) {
+  const colors = useThemeColors();
   const when = whenOf(workout.upcoming, today);
 
   return (
-    <View className="w-52 gap-3 rounded-lg bg-surface p-4">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={strings.today.openWorkout.replace(
-          '%s',
-          `${workout.code}, ${workout.name}`,
-        )}
-        onPress={() => openWorkout(workout.id, workout.upcoming)}
-        className="gap-3 active:opacity-70"
-      >
-        <View className="flex-row items-center justify-between gap-2">
-          <WorkoutBadge code={workout.code} size={34} today={isNext} />
-          {when ? (
-            <Caption numberOfLines={1} className={isNext ? 'text-text' : ''}>
-              {when}
-            </Caption>
-          ) : null}
-        </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.today.openWorkout.replace(
+        '%s',
+        `${workout.code}, ${workout.name}`,
+      )}
+      onPress={() => openWorkout(workout.id, workout.upcoming)}
+      className="w-52 gap-3 rounded-lg bg-surface p-4 active:opacity-70"
+    >
+      <View className="flex-row items-center justify-between gap-2">
+        <WorkoutBadge code={workout.code} size={34} today={isNext} />
+        {when ? (
+          <Caption numberOfLines={1} className={isNext ? 'text-text' : ''}>
+            {when}
+          </Caption>
+        ) : null}
+      </View>
 
-        <Body className="font-medium" numberOfLines={2}>
-          {workout.name}
-        </Body>
+      <Body className="font-medium" numberOfLines={2}>
+        {workout.name}
+      </Body>
 
-        <Caption numberOfLines={1}>
+      {/* The row keeps its height on every card, so one card carrying the start
+          does not stand taller than the rest of the strip. */}
+      <View className="h-8 flex-row items-center justify-between gap-2">
+        <Caption numberOfLines={1} className="flex-1">
           {isNext && !workout.startsToday
             ? strings.today.cardNext
             : meta(workout.estimatedMinutes, workout.exerciseCount)}
         </Caption>
-      </Pressable>
 
-      {/* The day's own workout starts here too, and leads back to it once it is open. */}
-      {workout.startsToday ? (
-        <Button
-          label={open ? strings.today.seeWorkout : strings.today.start}
-          icon={open ? 'chevron-right' : 'play'}
-          variant="secondary"
-          size="md"
-          fullWidth
-          loading={busy}
-          onPress={onStart}
-        />
-      ) : null}
-    </View>
+        {workout.startsToday ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={open ? strings.today.seeWorkout : strings.today.start}
+            onPress={onStart}
+            disabled={busy}
+            className="h-8 w-8 items-center justify-center rounded-md bg-accent-fill active:opacity-85"
+          >
+            {busy ? (
+              <ActivityIndicator size="small" color={colors.onAccent} />
+            ) : (
+              <MaterialCommunityIcons
+                name={open ? 'chevron-right' : 'play'}
+                size={18}
+                color={colors.onAccent}
+              />
+            )}
+          </Pressable>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
