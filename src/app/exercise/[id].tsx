@@ -26,7 +26,7 @@ import {
 } from '@/features/exercises/replace-image';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { queueIssue } from '@/features/issues/persist';
-import { closesExercise, DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
+import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
 import { HoldClock } from '@/features/session/hold-clock';
@@ -170,9 +170,10 @@ export default function ExerciseScreen() {
   const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
   // Every set asked for is in: one more is still allowed, but as an extra, said plainly.
   const planDone = exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets;
-  // The set logged on this visit that has no reps in reserve on it yet.
-  const last = exercise.sets.at(-1) ?? null;
-  const unrated = rated && last && last.rir === null ? last : null;
+  // The set logged on this visit, the one the footer offers to rate.
+  // It stays through the answer, so the number and the word can be read and corrected;
+  // the next set logged takes its place, and leaving the screen closes it.
+  const scored = rated ? (exercise.sets.at(-1) ?? null) : null;
 
   // Sets already in that do not carry the load now on the chip.
   const staleLoad = exercise.sets.filter(
@@ -191,7 +192,6 @@ export default function ExerciseScreen() {
     }
     setLastPress(now);
 
-    const closing = closesExercise(exercise);
     void store.completeSet({
       exerciseId: exercise.id,
       // A hold is worth what it really lasted, not what was asked for.
@@ -201,12 +201,6 @@ export default function ExerciseScreen() {
 
     setRated(true);
     setHoldStartedAt(null);
-
-    // The last set asked for closes the exercise: back to the list, where the rest goes on,
-    // even when the exercise was opened from a rest notification on top of another screen.
-    if (closing) {
-      router.dismissTo('/session');
-    }
   };
 
   const swapImage = async () => {
@@ -632,21 +626,22 @@ export default function ExerciseScreen() {
         {/* The set that just went in, rated where it was finished and while the hands
             remember it. It leaves the moment it is answered, and the set's own line in
             the list carries the number from then on. */}
-        {unrated ? (
-          <View className="gap-2.5 border-b border-border pb-3">
+        {scored ? (
+          <View className="gap-1.5 border-b border-border pb-3">
             <Scale
               label={strings.session.rirForSet
-                .replace('%s', String(unrated.setNumber))
+                .replace('%s', String(scored.setNumber))
                 .concat(
-                  unrated.side
-                    ? `, ${unrated.side === 'left' ? strings.session.left : strings.session.right}`.toLowerCase()
+                  scored.side
+                    ? `, ${scored.side === 'left' ? strings.session.left : strings.session.right}`.toLowerCase()
                     : '',
                 )}
               words={strings.session.rirWords}
-              value={unrated.rir}
-              onChange={(next) => store.edit(exercise.id, unrated.id, { rir: next })}
+              value={scored.rir}
+              onChange={(next) => store.edit(exercise.id, scored.id, { rir: next })}
               startsAt={0}
             />
+            {scored.rir === null ? <Caption>{strings.session.rirHelp}</Caption> : null}
           </View>
         ) : null}
 
@@ -748,6 +743,16 @@ export default function ExerciseScreen() {
             ) : null}
           </>
         )}
+
+        {/* The last set used to throw the screen away with it, before its own rating could
+            be answered. Leaving is a tap now, and it waits however long that takes. */}
+        {planDone && exercise.status !== 'skipped' ? (
+          <Button
+            label={strings.session.backToSession}
+            icon="check-bold"
+            onPress={() => router.dismissTo('/session')}
+          />
+        ) : null}
       </View>
 
       <SetSheet
