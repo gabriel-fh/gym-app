@@ -10,6 +10,7 @@ import {
   REST_CATEGORY_ID,
   type RestSound,
 } from '@/lib/notifications';
+import { localDateToday } from '@/lib/local-date';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { enqueue, readQueue } from '@/lib/sync-queue';
 import { strings } from '@/strings';
@@ -117,8 +118,36 @@ function restore(): SessionDraft | null {
     write(kept);
   }
 
+  if (closedIfOver(kept)) {
+    return null;
+  }
+
   queueAll(kept);
   return kept;
+}
+
+/**
+ * A workout left open on a day that has passed is over, whatever the phone still
+ * holds. It closes itself on the way in, as partial when something was logged and as
+ * discarded when nothing was, so the bar never counts a session in days.
+ */
+function closedIfOver(draft: SessionDraft): boolean {
+  if (draft.localDate >= localDateToday()) {
+    return false;
+  }
+
+  const logged = draft.exercises.some((exercise) => exercise.sets.length > 0);
+
+  queueAll(endRest(draft), {
+    status: logged ? 'partial' : 'discarded',
+    effort: null,
+    energy: null,
+    sleep: null,
+    notes: null,
+  });
+
+  write(null);
+  return true;
 }
 
 /**
