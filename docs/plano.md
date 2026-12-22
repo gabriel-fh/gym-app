@@ -1,7 +1,7 @@
 # Gym App: plano de execução
 
-Uma branch por etapa, no formato `etapa-N/nome`. Ao fechar a etapa, merge em `main` e a
-branch é apagada. Commits em Conventional Commits, mensagem em pt-BR, curta.
+Uma branch por assunto, no formato `tipo/nome` (`feat/dieta`, `fix/fila-offline`). Ao terminar,
+merge em `main` e a branch é apagada. Os nomes `etapa-N/` abaixo são das branches antigas. Commits em Conventional Commits, mensagem em pt-BR, curta.
 
 Cada etapa só fecha com lint, typecheck e testes verdes, o app rodando no emulador, os casos
 da seção 12 do brief que se aplicam testados à mão, commits enviados e um resumo do que ficou
