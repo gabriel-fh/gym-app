@@ -276,17 +276,55 @@ sem séries, porque não há nada honesto para pôr nelas.
 
 ## Progresso
 
-**Um número que é a resposta inteira não vira gráfico.** Sequência e treinos da fase
-são dois ladrilhos com o número grande; plotar dois pontos para dizer "1" seria um
-gráfico desenhado para parecer análise.
+**A pergunta da tela é "estou em dia?", e ela é respondida até hoje.** Comparar o feito
+com o que a semana inteira pede diz "faltam 2" numa segunda de manhã, quando não falta
+nada. A conta vai do começo da fase até hoje, hoje incluído, então "Faltam N treinos" é
+dívida de verdade.
 
-**A aderência é uma série só, então não leva legenda.** O título já a nomeia. As barras
-são finas, com a ponta arredondada presa na base, a grade é recessiva e nenhum número é
-escrito em cima de barra nenhuma: o valor da semana aparece no lugar da legenda quando a
-barra é tocada.
+**A faixa da semana diz qual dia deve.** Sete colunas, uma por dia: dia treinado leva a
+letra do treino, descanso fica vazio e dia que ainda vem fica tracejado. Hoje é marcado
+duas vezes, pelo anel em brasa e pelo peso da inicial, porque seleção e estado nunca
+dependem só de cor.
 
-**O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
-barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
+**A barra da fase fica junto do nome da fase.** Ela mede a fase inteira, não a semana,
+então a legenda é "Fase 1: Base de barra · 3 de 21 treinos": o escopo vem antes do
+número, no mesmo bloco.
+
+**A escada da barra são blocos, não um número grande.** O número do topo e os blocos
+diziam a mesma coisa duas vezes, e um deles era maior. Ficaram os blocos, que são a
+contagem, mais uma linha com a leitura e de onde ela veio: da melhor série registrada
+ou do teste da avaliação, nunca sem dizer qual.
+
+**Reps de barra são uma coluna por treino.** Cada coluna soma as séries do movimento
+naquele treino. Barra negativa não entra: é outro exercício. Uma marca clara diz o que
+a semana pediu, respeitando `program_week_overrides`, e é desenhada por cima da coluna
+que passou dela, porque ali o que interessa é a diferença.
+
+**Nenhum número é escrito em cima de barra nenhuma.** O eixo carrega os valores, em 0,
+meio e um teto par acima da maior marca. A barra tem a ponta arredondada presa na base
+e a grade é recessiva.
+
+**Com menos de três colunas não existe gráfico.** Duas barras num plano desenhado para
+doze lêem como quebrado, não como espaço sobrando. Abaixo de três treinos a seção vira
+linhas, uma por treino.
+
+**Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
+tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
+
+**"Onde dá para subir" compara a última sessão de cada treino com o que ela pediu.**
+Cinco classificações e nada no meio: abaixo (alguma série menor que o mínimo), acima
+(todas no máximo e alguma passou), no teto (todas exatamente no máximo), na faixa
+(todas do mínimo para cima e alguma abaixo do máximo), sem meta (exercício sem reps
+nem segundos definidos). A lista sai nessa ordem, o que pede ação primeiro.
+
+**O treino se escolhe num trilho, não em pastilhas.** Uma letra numa pastilha sai um
+círculo do tamanho das células do dia logo acima, e duas coisas redondas do mesmo
+tamanho dizendo coisas diferentes lêem como a mesma coisa. O trilho tem um segmento
+por treino, o escolhido em `surface` sobre `surfaceMuted`.
+
+**Recordes e fases são telas, não seções.** Lista que cresce sozinha não cabe embaixo
+de outras cinco seções. As duas entram como linhas de 50 num bloco só, o idioma de
+lista do app, nunca como dois cartões.
 
 **Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
 estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
@@ -300,37 +338,9 @@ trocar, é perder.
 uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
 clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista.
 
-**A linha é a melhor série de cada treino, não o volume do treino.** O volume sobe e
-desce com quantas séries a fase pediu naquela semana, e uma linha que sobe porque o
-plano mudou não diz nada sobre mim. Uma linha por movimento, escolhido num chip, porque
-seis linhas num gráfico só viram um novelo.
-
-**Duas medidas não dividem um gráfico.** Reps e segundos não têm a mesma escala, então
-cada movimento tem a sua linha e a sua unidade, nunca dois eixos no mesmo plano.
-
-**Com um ponto só não existe linha.** A seção diz isso e não desenha nada: dois pontos
-são o mínimo para haver direção.
-
-**O radar é para a pergunta que ele responde bem: que formato mudou.** A avaliação tem
-dez itens e duas leituras, começo e fim da fase. Vinte barras agrupadas duas a duas não
-cabem num telefone, e a pergunta nem é quanto cada item rendeu, é o desenho que o corpo
-ficou. Cada eixo é normalizado pelo próprio teto, porque reps, segundos e quilos não
-dividem escala, e o valor real com unidade fica na tela da avaliação.
-
-**O peso corporal fica fora do radar.** Mais peso não é melhor, e um eixo que cresce
-pelo motivo errado faz o formato inteiro mentir.
-
-**Duas séries, duas formas, uma cor só.** O começo é o contorno cinza, o fim é a brasa.
-A legenda nomeia as duas, então a identidade nunca depende de enxergar o tom. Um eixo do
-radar cabe uma palavra, então os nomes vêm de um dicionário por chave em `src/strings`,
-com o rótulo cortado na vírgula como reserva.
-
-**Gráfico alto não rouba o scroll da página.** O radar tem 300 de altura e o gesto dele
-desligado: uma forma que se lê não precisa ser interrogada, e um pan que captura o dedo
-no meio da tela prende a rolagem.
-
-**Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
-tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
+**Gráfico alto não rouba o scroll da página.** Nenhum gráfico da tela tem gesto: uma
+forma que se lê não precisa ser interrogada, e um pan que captura o dedo no meio da
+tela prende a rolagem.
 
 ## Movimento
 
