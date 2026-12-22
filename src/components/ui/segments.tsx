@@ -3,27 +3,25 @@ import { Pressable, Text, View } from 'react-native';
 import { useThemeColors } from '@/theme';
 import { radius, typeScale } from '@/theme/tokens';
 
-type Option = { value: string; label: string };
-
 const HEIGHT = 40;
 
 /**
- * The workouts of the phase as one track of segments. A chip per workout was tried and
- * dropped: a single letter in a chip comes out a circle the size of the day cells right
- * above it, and two round things that size saying different things read as one thing.
+ * A short exclusive choice as one track of segments: the parts of a tab, the workouts of
+ * the phase. A chip per workout was tried and dropped: a single letter in a chip comes out
+ * a circle the size of the day cells, and two round things that size read as one thing.
  *
  * The registry's `segmented-control` is built around a `BlurView` the brief rules out,
  * a 1.3x scale pop outside the app's motion rule and a pan gesture that would take the
  * page's scroll mid-screen; with those gone it is smaller than this.
  */
-export function WorkoutTabs({
+export function Segments<Value extends string>({
   options,
   selected,
   onSelect,
 }: {
-  options: readonly Option[];
-  selected: string;
-  onSelect: (value: string) => void;
+  options: readonly { value: Value; label: string }[];
+  selected: Value;
+  onSelect: (value: Value) => void;
 }) {
   const colors = useThemeColors();
 

@@ -7,6 +7,7 @@ import { ptBR } from 'date-fns/locale';
 import { useReducer, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Back } from '@/components/ui/back';
 import { Screen } from '@/components/ui/screen';
 import { Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
@@ -90,7 +91,7 @@ export default function CalendarScreen() {
   const step = (months: number) => setAnchor((current) => addMonths(current, months));
 
   return (
-    <Screen title={strings.tabs.calendar}>
+    <Screen title={strings.calendar.title} above={<Back />}>
       <View className="gap-4">
         <View className="flex-row items-center justify-between gap-3">
           <Pressable

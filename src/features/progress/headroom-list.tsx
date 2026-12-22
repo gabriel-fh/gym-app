@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Body, Caption } from '@/components/ui/typography';
 import type { Grade, Headroom, HeadroomExercise, Target } from '@/features/progress/model';
-import { WorkoutTabs } from '@/features/progress/workout-tabs';
+import { Segments } from '@/components/ui/segments';
 import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 
@@ -90,7 +90,7 @@ export function HeadroomList({ workouts, selected, onSelect }: Props) {
   return (
     <View className="gap-3">
       {workouts.length > 1 ? (
-        <WorkoutTabs
+        <Segments
           options={workouts.map((entry) => ({ value: entry.workoutId, label: entry.code }))}
           selected={workout.workoutId}
           onSelect={onSelect}

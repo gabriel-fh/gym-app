@@ -366,6 +366,16 @@ export default function TodayScreen() {
     <Screen
       title={weekday ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : strings.tabs.today}
       subtitle={date ? format(date, "d 'de' MMMM", { locale: ptBR }) : undefined}
+      headerRight={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={strings.calendar.open}
+          onPress={() => router.push('/calendar')}
+          className="-mr-2.5 -mt-1.5 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+        >
+          <MaterialCommunityIcons name="calendar-month-outline" size={25} color={colors.text} />
+        </Pressable>
+      }
     >
       {proposed.data ? (
         <Card
