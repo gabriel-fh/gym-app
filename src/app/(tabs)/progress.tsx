@@ -81,14 +81,12 @@ function Link({ title, hint, onPress }: { title: string; hint: string; onPress: 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={`${title}. ${hint}`}
       onPress={onPress}
-      className="flex-row items-center gap-3 rounded-lg bg-surface p-4 active:opacity-70"
+      style={{ height: 50 }}
+      className="flex-row items-center gap-3 active:opacity-70"
     >
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Body className="font-medium">{title}</Body>
-        <Caption numberOfLines={1}>{hint}</Caption>
-      </View>
+      <Body className="min-w-0 flex-1">{title}</Body>
 
       <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
     </Pressable>
@@ -136,7 +134,7 @@ export default function ProgressScreen() {
         : strings.progress.missingMany.replace('%s', String(standing.behind));
 
   return (
-    <Screen title={strings.tabs.progress} subtitle={data?.phase?.name}>
+    <Screen title={strings.tabs.progress}>
       <View className="gap-4">
         <View className="gap-0.5">
           <Headline>{status}</Headline>
@@ -151,21 +149,26 @@ export default function ProgressScreen() {
         </View>
 
         <PhaseWeek days={data?.days ?? []} />
+      </View>
 
-        <View className="gap-1.5">
-          <AnimatedProgressBar
-            progress={planned > 0 ? Math.min(1, (data?.done ?? 0) / planned) : 0}
-            height={8}
-            borderRadius={4}
-            progressColor={colors.accentFill}
-            trackColor={colors.surfaceMuted}
-          />
-          <Caption style={{ fontVariant: ['tabular-nums'] }}>
-            {strings.progress.weekResult
-              .replace('%s', String(data?.done ?? 0))
-              .replace('%s', String(planned))}
-          </Caption>
-        </View>
+      <View className="gap-1.5">
+        <AnimatedProgressBar
+          progress={planned > 0 ? Math.min(1, (data?.done ?? 0) / planned) : 0}
+          height={8}
+          borderRadius={4}
+          progressColor={colors.accentFill}
+          trackColor={colors.surfaceMuted}
+        />
+        <Caption style={{ fontVariant: ['tabular-nums'] }}>
+          {data?.phase
+            ? strings.progress.phaseResult
+                .replace('%s', data.phase.name)
+                .replace('%s', String(data.done))
+                .replace('%s', String(planned))
+            : strings.progress.weekResult
+                .replace('%s', String(data?.done ?? 0))
+                .replace('%s', String(planned))}
+        </Caption>
       </View>
 
       {ladder ? (
@@ -173,26 +176,16 @@ export default function ProgressScreen() {
           <View className="gap-0.5">
             <Label>{ladderName(ladder.itemKey, ladder.label)}</Label>
             <Caption numberOfLines={2}>
-              {`${ladder.fromTest ? strings.progress.ladderFromTest : strings.progress.ladderBest}${
+              {`${(ladder.fromTest ? strings.progress.ladderFromTest : strings.progress.ladderBest)
+                .replace('%s', String(ladder.current))
+                .replace('%s', UNIT[ladder.unit])}${
                 ladder.next === null
                   ? ` ${strings.progress.ladderDone}`
-                  : ` ${strings.progress.ladderStep.replace('%s', String(ladder.next))}`
+                  : ` ${strings.progress.ladderStep
+                      .replace('%s', String(ladder.next - ladder.current))
+                      .replace('%s', String(ladder.next))}`
               }`}
             </Caption>
-          </View>
-
-          <View className="flex-row items-baseline gap-2">
-            <Text
-              style={{
-                fontSize: typeScale.title.size,
-                letterSpacing: typeScale.title.tracking,
-                fontVariant: ['tabular-nums'],
-              }}
-              className="font-bold text-text"
-            >
-              {ladder.current}
-            </Text>
-            <Body className="text-text-muted">{UNIT[ladder.unit]}</Body>
           </View>
 
           <LadderBlocks
@@ -290,7 +283,7 @@ export default function ProgressScreen() {
         </View>
       ) : null}
 
-      <View className="gap-3">
+      <View className="rounded-lg bg-surface px-4 py-1">
         <Link
           title={strings.progress.records}
           hint={strings.progress.recordsHint}

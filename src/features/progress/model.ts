@@ -330,6 +330,8 @@ export type PhaseDay = {
   /** The letter of the workout trained that day, when there was one. */
   code: string | null;
   state: 'done' | 'rest' | 'ahead';
+  /** Today, whatever state it is in. The strip has to say which day owes the workout. */
+  today: boolean;
 };
 
 /**
@@ -346,11 +348,18 @@ export function phaseDaysOf(input: {
 }): PhaseDay[] {
   return phaseWeek(input.phase.startsOn, input.today)
     .filter((date) => date >= input.phase.startsOn && date <= input.phase.endsOn)
-    .map((date) =>
-      input.doneDates.has(date)
-        ? { date, code: input.codeOn(date), state: 'done' as const }
-        : { date, code: null, state: date < input.today ? ('rest' as const) : ('ahead' as const) },
-    );
+    .map((date) => {
+      const today = date === input.today;
+
+      return input.doneDates.has(date)
+        ? { date, code: input.codeOn(date), state: 'done' as const, today }
+        : {
+            date,
+            code: null,
+            state: date < input.today ? ('rest' as const) : ('ahead' as const),
+            today,
+          };
+    });
 }
 
 /**

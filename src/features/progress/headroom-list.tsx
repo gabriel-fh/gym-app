@@ -1,9 +1,9 @@
 import { format } from 'date-fns';
 import { View } from 'react-native';
 
-import { Choice } from '@/components/ui/choice';
 import { Body, Caption } from '@/components/ui/typography';
 import type { Grade, Headroom, HeadroomExercise, Target } from '@/features/progress/model';
+import { WorkoutTabs } from '@/features/progress/workout-tabs';
 import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 
@@ -90,13 +90,10 @@ export function HeadroomList({ workouts, selected, onSelect }: Props) {
   return (
     <View className="gap-3">
       {workouts.length > 1 ? (
-        <Choice
-          size="chip"
-          scroll
-          label={strings.progress.headroom}
+        <WorkoutTabs
           options={workouts.map((entry) => ({ value: entry.workoutId, label: entry.code }))}
-          selected={[workout.workoutId]}
-          onToggle={onSelect}
+          selected={workout.workoutId}
+          onSelect={onSelect}
         />
       ) : null}
 

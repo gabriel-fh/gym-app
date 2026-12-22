@@ -292,10 +292,10 @@ describe('phaseDaysOf', () => {
     });
 
     expect(days).toHaveLength(7);
-    expect(days[0]).toEqual({ date: '2026-12-07', code: 'A', state: 'done' });
-    expect(days[1]).toEqual({ date: '2026-12-08', code: null, state: 'rest' });
-    expect(days[2]).toEqual({ date: '2026-12-09', code: null, state: 'ahead' });
-    expect(days[6]).toEqual({ date: '2026-12-13', code: null, state: 'ahead' });
+    expect(days[0]).toEqual({ date: '2026-12-07', code: 'A', state: 'done', today: false });
+    expect(days[1]).toEqual({ date: '2026-12-08', code: null, state: 'rest', today: false });
+    expect(days[2]).toEqual({ date: '2026-12-09', code: null, state: 'ahead', today: true });
+    expect(days[6]).toEqual({ date: '2026-12-13', code: null, state: 'ahead', today: false });
   });
 
   it('never runs past the end of the phase', () => {
