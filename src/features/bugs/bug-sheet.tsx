@@ -20,6 +20,7 @@ import { fontFamily, radius, typeScale } from '@/theme/tokens';
 import { clearBugDraft, readBugDraft, saveBugNote, useBugSheet, writeBugDraft } from './draft';
 import { flushBugs } from './flush';
 import { BUG_TEXT_MAX, cleanBugText, isValidBugText } from './model';
+import { screenName } from './screen-name';
 
 type FormProps = {
   userId: string;
@@ -78,7 +79,7 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
 
       <View className="gap-1.5">
         <Label>{strings.bugs.screen}</Label>
-        <Body numberOfLines={1}>{draft.route}</Body>
+        <Body numberOfLines={1}>{screenName(draft.route)}</Body>
       </View>
 
       <View className="gap-2">

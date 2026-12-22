@@ -14,6 +14,7 @@ import { useSession } from '@/features/auth/session-provider';
 import type { BugItem, BugSync } from '@/features/bugs/compose';
 import { BugEditSheet } from '@/features/bugs/edit-sheet';
 import type { BugStatus } from '@/features/bugs/model';
+import { screenName } from '@/features/bugs/screen-name';
 import { editBug, reopenBug, retryNote, useBugReports } from '@/features/bugs/use-bug-reports';
 import { useNoteBug } from '@/features/bugs/use-note-bug';
 import { strings } from '@/strings';
@@ -52,7 +53,7 @@ function Row({ item, onPress }: { item: BugItem; onPress: () => void }) {
     >
       <View className="flex-row items-center justify-between gap-3">
         <Label>{STATUS[item.status]}</Label>
-        <Caption numberOfLines={1}>{item.route}</Caption>
+        <Caption numberOfLines={1}>{screenName(item.route)}</Caption>
       </View>
       <Body numberOfLines={4}>{item.text}</Body>
       <Caption>{noted(item)}</Caption>
