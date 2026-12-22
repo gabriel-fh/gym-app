@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type SkipDecision } from '@/features/phase/skip';
 import { tallyOf } from '@/features/phase/tally';
 import { decisionsOf, pendingFinished, type FinishedRow } from '@/features/today/use-today';
-import { type LocalDate } from '@/lib/local-date';
+import { daysBetween, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { writesSince, type SyncOperation } from '@/lib/sync-queue';
 import { useLocalDate } from '@/lib/use-local-date';
@@ -61,6 +61,11 @@ export type Progress = {
   bars: BarSession[];
   /** The last session of each workout, exercise by exercise. */
   headroom: Headroom[];
+  /** The line of the plan each movement is done on, which its page opens by. */
+  lineOf: Record<string, string>;
+  /** The words the phase put on this week and the next, such as "leve". */
+  weekLabel: string | null;
+  nextWeekLabel: string | null;
   /** Days of the phase trained, and days it asks a workout of. */
   done: number;
   planned: number;
@@ -124,6 +129,9 @@ const EMPTY: Progress = {
   ladder: null,
   bars: [],
   headroom: [],
+  lineOf: {},
+  weekLabel: null,
+  nextWeekLabel: null,
   done: 0,
   planned: 0,
 };
@@ -221,7 +229,7 @@ export function useProgress(userId: string | undefined) {
         ? await supabase
             .from('program_week_overrides')
             .select(
-              'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max',
+              'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, label',
             )
             .in(
               'program_workout_exercise_id',
@@ -323,6 +331,10 @@ export function useProgress(userId: string | undefined) {
 
       const schedule_ = scheduleOf(basis, today, []);
       const records = recordsOf(sets);
+      const week = Math.floor(daysBetween(program.starts_on, today) / 7) + 1;
+      const labelOf = (number: number) =>
+        (overrideRows.data ?? []).find((row) => row.week_number === number && row.label)?.label ??
+        null;
 
       return {
         phase: {
@@ -334,6 +346,9 @@ export function useProgress(userId: string | undefined) {
         ...schedule_,
         basis,
         records,
+        lineOf: Object.fromEntries(prescriptions.map((row) => [row.exerciseId, row.id])),
+        weekLabel: labelOf(week),
+        nextWeekLabel: labelOf(week + 1),
         bars: barSessionsOf({
           sessions: sessionRows,
           prescriptions,

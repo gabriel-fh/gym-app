@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import LineChart from '@/components/ui/reacticx/charts/line-chart';
 import { AnimatedProgressBar } from '@/components/ui/reacticx/organisms/progress';
 import { BlockHeader } from '@/components/ui/block-header';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -21,6 +20,7 @@ import { PhaseWeek } from '@/features/progress/phase-week';
 import { ProgressSkeleton } from '@/features/progress/progress-skeleton';
 import { shortLabels } from '@/features/progress/model';
 import { useProgress } from '@/features/progress/use-progress';
+import { WeightChart } from '@/features/progress/weight-chart';
 import { writeDecimal } from '@/lib/decimal';
 import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
@@ -248,33 +248,7 @@ function BodyFocus() {
               at={format(fromLocalDate(weights[0].date), 'dd/MM')}
             />
           ) : (
-            <LineChart.Root
-              data={weights.map((point, index) => ({ x: index, y: point.value }))}
-              curve="linear"
-              horizontalPadding={14}
-              verticalPadding={14}
-              enablePan
-              panDelay={220}
-              style={{ height: 140 }}
-            >
-              <LineChart.Grid count={3} color={colors.border} thickness={1} />
-              <LineChart.Line color={colors.text} thickness={2} />
-              <LineChart.Indicator color={colors.text} radius={5} borderColor={colors.surface} />
-              <LineChart.Cursor
-                color={colors.text}
-                radius={5}
-                borderColor={colors.surface}
-                showCrosshair
-                crosshairColor={colors.border}
-              />
-              <LineChart.Tooltip
-                format={(point) =>
-                  `${writeDecimal(point.y)} ${strings.calendar.weightUnit} em ${
-                    weights[point.x] ? format(fromLocalDate(weights[point.x].date), 'dd/MM') : ''
-                  }`
-                }
-              />
-            </LineChart.Root>
+            <WeightChart weights={weights} />
           )}
         </View>
       ) : null}

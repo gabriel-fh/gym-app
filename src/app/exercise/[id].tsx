@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
+import { format } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
@@ -35,9 +36,13 @@ import { readHold } from '@/features/session/hold-timer';
 import { RestPanel } from '@/features/session/rest-panel';
 import { RestRow } from '@/features/session/rest-row';
 import { SetSheet } from '@/features/session/set-sheet';
+import { outingText } from '@/features/progress/outing-text';
+import { useMovementHistory } from '@/features/progress/use-history';
 import { useSessionStore } from '@/features/session/store';
 import { REST_EXTEND_SECONDS } from '@/lib/notifications';
 import { writeDecimal } from '@/lib/decimal';
+import { haptics } from '@/lib/haptics';
+import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -157,6 +162,8 @@ export default function ExerciseScreen() {
     setValue(exercise ? defaultValue(exercise) : 0);
   }
 
+  const last = useMovementHistory(draft?.userId, exercise?.exerciseId)?.outings[0];
+
   const blur = useExerciseImage(exercise?.imagePath, exercise?.imageUrl);
 
   if (!draft || !exercise) {
@@ -194,6 +201,7 @@ export default function ExerciseScreen() {
     }
     setLastPress(now);
 
+    haptics.confirm();
     void store.completeSet({
       exerciseId: exercise.id,
       // A hold is worth what it really lasted, not what was asked for.
@@ -484,6 +492,18 @@ export default function ExerciseScreen() {
                   onPress={() => store.changeLoad(exercise.id, load > 0 ? load : null)}
                 />
               ) : null}
+            </View>
+          ) : null}
+
+          {last ? (
+            <View className="flex-row">
+              <Fact
+                label={strings.movement.lastTime.replace(
+                  '%s',
+                  format(fromLocalDate(last.date), 'dd/MM'),
+                )}
+                value={outingText(last)}
+              />
             </View>
           ) : null}
 
