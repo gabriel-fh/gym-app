@@ -1,18 +1,12 @@
 import {
-  barRatioFor,
-  wholeTicks,
-  paceOf,
-  buildWeeks,
-  historiesOf,
-  ladderOf,
-  normalise,
-  recordsOf,
-  shortLabels,
-  streakOf,
   barSessionsOf,
+  buildWeeks,
   gradeOf,
   headroomOf,
+  ladderOf,
   phaseDaysOf,
+  recordsOf,
+  shortLabels,
   standingOf,
   targetOf,
   type LadderItem,
@@ -52,33 +46,6 @@ describe('buildWeeks', () => {
     const short = { startsOn: '2026-11-23', endsOn: '2026-11-27', weeks: 4 };
 
     expect(buildWeeks(short, WEEKDAYS, new Set())).toHaveLength(1);
-  });
-});
-
-describe('streakOf', () => {
-  it('counts the days in a row that were owed and done', () => {
-    const done = new Set(['2026-11-25', '2026-11-26', '2026-11-27']);
-
-    expect(streakOf('2026-11-27', WEEKDAYS, done)).toBe(3);
-  });
-
-  it('does not break on a day the phase asked nothing of', () => {
-    // 28 and 29 November 2026 are the Saturday and the Sunday.
-    const done = new Set(['2026-11-27', '2026-11-30']);
-
-    expect(streakOf('2026-11-30', WEEKDAYS, done)).toBe(2);
-  });
-
-  it('does not break on a today that is still open', () => {
-    const done = new Set(['2026-11-25', '2026-11-26']);
-
-    expect(streakOf('2026-11-27', WEEKDAYS, done)).toBe(2);
-  });
-
-  it('breaks on a day that was owed and never came', () => {
-    const done = new Set(['2026-11-24', '2026-11-26']);
-
-    expect(streakOf('2026-11-26', WEEKDAYS, done)).toBe(1);
   });
 });
 
@@ -142,58 +109,6 @@ describe('shortLabels', () => {
   });
 });
 
-describe('normalise', () => {
-  it('puts each spoke against its own ceiling', () => {
-    expect(normalise([5, 45], [10, 60])).toEqual([0.5, 0.75]);
-  });
-
-  it('reads a missing measurement as nothing, not as a full spoke', () => {
-    expect(normalise([null, 30], [10, 60])).toEqual([0, 0.5]);
-  });
-
-  it('never divides by a ceiling of zero', () => {
-    expect(normalise([0], [0])).toEqual([0]);
-  });
-});
-
-describe('historiesOf', () => {
-  const set = (over: Partial<SetReading>): SetReading => ({
-    exerciseId: 'a',
-    name: 'Barra pronada',
-    reps: null,
-    seconds: null,
-    addedLoadKg: null,
-    at: '2026-11-23',
-    ...over,
-  });
-
-  it('keeps one point per day, the best set of that day', () => {
-    const [history] = historiesOf([set({ reps: 2 }), set({ reps: 5 }), set({ reps: 3 })]);
-
-    expect(history.points).toEqual([{ date: '2026-11-23', value: 5 }]);
-  });
-
-  it('puts the days in order, oldest first', () => {
-    const [history] = historiesOf([
-      set({ reps: 6, at: '2026-11-27' }),
-      set({ reps: 2, at: '2026-11-23' }),
-      set({ reps: 4, at: '2026-11-25' }),
-    ]);
-
-    expect(history.points.map((point) => point.value)).toEqual([2, 4, 6]);
-  });
-
-  it('gives each movement its own line', () => {
-    const histories = historiesOf([
-      set({ reps: 5 }),
-      set({ exerciseId: 'b', name: 'Prancha', seconds: 40 }),
-    ]);
-
-    expect(histories).toHaveLength(2);
-    expect(histories.find((h) => h.exerciseId === 'b')).toMatchObject({ unit: 'seconds' });
-  });
-});
-
 describe('shortLabels, nomes longos', () => {
   it('corta numa palavra e nunca termina numa preposição', () => {
     expect(shortLabels(['Elevação lateral com mochila ou garrafas'])).toEqual(['Elevação']);
@@ -208,47 +123,6 @@ describe('shortLabels, nomes longos', () => {
   it('deixa em paz o que já cabe', () => {
     expect(shortLabels(['Chin-up (palma virada para você)'])).toEqual(['Chin-up']);
     expect(shortLabels(['Prancha'])).toEqual(['Prancha']);
-  });
-});
-
-describe('wholeTicks', () => {
-  it('puts every mark on a whole number', () => {
-    expect(wholeTicks(5)).toBe(6);
-    expect(wholeTicks(3)).toBe(4);
-    expect(wholeTicks(6)).toBe(4);
-    expect(wholeTicks(10)).toBe(6);
-    expect(wholeTicks(7)).toBe(2);
-    expect(wholeTicks(0)).toBe(2);
-  });
-});
-
-describe('barRatioFor', () => {
-  it('segura a largura da barra sozinha, cujo slot é a tela inteira', () => {
-    expect(barRatioFor(1)).toBeLessThan(barRatioFor(4));
-    expect(barRatioFor(2)).toBeLessThan(barRatioFor(4));
-  });
-
-  it('usa a mesma razão de quatro em diante, quando o slot já é estreito', () => {
-    expect(barRatioFor(4)).toBe(barRatioFor(8));
-  });
-});
-
-describe('paceOf', () => {
-  const weeks = [
-    { number: 1, from: '2026-11-23', to: '2026-11-29', planned: 5, done: 3, recovered: 0 },
-    { number: 2, from: '2026-11-30', to: '2026-12-06', planned: 5, done: 5, recovered: 0 },
-  ];
-
-  it('soma semana a semana e abre as duas linhas no zero', () => {
-    const pace = paceOf(weeks);
-
-    expect(pace.planned).toEqual([0, 5, 10]);
-    expect(pace.done).toEqual([0, 3, 8]);
-    expect(pace.total).toBe(10);
-  });
-
-  it('devolve só o ponto de partida quando não há semana', () => {
-    expect(paceOf([])).toEqual({ planned: [0], done: [0], total: 0 });
   });
 });
 

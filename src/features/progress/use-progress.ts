@@ -10,18 +10,22 @@ import { useLocalDate } from '@/lib/use-local-date';
 import { useWrites } from '@/lib/use-writes';
 
 import {
+  barSessionsOf,
   buildWeeks,
-  demandsOf,
-  historiesOf,
+  headroomOf,
   ladderOf,
+  phaseDaysOf,
   recordsOf,
-  streakOf,
-  type Demand,
-  type History,
+  standingOf,
+  type BarSession,
+  type Headroom,
   type Ladder,
+  type PhaseDay,
+  type Prescription,
   type Record_,
   type SetReading,
-  type Week,
+  type Standing,
+  type WeekOverride,
 } from './model';
 
 /** What the schedule numbers are worked out from, kept so the phone's writes can be laid over. */
@@ -36,7 +40,7 @@ type Basis = {
     rest_days: number | null;
   };
   /** The workouts of the phase, in the order of the sequence. */
-  workouts: { id: string; code: string; position: number }[];
+  workouts: { id: string; code: string; name: string; position: number }[];
   finished: FinishedRow[];
   skips: SkipDecision[];
   readAt: number;
@@ -44,17 +48,19 @@ type Basis = {
 
 export type Progress = {
   phase: { id: string; name: string; startsOn: LocalDate; endsOn: LocalDate } | null;
-  weeks: Week[];
-  streak: number;
+  /** Workouts asked for up to today against the ones done. */
+  standing: Standing;
+  /** The seven days of the phase week today falls in. */
+  days: PhaseDay[];
   records: Record_[];
-  /** One line per movement, for the exercise chart. */
-  histories: History[];
-  /** What the phase asks of each movement against the best set of it so far. */
-  demands: Demand[];
   /** What the scale said through the phase, oldest first. */
   weights: { date: LocalDate; value: number }[];
   /** The rungs the phase set for one movement, and where the best set stands. */
   ladder: Ladder | null;
+  /** Bar reps workout by workout, against what each week asked. */
+  bars: BarSession[];
+  /** The last session of each workout, exercise by exercise. */
+  headroom: Headroom[];
   /** Days of the phase trained, and days it asks a workout of. */
   done: number;
   planned: number;
@@ -62,8 +68,9 @@ export type Progress = {
 };
 
 /**
- * The numbers that follow the plan: weeks, run and days trained. Sessions this phone wrote
- * and the read does not hold yet count too, the way Hoje and the calendar count them.
+ * The numbers that follow the plan: where the phase stands today, the week as a row of
+ * days, and the phase total. Sessions this phone wrote and the read does not hold yet
+ * count too, the way Hoje and the calendar count them.
  */
 function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperation[]) {
   const { program } = basis;
@@ -83,9 +90,26 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
     tally.outcome,
   );
 
+  const codes = new Map(basis.workouts.map((workout) => [workout.id, workout.code]));
+  const phase = {
+    startsOn: program.starts_on,
+    endsOn: program.ends_on,
+    weeks: program.weeks,
+  };
+
   return {
-    weeks,
-    streak: streakOf(today, owes, doneDates),
+    standing: standingOf({ phase, today, asks: owes, doneDates }),
+    days: phaseDaysOf({
+      phase,
+      today,
+      doneDates,
+      codeOn: (date) => {
+        // The last session of the day names the letter: marking a second workout moves
+        // the sequence on to it, so that is the one the day is remembered by.
+        const row = [...finished].reverse().find((entry) => entry.localDate === date);
+        return row?.workoutId ? (codes.get(row.workoutId) ?? null) : null;
+      },
+    }),
     done: weeks.reduce((total, week) => total + week.done, 0),
     planned: weeks.reduce((total, week) => total + week.planned, 0),
   };
@@ -93,13 +117,13 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
 
 const EMPTY: Progress = {
   phase: null,
-  weeks: [],
-  streak: 0,
+  standing: { asked: 0, done: 0, behind: 0 },
+  days: [],
   records: [],
-  histories: [],
-  demands: [],
   weights: [],
   ladder: null,
+  bars: [],
+  headroom: [],
   done: 0,
   planned: 0,
 };
@@ -140,7 +164,7 @@ export function useProgress(userId: string | undefined) {
           .eq('kind', 'skipped'),
         supabase
           .from('sessions')
-          .select('id, local_date, program_workout_id')
+          .select('id, local_date, program_workout_id, week_number')
           .eq('program_id', program.id)
           .in('status', ['completed', 'partial']),
         supabase
@@ -151,7 +175,7 @@ export function useProgress(userId: string | undefined) {
           .order('local_date', { ascending: true }),
         supabase
           .from('program_workouts')
-          .select('id, code, position')
+          .select('id, code, name, position')
           .eq('program_id', program.id)
           .order('position', { ascending: true }),
         supabase
@@ -161,14 +185,59 @@ export function useProgress(userId: string | undefined) {
         supabase.from('assessment_results').select('item_key, value').eq('program_id', program.id),
       ]);
 
-      const workoutIds = (workouts.data ?? []).map((row) => row.id);
+      const workoutRows = workouts.data ?? [];
+      const workoutIds = workoutRows.map((row) => row.id);
 
       const prescribed = workoutIds.length
         ? await supabase
             .from('program_workout_exercises')
-            .select('exercise_id, reps_min, reps_max, seconds_min, seconds_max, exercises(name)')
+            .select(
+              'id, program_workout_id, exercise_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, exercises(name, slug)',
+            )
             .in('program_workout_id', workoutIds)
         : { data: [] };
+
+      const prescriptions: Prescription[] = (prescribed.data ?? []).flatMap((row) =>
+        row.exercises
+          ? [
+              {
+                id: row.id,
+                programWorkoutId: row.program_workout_id,
+                exerciseId: row.exercise_id,
+                name: row.exercises.name,
+                slug: row.exercises.slug,
+                position: row.position,
+                sets: row.sets,
+                repsMin: row.reps_min,
+                repsMax: row.reps_max,
+                secondsMin: row.seconds_min,
+                secondsMax: row.seconds_max,
+              },
+            ]
+          : [],
+      );
+
+      const overrideRows = prescriptions.length
+        ? await supabase
+            .from('program_week_overrides')
+            .select(
+              'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max',
+            )
+            .in(
+              'program_workout_exercise_id',
+              prescriptions.map((row) => row.id),
+            )
+        : { data: [] };
+
+      const overrides: WeekOverride[] = (overrideRows.data ?? []).map((row) => ({
+        programWorkoutExerciseId: row.program_workout_exercise_id,
+        weekNumber: row.week_number,
+        sets: row.sets,
+        repsMin: row.reps_min,
+        repsMax: row.reps_max,
+        secondsMin: row.seconds_min,
+        secondsMax: row.seconds_max,
+      }));
 
       const basis: Basis = {
         program: {
@@ -180,9 +249,10 @@ export function useProgress(userId: string | undefined) {
           workouts_in_a_row: program.workouts_in_a_row,
           rest_days: program.rest_days,
         },
-        workouts: (workouts.data ?? []).map((row, position) => ({
+        workouts: workoutRows.map((row, position) => ({
           id: row.id,
           code: row.code,
+          name: row.name,
           position,
         })),
         finished: (sessions.data ?? []).map((row) => ({
@@ -194,15 +264,26 @@ export function useProgress(userId: string | undefined) {
         skips: decisionsOf(skips.data ?? []).decisions,
         readAt,
       };
-      const sessionIds = (sessions.data ?? []).map((row) => row.id);
-      const dateOf = new Map((sessions.data ?? []).map((row) => [row.id, row.local_date]));
 
-      let sets: SetReading[] = [];
+      const sessionRows = (sessions.data ?? []).map((row) => ({
+        id: row.id,
+        date: row.local_date,
+        code: workoutRows.find((workout) => workout.id === row.program_workout_id)?.code ?? null,
+        programWorkoutId: row.program_workout_id,
+        weekNumber: row.week_number,
+      }));
+      const sessionIds = sessionRows.map((row) => row.id);
+      const dateOf = new Map(sessionRows.map((row) => [row.id, row.date]));
+
+      /** A set as it was logged, with the session and the movement it belongs to. */
+      type LoggedSet = SetReading & { sessionId: string; slug: string };
+
+      let sets: LoggedSet[] = [];
 
       if (sessionIds.length > 0) {
         const { data: exercises } = await supabase
           .from('session_exercises')
-          .select('id, session_id, exercise_id, exercises(name)')
+          .select('id, session_id, exercise_id, exercises(name, slug)')
           .in('session_id', sessionIds);
 
         const rows = exercises ?? [];
@@ -226,8 +307,10 @@ export function useProgress(userId: string | undefined) {
 
             return [
               {
+                sessionId: exercise.session_id,
                 exerciseId: exercise.exercise_id,
                 name: exercise.exercises?.name ?? '',
+                slug: exercise.exercises?.slug ?? '',
                 reps: log.reps,
                 seconds: log.seconds,
                 addedLoadKg: log.added_load_kg === null ? null : Number(log.added_load_kg),
@@ -239,7 +322,6 @@ export function useProgress(userId: string | undefined) {
       }
 
       const schedule_ = scheduleOf(basis, today, []);
-
       const records = recordsOf(sets);
 
       return {
@@ -252,18 +334,27 @@ export function useProgress(userId: string | undefined) {
         ...schedule_,
         basis,
         records,
-        histories: historiesOf(sets),
-        demands: demandsOf(
-          (prescribed.data ?? []).flatMap((row) => {
-            const target =
-              row.reps_max ?? row.reps_min ?? row.seconds_max ?? row.seconds_min ?? null;
-
-            return target === null || !row.exercises
-              ? []
-              : [{ exerciseId: row.exercise_id, name: row.exercises.name, target }];
-          }),
-          historiesOf(sets),
-        ),
+        bars: barSessionsOf({
+          sessions: sessionRows,
+          prescriptions,
+          overrides,
+          sets: sets.map((set) => ({
+            sessionId: set.sessionId,
+            slug: set.slug,
+            reps: set.reps,
+          })),
+        }),
+        headroom: headroomOf({
+          workouts: basis.workouts,
+          sessions: sessionRows,
+          prescriptions,
+          overrides,
+          sets: sets.map((set) => ({
+            sessionId: set.sessionId,
+            exerciseId: set.exerciseId,
+            value: set.reps ?? set.seconds ?? set.addedLoadKg,
+          })),
+        }),
         weights: (body.data ?? []).flatMap((row) =>
           row.weight_kg === null ? [] : [{ date: row.local_date, value: Number(row.weight_kg) }],
         ),
