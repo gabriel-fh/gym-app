@@ -784,6 +784,22 @@ export const strings = {
     trained: 'Treino feito',
     rest: 'Descanso',
     workout: 'Treino %s',
+    hard: {
+      open: 'Dia difícil',
+      title: 'Hoje bastam três coisas',
+      counts: 'O dia já conta como cumprido.',
+      moved: 'O treino %s fica para amanhã.',
+      silent: 'Os lembretes de hoje estão em silêncio.',
+      things: {
+        eat: 'Comer algo',
+        shower: 'Tomar um banho',
+        walk: 'Dar uma volta curta',
+      },
+      support: 'Quer conversar com alguém? CVV, 188, 24 horas e de graça.',
+      call: 'Ligar para o 188',
+      back: 'Voltar ao plano do dia',
+      weekDay: 'Dia difícil, cumprido',
+    },
     routine: 'Rotina e refeições',
     meals: 'Refeições',
     lines: {

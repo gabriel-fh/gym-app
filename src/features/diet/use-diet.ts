@@ -10,7 +10,15 @@ import { useWrites } from '@/lib/use-writes';
 
 import type { Food, MealPlan, ShoppingLog } from './model';
 import type { Reminder } from './routine';
-import { DAY_SLOTS, firstPurchaseSchema, ideaSchema, itemSchema, recipeSchema } from './schema';
+import {
+  DAY_SLOTS,
+  firstPurchaseSchema,
+  ideaSchema,
+  itemSchema,
+  recipeSchema,
+  SMALL_THINGS,
+  type SmallThing,
+} from './schema';
 
 /** A habit of a phase, kept with the menu so the routine of the day opens without signal. */
 export type Habit = { id: string; programId: string; name: string; times: number };
@@ -22,6 +30,8 @@ export type HabitLog = {
   /** The server version the count was read at, which an edit of it is made on. */
   version: number | null;
 };
+
+export type HardDayLog = { date: LocalDate; done: SmallThing[]; cancelledAt: string | null };
 
 export type MealLog = { mealId: string; date: LocalDate; done: boolean };
 
@@ -35,6 +45,7 @@ export type Diet = {
   reminders: Reminder[];
   habits: Habit[];
   habitLogs: HabitLog[];
+  hardDays: HardDayLog[];
   /** When the read began, in milliseconds. Writes that landed later are not in it. */
   readAt: number;
 };
@@ -78,6 +89,18 @@ const habitLogRow = z
     version: row.version ?? null,
   }));
 
+const hardDayRow = z
+  .object({
+    local_date: z.string(),
+    done: z.array(z.enum(SMALL_THINGS)),
+    cancelled_at: z.string().nullable(),
+  })
+  .transform((row): HardDayLog => ({
+    date: row.local_date,
+    done: row.done,
+    cancelledAt: row.cancelled_at,
+  }));
+
 const FOOD_BUCKET = 'food-media';
 /** Photos of mine, which no other account can read. */
 export const DISH_BUCKET = 'user-photos';
@@ -113,6 +136,7 @@ async function fetchDiet(): Promise<Diet> {
     reminders,
     habits,
     habitLogs,
+    hardDays,
   ] = await Promise.all([
     supabase
       .from('programs')
@@ -141,6 +165,11 @@ async function fetchDiet(): Promise<Diet> {
       .then(rows),
     // Every column, so the version comes along when the server has one.
     supabase.from('habit_logs').select('*').gte('local_date', since).then(rows),
+    supabase
+      .from('hard_days')
+      .select('local_date, done, cancelled_at')
+      .gte('local_date', since)
+      .then(rows),
   ]);
 
   return {
@@ -199,8 +228,14 @@ async function fetchDiet(): Promise<Diet> {
       times: row.times_per_day_max,
     })),
     habitLogs: habitLogs.map((row) => habitLogRow.parse(row)),
+    hardDays: hardDays.map((row) => hardDayRow.parse(row)),
     readAt,
   };
+}
+
+/** The dates marked as hard and not taken back. */
+export function hardDates(diet: Diet): LocalDate[] {
+  return diet.hardDays.filter((day) => !day.cancelledAt).map((day) => day.date);
 }
 
 /** The rows of a read with what the phone wrote since laid over them, the last write winning. */
@@ -243,6 +278,7 @@ export function liveDiet(diet: Diet, writes: readonly SyncOperation[]): Diet {
       (row) => `${row.itemId}:${row.weekStart}`,
     ),
     reminders: lay(diet.reminders, writes, 'meal_reminders', reminderRow, (row) => row.slot),
+    hardDays: lay(diet.hardDays, writes, 'hard_days', hardDayRow, (row) => row.date),
     // What the phone writes carries no version, so the one that was read stays with it.
     habitLogs: lay(
       diet.habitLogs,

@@ -47,3 +47,7 @@ export type DaySlot = (typeof DAY_SLOTS)[number];
 export function isMealSlot(slot: string): slot is MealSlot {
   return (MEAL_SLOTS as readonly string[]).includes(slot);
 }
+
+/** What a hard day asks for in place of the plan, as the database names each. */
+export const SMALL_THINGS = ['eat', 'shower', 'walk'] as const;
+export type SmallThing = (typeof SMALL_THINGS)[number];

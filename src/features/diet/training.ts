@@ -1,6 +1,6 @@
 import { entryOn, phaseOn } from '@/features/phase/schedule';
 import { queueFor, type TodayPlan } from '@/features/today/use-today';
-import type { LocalDate } from '@/lib/local-date';
+import { addDays, type LocalDate } from '@/lib/local-date';
 
 /** What a day of the menu trains, as the sequence of the phase has it. */
 export type Training =
@@ -58,4 +58,25 @@ export function trainingOn(
   }
 
   return out;
+}
+
+/**
+ * The day the sequence is read from. A hard day with no workout done asks for none, so the
+ * phase is read as if it were already over: its workout is tomorrow's, and nothing about
+ * the sessions or the history is written for that.
+ */
+export function queueDay(plan: TodayPlan, today: LocalDate, hard: boolean): LocalDate {
+  const trained = plan.doneDates.some((row) => row.localDate === today);
+  return hard && !trained ? addDays(today, 1) : today;
+}
+
+/** The dates of the week ahead that ask for a workout, for the notice of each. */
+export function workoutDates(plan: TodayPlan, from: LocalDate, days = 7): LocalDate[] {
+  const dates = Array.from({ length: days }, (_, ahead) => addDays(from, ahead));
+  const trained = trainingOn(plan, dates, from);
+
+  return dates.filter((date) => {
+    const day = trained.get(date);
+    return day?.kind === 'workout' && !day.done;
+  });
 }

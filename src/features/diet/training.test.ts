@@ -1,7 +1,7 @@
 import type { TodayPlan } from '@/features/today/use-today';
 import { calendarWeek } from '@/lib/local-date';
 
-import { trainingOn } from './training';
+import { queueDay, trainingOn, workoutDates } from './training';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/storage', () => ({ appStorage: {}, readJson: () => null, writeJson: () => {} }));
@@ -61,4 +61,21 @@ it('moves the workout on when a day passes with nothing marked', () => {
 
 it('says nothing of a date outside the phase', () => {
   expect(trainingOn(plan, ['2026-12-17'], '2026-12-22').size).toBe(0);
+});
+
+describe('a hard day', () => {
+  it('leaves the workout for the next day and changes no record', () => {
+    const before = JSON.stringify(plan);
+    const from = queueDay(plan, '2026-12-23', true);
+
+    expect(from).toBe('2026-12-24');
+    // A was the 23rd's. It is the 24th's now, and the rest of the week follows it.
+    expect(letters(from, '2026-12-23')).toEqual(['-', 'B', 'C', '-', 'A', 'B', 'C']);
+    expect(workoutDates(plan, from)[0]).toBe('2026-12-24');
+    expect(JSON.stringify(plan)).toBe(before);
+  });
+
+  it('moves nothing when the workout was already done', () => {
+    expect(queueDay(plan, '2026-12-22', true)).toBe('2026-12-22');
+  });
 });

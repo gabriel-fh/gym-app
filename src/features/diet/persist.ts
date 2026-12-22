@@ -3,6 +3,7 @@ import { enqueue, enqueueMany } from '@/lib/sync-queue';
 
 import type { ShoppingLog } from './model';
 import type { Reminder } from './routine';
+import type { HardDayLog } from './use-diet';
 
 /**
  * What is marked on the menu goes to the same queue a set does. Every row is written
@@ -45,5 +46,14 @@ export function writeReminder(userId: string, reminder: Reminder): void {
     slot: reminder.slot,
     time: reminder.time,
     enabled: reminder.enabled,
+  });
+}
+
+export function writeHardDay(userId: string, day: HardDayLog): void {
+  enqueue('hard_days', day.date, {
+    user_id: userId,
+    local_date: day.date,
+    done: day.done,
+    cancelled_at: day.cancelledAt,
   });
 }

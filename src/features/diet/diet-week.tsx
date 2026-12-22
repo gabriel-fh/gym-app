@@ -19,6 +19,8 @@ type Props = {
   /** The menu each date eats from, which changes with the phase. */
   planFor: (date: LocalDate) => MealPlan | null;
   training: ReadonlyMap<LocalDate, Training>;
+  /** Days that asked for three small things and count as done. */
+  hard: readonly LocalDate[];
   onRecipe: (meal: Meal) => void;
 };
 
@@ -47,7 +49,7 @@ function trainingWords(training: Training | null): string | null {
  * Sunday to Saturday. A day opens where it stands, so two can be read side by side. The
  * registry's accordions bring a pop and a spring this list does not need.
  */
-export function DietWeek({ dates, today, planFor, training, onRecipe }: Props) {
+export function DietWeek({ dates, today, planFor, training, hard, onRecipe }: Props) {
   const colors = useThemeColors();
   const [open, setOpen] = useState<LocalDate | null>(null);
 
@@ -57,7 +59,7 @@ export function DietWeek({ dates, today, planFor, training, onRecipe }: Props) {
         const plan = planFor(date);
         const meals = plan ? mealsOn(plan, date) : [];
         const trained = training.get(date) ?? null;
-        const words = trainingWords(trained);
+        const words = hard.includes(date) ? strings.diet.hard.weekDay : trainingWords(trained);
         const expanded = open === date;
         const line = index > 0 ? 'border-t border-border' : '';
 

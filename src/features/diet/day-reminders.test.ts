@@ -14,6 +14,7 @@ jest.mock('@/lib/notifications', () => ({
   },
 }));
 jest.mock('@/features/auth/session-provider', () => ({ useSession: () => ({}) }));
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('./use-diet', () => ({ useDiet: () => ({ diet: null }) }));
 
 const at = new Date('2026-12-23T12:30:00');

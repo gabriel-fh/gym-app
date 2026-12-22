@@ -6,14 +6,19 @@ import { DietShopping } from './diet-shopping';
 import { DietToday } from './diet-today';
 import { DietWeek } from './diet-week';
 import { foods, plan } from './fixture';
+import { HardDay } from './hard-day';
 import { menuWeek, type ShoppingLog } from './model';
-import { markMeal, writeShopping } from './persist';
+import { markMeal, writeHardDay, writeShopping } from './persist';
 import { scheduleOf } from './routine';
 import { ShoppingNotice } from './shopping-notice';
 import type { Diet } from './use-diet';
 
 jest.mock('@/features/calendar/persist', () => ({ queueHabit: jest.fn() }));
-jest.mock('./persist', () => ({ markMeal: jest.fn(), writeShopping: jest.fn() }));
+jest.mock('./persist', () => ({
+  markMeal: jest.fn(),
+  writeShopping: jest.fn(),
+  writeHardDay: jest.fn(),
+}));
 jest.mock('@/components/ui/reacticx/atoms/pressable', () => ({
   Pressable: jest.requireActual('react-native').Pressable,
 }));
@@ -37,6 +42,7 @@ const diet: Diet = {
   reminders: [],
   habits: [],
   habitLogs: [],
+  hardDays: [],
   readAt: 0,
 };
 
@@ -59,6 +65,7 @@ const today = (date: string, over: Partial<Diet> = {}) => (
     onFood={noop}
     onRecipe={noop}
     onWorkout={noop}
+    onHardDay={noop}
   />
 );
 
@@ -138,6 +145,7 @@ it('Semana opens a day on its four meals', async () => {
       training={
         new Map([['2026-12-23', { kind: 'workout', workoutId: 'a', code: 'A', done: false }]])
       }
+      hard={[]}
       onRecipe={noop}
     />,
   );
@@ -207,5 +215,34 @@ describe('Compras', () => {
     expect(screen.getByText('Dia de compras')).toBeTruthy();
     await screen.rerender(notice('2026-12-27'));
     expect(screen.toJSON()).toBeNull();
+  });
+});
+
+it('Dia difícil asks for three things, says where the workout went and can be left', async () => {
+  const day = { date: '2026-12-23', done: ['eat' as const], cancelledAt: null };
+  const screen = await render(<HardDay userId="me" day={day} today="2026-12-23" moved="A" />);
+
+  expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  expect(
+    screen.getByText(/O dia já conta como cumprido\. O treino A fica para amanhã\./),
+  ).toBeTruthy();
+  expect(screen.getByText('Ligar para o 188')).toBeTruthy();
+
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText('Tomar um banho'));
+  });
+  expect(writeHardDay).toHaveBeenLastCalledWith('me', {
+    date: '2026-12-23',
+    done: ['eat', 'shower'],
+    cancelledAt: null,
+  });
+
+  await act(async () => {
+    fireEvent.press(screen.getByText('Voltar ao plano do dia'));
+  });
+  expect(writeHardDay).toHaveBeenLastCalledWith('me', {
+    date: '2026-12-23',
+    done: ['eat'],
+    cancelledAt: expect.any(String),
   });
 });

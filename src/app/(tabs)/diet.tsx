@@ -16,13 +16,15 @@ import { DietShopping } from '@/features/diet/diet-shopping';
 import { DietToday } from '@/features/diet/diet-today';
 import { DietWeek } from '@/features/diet/diet-week';
 import { FoodSheet } from '@/features/diet/food-sheet';
+import { HardDay } from '@/features/diet/hard-day';
 import { menuWeek, planOn, type Food, type Meal } from '@/features/diet/model';
+import { writeHardDay } from '@/features/diet/persist';
 import { RecipeSheet } from '@/features/diet/recipe-sheet';
 import { scheduleOf, withWorkoutHour } from '@/features/diet/routine';
 import { ShoppingNotice } from '@/features/diet/shopping-notice';
-import { trainingOn, type Training } from '@/features/diet/training';
+import { queueDay, trainingOn, type Training } from '@/features/diet/training';
 import { TrainingTile } from '@/features/diet/training-tile';
-import { useDiet } from '@/features/diet/use-diet';
+import { hardDates, useDiet } from '@/features/diet/use-diet';
 import { dayTitle, weekTitle } from '@/features/diet/words';
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
@@ -97,10 +99,14 @@ export default function DietScreen() {
 
   const plan = diet ? planOn(diet.phases, diet.plans, today) : null;
   const week = menuWeek(addDays(today, weeksAhead * 7));
+  const hard = diet ? hardDates(diet) : [];
+  const hardDay = diet?.hardDays.find((day) => day.date === today && !day.cancelledAt) ?? null;
+  const from = training.data ? queueDay(training.data, today, hardDay !== null) : today;
   const trainings = training.data
-    ? trainingOn(training.data, [today, ...week], today)
+    ? trainingOn(training.data, [today, addDays(today, 1), ...week], from)
     : new Map<string, Training>();
   const trained = trainings.get(today) ?? null;
+  const tomorrow = trainings.get(addDays(today, 1));
 
   // The pictures go to disk while there is signal, so the kitchen without it still has them.
   const net = useNetInfo();
@@ -149,6 +155,19 @@ export default function DietScreen() {
             />
           </View>
         )}
+      </Screen>
+    );
+  }
+
+  if (hardDay && part === 'today') {
+    return (
+      <Screen title={dayTitle(today)}>
+        <HardDay
+          userId={userId}
+          day={hardDay}
+          today={today}
+          moved={from !== today && tomorrow?.kind === 'workout' ? tomorrow.code : null}
+        />
       </Screen>
     );
   }
@@ -214,6 +233,14 @@ export default function DietScreen() {
               onFood={openFood}
               onRecipe={openRecipe}
               onWorkout={() => router.navigate('/')}
+              onHardDay={() =>
+                writeHardDay(userId, {
+                  date: today,
+                  // Coming back to it keeps what was already ticked.
+                  done: diet.hardDays.find((day) => day.date === today)?.done ?? [],
+                  cancelledAt: null,
+                })
+              }
             />
             <View className="rounded-lg bg-surface px-4">
               <LinkRow label={strings.diet.rules} onPress={() => router.push('/diet/rules')} />
@@ -231,6 +258,7 @@ export default function DietScreen() {
             today={today}
             planFor={(date) => planOn(diet.phases, diet.plans, date)}
             training={trainings}
+            hard={hard}
             onRecipe={openRecipe}
           />
         ) : (

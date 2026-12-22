@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { Body, Caption, Label } from '@/components/ui/typography';
@@ -27,6 +27,7 @@ type Props = {
   onFood: (foods: readonly Food[]) => void;
   onRecipe: (meal: Meal) => void;
   onWorkout: () => void;
+  onHardDay: () => void;
 };
 
 /** The habits the routine marks, by the word that names each in the phase. */
@@ -43,6 +44,7 @@ export function DietToday({
   onFood,
   onRecipe,
   onWorkout,
+  onHardDay,
 }: Props) {
   const minutes = useMinutes();
   const lines = dayLines(plan, schedule, today, training?.kind === 'workout');
@@ -128,9 +130,21 @@ export function DietToday({
 
   return (
     <View className="gap-2">
-      <Label className="pb-1">
-        {lines.some((line) => line.kind === 'routine') ? strings.diet.routine : strings.diet.meals}
-      </Label>
+      <View className="flex-row items-center justify-between">
+        <Label>
+          {lines.some((line) => line.kind === 'routine')
+            ? strings.diet.routine
+            : strings.diet.meals}
+        </Label>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={strings.diet.hard.open}
+          onPress={onHardDay}
+          className="min-h-11 justify-center active:opacity-60"
+        >
+          <Caption className="font-medium">{strings.diet.hard.open}</Caption>
+        </Pressable>
+      </View>
 
       {lines.map((line) => {
         if (line.kind === 'routine') {

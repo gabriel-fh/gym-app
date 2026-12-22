@@ -17,9 +17,6 @@ import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
 import { DayReminders } from '@/features/diet/day-reminders';
 import { usePhaseChannel } from '@/features/phase/use-proposed';
-import { parseSettings } from '@/features/settings/settings';
-import { useWorkoutReminders } from '@/features/settings/use-reminders';
-import { useToday } from '@/features/today/use-today';
 import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
@@ -50,15 +47,9 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 }
 
 function Routes() {
-  const { session, profile } = useSession();
-  const today = useToday(session?.user.id);
-
-  // The days the queue offers a workout on, so a carried one still rings and a day whose
-  // workout is already done does not.
-  const workoutDates = today.data?.workoutDates ?? [];
+  const { session } = useSession();
 
   useAuthGuard();
-  useWorkoutReminders(parseSettings(profile?.settings), workoutDates);
   useAlarmDeepLink();
   usePhaseChannel(session?.user.id);
   useRestEnds();

@@ -23,6 +23,7 @@ const saved: Diet = {
   reminders: [],
   habits: [],
   habitLogs: [],
+  hardDays: [],
   readAt: 1,
 };
 
