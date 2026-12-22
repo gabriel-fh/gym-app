@@ -13,19 +13,19 @@ Os valores vivem em `src/theme/tokens.ts`. `src/global.css` repete os mesmos val
 como variáveis CSS para o NativeWind, e `src/theme/tokens.test.ts` quebra se os dois
 divergirem. Nunca escreva um hex solto num componente.
 
-| Papel | Claro | Escuro |
-| --- | --- | --- |
-| background | `#F2F2F7` | `#101113` |
-| surface | `#FFFFFF` | `#1B1C20` |
+| Papel        | Claro     | Escuro    |
+| ------------ | --------- | --------- |
+| background   | `#F2F2F7` | `#101113` |
+| surface      | `#FFFFFF` | `#1B1C20` |
 | surfaceMuted | `#E8E8ED` | `#26272D` |
-| border | `#DCDCE2` | `#303138` |
-| text | `#111114` | `#F3F1EA` |
-| textMuted | `#6D6D73` | `#9A9BA1` |
-| accent | `#D9562E` | `#D9562E` |
-| accentFill | `#BF4428` | `#BF4428` |
-| onAccent | `#FFF6F2` | `#FFF6F2` |
-| danger | `#D92D20` | `#FF8A7A` |
-| success | `#127A46` | `#5FBF8B` |
+| border       | `#DCDCE2` | `#303138` |
+| text         | `#111114` | `#F3F1EA` |
+| textMuted    | `#6D6D73` | `#9A9BA1` |
+| accent       | `#D9562E` | `#D9562E` |
+| accentFill   | `#BF4428` | `#BF4428` |
+| onAccent     | `#FFF6F2` | `#FFF6F2` |
+| danger       | `#D92D20` | `#FF8A7A` |
+| success      | `#127A46` | `#5FBF8B` |
 
 Regras:
 
@@ -61,13 +61,30 @@ trabalhos deste app.
 Cinco passos. Nenhum componente escreve um tamanho fora desta tabela, e um literal
 num `className` é defeito.
 
-| Papel | Tamanho / linha | Peso | Onde |
-| --- | --- | --- | --- |
-| Display | 56 / 58 | bold | um por tela, sempre um número (o cronômetro) |
-| Título de tela | 28 / 32 | bold | o cabeçalho |
-| Headline | 18 / 24 | semibold | nomeia o bloco que abre |
-| Body | 16 / 22 | regular | o texto e o título de linha de lista |
-| Caption | 13 / 18 | regular | secundário, rótulo de grupo (medium) |
+| Papel          | Tamanho / linha | Peso     | Onde                                         |
+| -------------- | --------------- | -------- | -------------------------------------------- |
+| Display        | 56 / 58         | bold     | um por tela, sempre um número (o cronômetro) |
+| Título de tela | 28 / 32         | bold     | o cabeçalho                                  |
+| Headline       | 18 / 24         | semibold | nomeia o bloco que abre                      |
+| Body           | 16 / 22         | regular  | o texto e o título de linha de lista         |
+| Caption        | 13 / 18         | regular  | secundário, rótulo de grupo (medium)         |
+
+**Classe de peso só escolhe o arquivo da fonte.** Cada peso da Archivo é um arquivo, e o
+Tailwind somava `fontWeight: 700` ao `font-bold`. O Android procurava um negrito do negrito,
+não achava e desenhava Roboto: todo título e todo número grande do app saíam na fonte do
+sistema. `tailwind.config.js` zera a escala de peso e `tokens.test.ts` segura isso. Um
+`TextInput` com `style` leva `fontFamily` junto do tamanho, pelo mesmo motivo.
+
+**Bloco se nomeia com `BlockHeader`.** Título em Headline e dica em Caption. Os dois em 13 e
+na mesma cor viram uma linha só para o olho.
+
+**Mais e menos são o `StepButton`**, com ícone. O `+` e o `-` digitados saem na altura da letra,
+cada um num lugar.
+
+**Nota em branco não é zero.** Sem resposta, o cursor da escala fica cinza e o lugar do número
+diz "Em branco". A brasa só aparece quando existe resposta.
+
+**Decimal leva vírgula**: todo número com casa passa por `writeDecimal`.
 
 Todo número que o olho lê em coluna ou vê mudar é tabular.
 
@@ -78,19 +95,19 @@ Tamanho grande sem motivo é o defeito mais caro aqui. Um nome numa linha de aju
 
 Vêm dos blocos de ajustes do próprio Reacticx, que acertam isso num telefone.
 
-| | |
-| --- | --- |
-| Altura de linha de lista | 50 |
-| Glifo numa linha | 19 |
-| Vão entre glifo e texto | 13 |
-| Padding lateral de linha | 16 |
-| Padding de cartão | 16 |
-| Raio de cartão | 20 |
-| Raio de controle | 14 |
-| Raio de campo e bloco pequeno | 8 |
-| Vão entre seções | 26 |
-| Altura da tab bar | 80 mais o inset do aparelho |
-| Alvo de toque na sessão de treino | 56 no mínimo |
+|                                   |                             |
+| --------------------------------- | --------------------------- |
+| Altura de linha de lista          | 50                          |
+| Glifo numa linha                  | 19                          |
+| Vão entre glifo e texto           | 13                          |
+| Padding lateral de linha          | 16                          |
+| Padding de cartão                 | 16                          |
+| Raio de cartão                    | 20                          |
+| Raio de controle                  | 14                          |
+| Raio de campo e bloco pequeno     | 8                           |
+| Vão entre seções                  | 26                          |
+| Altura da tab bar                 | 80 mais o inset do aparelho |
+| Alvo de toque na sessão de treino | 56 no mínimo                |
 
 ## Ícones
 
@@ -114,6 +131,10 @@ Cada item aqui já esteve no app e foi removido porque na tela não funcionava.
 - Estado vazio feito de ladrilho, título e três bullets com ícone.
 - O plano do projeto dentro da interface: sem número de etapa, sem roadmap.
 - Mais de uma cor de destaque.
+- Ponto do meio colando metadados. "3 séries de 2 reps", "50 min, 6 exercícios": é frase,
+  então leva preposição ou vírgula.
+- Entrada escalonada de blocos ao abrir a tela.
+- Torcida e slogan. O texto diz o que aconteceu e para.
 
 ## Tab bar
 
@@ -121,16 +142,26 @@ Flutuante: uma pílula branca que não encosta na borda de baixo nem nas laterai
 página correndo por baixo e em volta dela. Raio 20, 16 de respiro nas laterais, 12
 acima da borda, mais o inset do aparelho.
 
+**Embaixo dela a página some no fundo.** Um véu na cor do fundo começa transparente no topo
+da pílula e chega a 94% na base, até a borda da tela. Sem ele, um botão cortado pela barra
+reaparecia embaixo e parecia mais um controle dela. O véu também segura o toque.
+
 É o único lugar do app com sombra, porque é a única coisa que de fato está fora da
-página em vez de fazer parte dela. A aba em que você está é a única que carrega a
-brasa, ícone e rótulo juntos, então a barra nunca precisa de uma segunda marca para
-dizer onde você está.
+página em vez de fazer parte dela. A aba em que você está leva a brasa só no
+ícone; o rótulo vai para a cor do texto e para semibold. Brasa em letra de 13 dá 3,5:1 na
+barra clara, abaixo do AA.
 
 A `curved-bottom-tabs` do Reacticx foi tentada e descartada: a curva é desenhada três
 telas de largura para poder deslizar, e vazava para fora do recorte.
 
 O respiro que uma tela de aba deixa no fim é `tabBarHeight` mais o inset, pelo
 `Screen`.
+
+## Treino (hoje)
+
+**O treino do dia vem logo depois da semana, com o botão acima da tab bar.** É a tarefa da
+tela. A faixa dos outros treinos fica embaixo e nunca repete o que o cartão do dia já
+mostra: o de hoje ou, no descanso, o próximo.
 
 ## Perfil
 
@@ -287,7 +318,7 @@ duas vezes, pelo anel em brasa e pelo peso da inicial, porque seleção e estado
 dependem só de cor.
 
 **A barra da fase fica junto do nome da fase.** Ela mede a fase inteira, não a semana,
-então a legenda é "Fase 1: Base de barra · 3 de 21 treinos": o escopo vem antes do
+então a legenda é "Fase 1: Base de barra, 3 de 21 treinos": o escopo vem antes do
 número, no mesmo bloco.
 
 **A escada da barra são blocos, não um número grande.** O número do topo e os blocos
@@ -382,19 +413,19 @@ se tem trabalho aqui. **É lido antes de escrever qualquer componente novo.**
 
 Copiados e adaptados aos tokens em `src/components/ui/reacticx`:
 
-| Componente | Por que está aqui |
-| --- | --- |
-| `pressable` | O toque padrão do app: recuo e háptico. |
-| `list` | O Perfil inteiro. Adaptado às medidas acima e sem a borda que vinha do iOS. |
-| `switch` | Interruptores, no tamanho `sm`. |
-| `progress`, `circular-progress` | Progresso da fase e anel de descanso. |
-| `rolling-counter` | Contagens que mudam durante a sessão. |
-| `check-box` | Checklist de aquecimento. |
-| `segmented-control` | Seletor das configurações. |
-| `Shimmer` | Esqueleto de carregamento, no lugar de um spinner. |
-| `Toast` | Aviso que não interrompe. |
-| `icon-tile`, `squircle-view` | Dependências dos acima. |
-| `animated-theme-toggle` | Troca de tema no Perfil. |
+| Componente                      | Por que está aqui                                                           |
+| ------------------------------- | --------------------------------------------------------------------------- |
+| `pressable`                     | O toque padrão do app: recuo e háptico.                                     |
+| `list`                          | O Perfil inteiro. Adaptado às medidas acima e sem a borda que vinha do iOS. |
+| `switch`                        | Interruptores, no tamanho `sm`.                                             |
+| `progress`, `circular-progress` | Progresso da fase e anel de descanso.                                       |
+| `rolling-counter`               | Contagens que mudam durante a sessão.                                       |
+| `check-box`                     | Checklist de aquecimento.                                                   |
+| `segmented-control`             | Seletor das configurações.                                                  |
+| `Shimmer`                       | Esqueleto de carregamento, no lugar de um spinner.                          |
+| `Toast`                         | Aviso que não interrompe.                                                   |
+| `icon-tile`, `squircle-view`    | Dependências dos acima.                                                     |
+| `animated-theme-toggle`         | Troca de tema no Perfil.                                                    |
 
 Componente decorativo não entra, mesmo existindo no registro.
 
