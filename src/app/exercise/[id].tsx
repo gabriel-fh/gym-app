@@ -439,21 +439,6 @@ export default function ExerciseScreen() {
             <Caption>{prescriptionOf(exercise)}</Caption>
           </View>
 
-          {/* Doubt about the movement comes while it is being done, so the clip is
-              one tap from the set, not only from the day read beforehand. */}
-          {exercise.videoUrl ? (
-            <View className="flex-row">
-              <Button
-                label={strings.movement.video}
-                variant="secondary"
-                size="md"
-                fullWidth={false}
-                icon="play-circle-outline"
-                onPress={() => void WebBrowser.openBrowserAsync(exercise.videoUrl as string)}
-              />
-            </View>
-          ) : null}
-
           <View className="flex-row gap-3">
             <Fact
               label={`${strings.session.load} (kg)`}
@@ -586,6 +571,19 @@ export default function ExerciseScreen() {
                 ))}
               </View>
             </View>
+          ) : null}
+
+          {/* Doubt about the movement comes while it is being done, so the clip is
+              one tap from the set, not only from the day read beforehand. It sits
+              under the cues, where the doubt about the movement is read. */}
+          {exercise.videoUrl ? (
+            <Button
+              label={strings.movement.video}
+              variant="secondary"
+              size="md"
+              icon="play-circle-outline"
+              onPress={() => void WebBrowser.openBrowserAsync(exercise.videoUrl as string)}
+            />
           ) : null}
 
           {exercise.target.notes ? <Caption>{exercise.target.notes}</Caption> : null}
