@@ -568,6 +568,49 @@ export type Database = {
         };
         Relationships: [];
       };
+      foods: {
+        Row: {
+          created_at: string;
+          id: string;
+          image_credit: string | null;
+          image_path: string | null;
+          image_source_url: string | null;
+          main_nutrients: string[];
+          name: string;
+          slug: string;
+          tip: string | null;
+          updated_at: string;
+          why: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          image_credit?: string | null;
+          image_path?: string | null;
+          image_source_url?: string | null;
+          main_nutrients?: string[];
+          name: string;
+          slug: string;
+          tip?: string | null;
+          updated_at?: string;
+          why: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          image_credit?: string | null;
+          image_path?: string | null;
+          image_source_url?: string | null;
+          main_nutrients?: string[];
+          name?: string;
+          slug?: string;
+          tip?: string | null;
+          updated_at?: string;
+          why?: string;
+        };
+        Relationships: [];
+      };
       habit_logs: {
         Row: {
           count: number;
@@ -664,6 +707,34 @@ export type Database = {
           },
         ];
       };
+      hard_days: {
+        Row: {
+          cancelled_at: string | null;
+          created_at: string;
+          done: string[];
+          local_date: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancelled_at?: string | null;
+          created_at?: string;
+          done?: string[];
+          local_date: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          cancelled_at?: string | null;
+          created_at?: string;
+          done?: string[];
+          local_date?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       issues: {
         Row: {
           body_area: string | null;
@@ -728,6 +799,221 @@ export type Database = {
             columns: ['session_id'];
             isOneToOne: false;
             referencedRelation: 'sessions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      meal_foods: {
+        Row: {
+          food_id: string;
+          meal_id: string;
+          position: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          food_id: string;
+          meal_id: string;
+          position?: number;
+        };
+        Update: {
+          food_id?: string;
+          meal_id?: string;
+          position?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'meal_foods_food_id_fkey';
+            columns: ['food_id'];
+            isOneToOne: false;
+            referencedRelation: 'foods';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'meal_foods_meal_id_fkey';
+            columns: ['meal_id'];
+            isOneToOne: false;
+            referencedRelation: 'meals';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      meal_logs: {
+        Row: {
+          created_at: string;
+          done: boolean;
+          id: string;
+          local_date: string;
+          meal_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          done?: boolean;
+          id?: string;
+          local_date: string;
+          meal_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          done?: boolean;
+          id?: string;
+          local_date?: string;
+          meal_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'meal_logs_meal_id_fkey';
+            columns: ['meal_id'];
+            isOneToOne: false;
+            referencedRelation: 'meals';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      meal_plans: {
+        Row: {
+          cooked_reference: NonNullable<Json>;
+          created_at: string;
+          first_purchase: Json | null;
+          id: string;
+          monthly_budget: number | null;
+          name: string;
+          notes: string | null;
+          program_id: string;
+          shopping_weekday: number;
+          start_date: string;
+          start_slot: Database['public']['Enums']['meal_slot'];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cooked_reference?: NonNullable<Json>;
+          created_at?: string;
+          first_purchase?: Json | null;
+          id?: string;
+          monthly_budget?: number | null;
+          name: string;
+          notes?: string | null;
+          program_id: string;
+          shopping_weekday?: number;
+          start_date: string;
+          start_slot?: Database['public']['Enums']['meal_slot'];
+          updated_at?: string;
+        };
+        Update: {
+          cooked_reference?: NonNullable<Json>;
+          created_at?: string;
+          first_purchase?: Json | null;
+          id?: string;
+          monthly_budget?: number | null;
+          name?: string;
+          notes?: string | null;
+          program_id?: string;
+          shopping_weekday?: number;
+          start_date?: string;
+          start_slot?: Database['public']['Enums']['meal_slot'];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'meal_plans_program_id_fkey';
+            columns: ['program_id'];
+            isOneToOne: true;
+            referencedRelation: 'programs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      meal_reminders: {
+        Row: {
+          created_at: string;
+          enabled: boolean;
+          slot: string;
+          time: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          enabled: boolean;
+          slot: string;
+          time: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          enabled?: boolean;
+          slot?: string;
+          time?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      meals: {
+        Row: {
+          created_at: string;
+          id: string;
+          idea: Json | null;
+          image_path: string | null;
+          items: NonNullable<Json>;
+          meal_plan_id: string;
+          position: number;
+          recipe: NonNullable<Json>;
+          slot: Database['public']['Enums']['meal_slot'];
+          time: string;
+          title: string;
+          updated_at: string;
+          weekday: number;
+          why: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          idea?: Json | null;
+          image_path?: string | null;
+          items?: NonNullable<Json>;
+          meal_plan_id: string;
+          position?: number;
+          recipe?: NonNullable<Json>;
+          slot: Database['public']['Enums']['meal_slot'];
+          time: string;
+          title: string;
+          updated_at?: string;
+          weekday: number;
+          why: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          idea?: Json | null;
+          image_path?: string | null;
+          items?: NonNullable<Json>;
+          meal_plan_id?: string;
+          position?: number;
+          recipe?: NonNullable<Json>;
+          slot?: Database['public']['Enums']['meal_slot'];
+          time?: string;
+          title?: string;
+          updated_at?: string;
+          weekday?: number;
+          why?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'meals_meal_plan_id_fkey';
+            columns: ['meal_plan_id'];
+            isOneToOne: false;
+            referencedRelation: 'meal_plans';
             referencedColumns: ['id'];
           },
         ];
@@ -1546,6 +1832,93 @@ export type Database = {
           },
         ];
       };
+      shopping_items: {
+        Row: {
+          created_at: string;
+          estimated_price: number;
+          id: string;
+          meal_plan_id: string;
+          name: string;
+          position: number;
+          quantity: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          estimated_price: number;
+          id?: string;
+          meal_plan_id: string;
+          name: string;
+          position?: number;
+          quantity: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          estimated_price?: number;
+          id?: string;
+          meal_plan_id?: string;
+          name?: string;
+          position?: number;
+          quantity?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'shopping_items_meal_plan_id_fkey';
+            columns: ['meal_plan_id'];
+            isOneToOne: false;
+            referencedRelation: 'meal_plans';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      shopping_logs: {
+        Row: {
+          checked: boolean;
+          created_at: string;
+          id: string;
+          leftover: number | null;
+          paid_price: number | null;
+          shopping_item_id: string;
+          updated_at: string;
+          user_id: string;
+          week_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checked?: boolean;
+          created_at?: string;
+          id?: string;
+          leftover?: number | null;
+          paid_price?: number | null;
+          shopping_item_id: string;
+          updated_at?: string;
+          user_id: string;
+          week_start: string;
+        };
+        Update: {
+          checked?: boolean;
+          created_at?: string;
+          id?: string;
+          leftover?: number | null;
+          paid_price?: number | null;
+          shopping_item_id?: string;
+          updated_at?: string;
+          user_id?: string;
+          week_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'shopping_logs_shopping_item_id_fkey';
+            columns: ['shopping_item_id'];
+            isOneToOne: false;
+            referencedRelation: 'shopping_items';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       tts_usage: {
         Row: {
           chars: number;
@@ -1571,6 +1944,40 @@ export type Database = {
           message_id?: string;
           user_id?: string;
           voice?: string;
+        };
+        Relationships: [];
+      };
+      weekly_checkins: {
+        Row: {
+          created_at: string;
+          energy: number | null;
+          libido: number | null;
+          mood: number | null;
+          sleep: number | null;
+          updated_at: string;
+          user_id: string;
+          week_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          energy?: number | null;
+          libido?: number | null;
+          mood?: number | null;
+          sleep?: number | null;
+          updated_at?: string;
+          user_id: string;
+          week_start: string;
+        };
+        Update: {
+          created_at?: string;
+          energy?: number | null;
+          libido?: number | null;
+          mood?: number | null;
+          sleep?: number | null;
+          updated_at?: string;
+          user_id?: string;
+          week_start?: string;
         };
         Relationships: [];
       };
@@ -1813,6 +2220,7 @@ export type Database = {
       day_kind: 'workout' | 'active_recovery' | 'rest' | 'assessment';
       exercise_tracking: 'reps' | 'time' | 'max_reps' | 'max_time';
       issue_type: 'pain' | 'difficulty' | 'equipment' | 'other';
+      meal_slot: 'breakfast' | 'lunch' | 'snack' | 'dinner';
       media_match: 'exact' | 'approx';
       phase_review_status: 'pending' | 'running' | 'done' | 'error';
       program_source: 'seed' | 'chat' | 'ai_review';
@@ -1952,6 +2360,7 @@ export const Constants = {
       day_kind: ['workout', 'active_recovery', 'rest', 'assessment'],
       exercise_tracking: ['reps', 'time', 'max_reps', 'max_time'],
       issue_type: ['pain', 'difficulty', 'equipment', 'other'],
+      meal_slot: ['breakfast', 'lunch', 'snack', 'dinner'],
       media_match: ['exact', 'approx'],
       phase_review_status: ['pending', 'running', 'done', 'error'],
       program_source: ['seed', 'chat', 'ai_review'],
