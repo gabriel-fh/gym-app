@@ -90,12 +90,10 @@ describe('the coach context', () => {
     const text = writeContext(base);
 
     expect(text).toContain('Hoje é 2026-12-01 (ter).');
-    expect(text).toContain('Semana em vigor: 2 de 4.');
-    expect(text).toContain(
-      'Sequência da fase, nesta ordem e voltando ao começo: A Barra e empurrar; B Perna e core.',
-    );
+    expect(text).toContain('Fase 1: Base de barra, de 23/11 a 18/12, semana 2 de 4.');
+    expect(text).toContain('Sequência, em ciclo: A Barra e empurrar; B Perna e core.');
     expect(text).toContain('Treino de hoje: B Perna e core, prescrição da semana 2:');
-    expect(text).toContain('- Agachamento livre: 4 séries, 15 a 25 reps, RIR 2, descanso 90 s');
+    expect(text).toContain('- Agachamento livre: 4 séries, 15-25 reps, RIR 2, descanso 90 s');
   });
 
   it('takes an exception over what the rhythm asks', () => {
@@ -118,9 +116,26 @@ describe('the coach context', () => {
   it('keeps the assessment, the pain text and what could not be read', () => {
     const text = writeContext({ ...base, missing: ['séries'] });
 
-    expect(text).toContain('Barra 5 / ? reps');
-    expect(text).toContain('2026-11-30 pain em ombro intensidade 3: pontada');
+    expect(text).toContain('Barra 5/? reps');
+    expect(text).toContain('30/11 dor em ombro intensidade 3: pontada');
     expect(text).toContain('Não deu para ler agora: séries. Não suponha esses dados.');
+  });
+
+  it('writes days without the year, except from another season', () => {
+    const text = writeContext({
+      ...base,
+      sets: [
+        { name: 'Barra', reps: 7, seconds: null, load: null, date: '2026-11-30' },
+        { name: 'Barra', reps: 3, seconds: null, load: 10, date: '2025-11-26' },
+      ],
+      sessions: [
+        { local_date: '2026-11-30', status: 'completed', effort: 7, sleep: 3 },
+        { local_date: '2026-11-29', status: 'partial', effort: null, sleep: null },
+      ],
+    });
+
+    expect(text).toContain('Melhor série: Barra 7 reps (30/11); Barra 3 reps +10 kg (26/11/25).');
+    expect(text).toContain('30/11 7 3; 29/11 parcial - -.');
   });
 
   it('keeps the best set of each movement apart by unit and by load', () => {
@@ -187,7 +202,7 @@ describe('a context read in part', () => {
       expect(text).toContain('B Perna e core');
       expect(text).toContain('prescrição da semana 3');
       expect(text).toContain('5 séries');
-      expect(text).toContain('3 de treino e 1 de descanso');
+      expect(text).toContain('3 dias seguidos de treino e 1 de descanso');
       expect(text).toContain('Dias seguidos até ontem: 1.');
     });
 

@@ -147,11 +147,25 @@ export function entryOn(date: string, exceptions: readonly ExceptionRow[]): Sche
   return exceptions.find((row) => row.on_date === date) ?? null;
 }
 
+const STATUSES: Record<string, string> = { partial: 'parcial', in_progress: 'em curso' };
+const ISSUES: Record<string, string> = {
+  pain: 'dor',
+  difficulty: 'dificuldade',
+  equipment: 'equipamento',
+  other: 'outro',
+};
+
+/** A day without its year, which every line would repeat; kept when it is another season's. */
+function short(date: string, today: string): string {
+  const day = `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  return Math.abs(daysBetween(date, today)) > 300 ? `${day}/${date.slice(2, 4)}` : day;
+}
+
 const range = (min: number | null, max: number | null, unit: string) =>
   min === null && max === null
     ? null
     : min !== null && max !== null && min !== max
-      ? `${min} a ${max} ${unit}`
+      ? `${min}-${max} ${unit}`
       : `${max ?? min} ${unit}`;
 
 /** One movement as the week asks for it, field by field over the base (null keeps the base). */
@@ -207,7 +221,6 @@ export function bestSets(rows: readonly SetRow[]): Best[] {
 export type ContextInput = {
   today: string;
   profile: {
-    display_name: string | null;
     height_cm: number | null;
     equipment: string[] | null;
   } | null;
@@ -257,13 +270,14 @@ export function prescribedWeek(input: ContextInput): number | null {
 export function writeContext(input: ContextInput): string {
   const lines: string[] = [];
   const { phase, today } = input;
+  const day = (date: string) => short(date, today);
 
   lines.push(`Hoje é ${today} (${WEEKDAYS[isoWeekday(today)]}).`);
 
   if (input.profile) {
     const person = input.profile;
     lines.push(
-      `Pessoa: ${person.display_name ?? 'sem nome'}, ${person.height_cm ?? '?'} cm. Equipamento: ${
+      `${person.height_cm ? `Altura ${person.height_cm} cm. ` : ''}Equipamento: ${
         (person.equipment ?? []).join(', ') || 'nenhum'
       }.`,
     );
@@ -272,22 +286,24 @@ export function writeContext(input: ContextInput): string {
   if (phase) {
     const week = weekOf(phase, today);
     const started = today >= phase.starts_on;
+    const number = `Fase ${phase.phase_number}`;
+    const shift =
+      phase.week_offset === 0
+        ? ''
+        : ` (deslocada ${phase.week_offset > 0 ? '+' : ''}${phase.week_offset} pelo ritmo)`;
     lines.push(
-      `Fase ${phase.phase_number}: ${phase.name}. De ${phase.starts_on} a ${phase.ends_on}, ${phase.weeks} semanas.`,
+      `${phase.name.startsWith(number) ? phase.name : `${number}: ${phase.name}`}, de ${day(
+        phase.starts_on,
+      )} a ${day(phase.ends_on)}, ${
+        started
+          ? `semana ${week} de ${phase.weeks}${shift}`
+          : `${phase.weeks} semanas, ainda não começou`
+      }.`,
     );
-    lines.push(
-      started
-        ? `Semana em vigor: ${week} de ${phase.weeks}${
-            phase.week_offset === 0
-              ? ''
-              : ` (deslocada ${phase.week_offset > 0 ? '+' : ''}${phase.week_offset} pelo ritmo)`
-          }.`
-        : `A fase ainda não começou.`,
-    );
-    if (phase.goal) lines.push(`Objetivo da fase: ${phase.goal}`);
+    if (phase.goal) lines.push(`Objetivo: ${phase.goal}`);
     if (phase.coach_notes) lines.push(`Notas do coach: ${phase.coach_notes}`);
     if (phase.goals && Object.keys(phase.goals).length > 0) {
-      lines.push(`Metas numéricas: ${JSON.stringify(phase.goals)}`);
+      lines.push(`Metas: ${JSON.stringify(phase.goals).replace(/"/g, '')}`);
     }
 
     const code = new Map(input.workouts.map((row) => [row.id, `${row.code} ${row.name}`]));
@@ -298,7 +314,7 @@ export function writeContext(input: ContextInput): string {
 
     const sequence = input.workouts.map((row) => `${row.code} ${row.name}`);
     if (sequence.length > 0) {
-      lines.push(`Sequência da fase, nesta ordem e voltando ao começo: ${sequence.join('; ')}.`);
+      lines.push(`Sequência, em ciclo: ${sequence.join('; ')}.`);
     }
 
     const queue = input.queue;
@@ -314,7 +330,7 @@ export function writeContext(input: ContextInput): string {
 
     if (queue && !queue.unknown) {
       lines.push(
-        `O descanso é contado por dias seguidos de treino: ${queue.workoutsInARow} de treino e ${queue.restDays} de descanso. Dias seguidos até ontem: ${queue.inARow}. Dia passado sem treino registrado entra como descanso e zera a contagem; descanso é sugestão, nunca bloqueio.`,
+        `Ritmo: ${queue.workoutsInARow} dias seguidos de treino e ${queue.restDays} de descanso. Dias seguidos até ontem: ${queue.inARow}. Dia sem registro é descanso e zera a conta; descanso é sugestão, nunca bloqueio.`,
       );
     }
 
@@ -350,10 +366,10 @@ export function writeContext(input: ContextInput): string {
       const value = (kind: string, key: string) =>
         input.results.find((row) => row.kind === kind && row.item_key === key)?.value ?? null;
       lines.push(
-        `Avaliação da fase (inicial / final): ${input.assessment
+        `Avaliação (início/fim): ${input.assessment
           .map((item) => {
             const show = (number: number | null) => (number === null ? '?' : String(number));
-            return `${item.label} ${show(value('initial', item.key))} / ${show(
+            return `${item.label} ${show(value('initial', item.key))}/${show(
               value('final', item.key),
             )} ${item.unit}`;
           })
@@ -367,10 +383,10 @@ export function writeContext(input: ContextInput): string {
   const best = bestSets(input.sets);
   if (best.length > 0) {
     lines.push(
-      `Melhor série de cada movimento: ${best
+      `Melhor série: ${best
         .map(
           (row) =>
-            `${row.name} ${row.value} ${row.unit}${row.load ? ` com +${row.load} kg` : ''} (${row.date})`,
+            `${row.name} ${row.value} ${row.unit}${row.load ? ` +${row.load} kg` : ''} (${day(row.date)})`,
         )
         .join('; ')}.`,
     );
@@ -379,12 +395,12 @@ export function writeContext(input: ContextInput): string {
   const done = input.sessions.filter((row) => row.status !== 'discarded');
   if (done.length > 0) {
     lines.push(
-      `Últimos treinos: ${done
+      `Últimos treinos (dia, esforço, sono; - é sem nota): ${done
         .map(
           (row) =>
-            `${row.local_date} ${row.status}${row.effort ? ` esforço ${row.effort}` : ''}${
-              row.sleep ? ` sono ${row.sleep}` : ''
-            }`,
+            `${day(row.local_date)}${
+              row.status === 'completed' ? '' : ` ${STATUSES[row.status] ?? row.status}`
+            } ${row.effort || '-'} ${row.sleep || '-'}`,
         )
         .join('; ')}.`,
     );
@@ -395,7 +411,7 @@ export function writeContext(input: ContextInput): string {
       `Problemas anotados: ${input.issues
         .map(
           (row) =>
-            `${row.local_date} ${row.type}${row.body_area ? ` em ${row.body_area}` : ''}${
+            `${day(row.local_date)} ${ISSUES[row.type] ?? row.type}${row.body_area ? ` em ${row.body_area}` : ''}${
               row.intensity ? ` intensidade ${row.intensity}` : ''
             }${row.text ? `: ${row.text}` : ''}`,
         )

@@ -41,7 +41,7 @@ export async function trainingContext(
   };
 
   const [profile, programs, sessions, issues] = await Promise.all([
-    db.from('profiles').select('display_name, height_cm, equipment').eq('id', userId).maybeSingle(),
+    db.from('profiles').select('height_cm, equipment').eq('id', userId).maybeSingle(),
     db
       .from('programs')
       .select(
