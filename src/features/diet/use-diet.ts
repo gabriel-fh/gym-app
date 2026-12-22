@@ -9,6 +9,7 @@ import { writesSince, type SyncOperation, type SyncTable } from '@/lib/sync-queu
 import { useWrites } from '@/lib/use-writes';
 
 import type { Food, MealPlan, ShoppingLog } from './model';
+import { USER_PHOTOS } from './photo-bucket';
 import type { Reminder } from './routine';
 import {
   DAY_SLOTS,
@@ -102,8 +103,6 @@ const hardDayRow = z
   }));
 
 const FOOD_BUCKET = 'food-media';
-/** Photos of mine, which no other account can read. */
-export const DISH_BUCKET = 'user-photos';
 
 /** How far back the marks are read: the month being summed and the one before it. */
 const LOGS_DAYS = 62;
@@ -196,7 +195,7 @@ async function fetchDiet(): Promise<Diet> {
           why: meal.why,
           recipe: read(recipeSchema, meal.recipe, []),
           time: meal.time.slice(0, 5),
-          imagePath: meal.image_path && `${DISH_BUCKET}:${meal.image_path}`,
+          imagePath: meal.image_path && `${USER_PHOTOS}:${meal.image_path}`,
           idea: read(ideaSchema.nullable(), meal.idea, null),
         })),
       shopping: shopping
