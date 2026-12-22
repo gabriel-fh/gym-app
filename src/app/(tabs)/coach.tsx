@@ -22,11 +22,15 @@ import {
   startNewThread,
   useCurrentThread,
 } from '@/features/coach/current-thread';
+import { questionsOf } from '@/features/coach/questions';
+import { Thinking } from '@/features/coach/thinking';
 import { ThreadsSheet } from '@/features/coach/threads-sheet';
 import { unstored, type Sent } from '@/features/coach/sent';
 import { useCoach, useCoachThreads } from '@/features/coach/use-coach';
 import { useDictation } from '@/features/coach/use-dictation';
 import { useReading } from '@/features/coach/use-reading';
+import { useProgress } from '@/features/progress/use-progress';
+import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { fontFamily, typeScale } from '@/theme/tokens';
@@ -144,6 +148,7 @@ export default function CoachScreen() {
     const entry: Sent = { question, sendId, threadId: asked, userId, answer: '' };
     const stored = messages;
 
+    haptics.send();
     setText('');
     setSent((current) => [
       // What is already stored here is dropped; the rest stays until it is.
@@ -162,20 +167,28 @@ export default function CoachScreen() {
     setFailure(null);
     setAsking(sendId);
 
+    let answered = false;
+
     try {
       await askCoach(
         question,
         { threadId: asked, sendId, newThread: isNewThread(asked) },
-        (chunk) =>
+        (chunk) => {
+          if (!answered) {
+            answered = true;
+            haptics.confirm();
+          }
           setSent((current) =>
             current.map((other) =>
               other.sendId === sendId ? { ...other, answer: other.answer + chunk } : other,
             ),
-          ),
+          );
+        },
       );
       retry.current = null;
       confirmThread(asked);
     } catch (error) {
+      haptics.fail();
       setFailure({
         text: error instanceof Error ? error.message : strings.coach.failed,
         threadId: asked,
@@ -280,6 +293,9 @@ export default function CoachScreen() {
   );
 
   const blank = messages.length === 0 && shown.length === 0;
+  // Only a new conversation needs the numbers the ready questions come from.
+  const progress = useProgress(blank ? userId : undefined).data;
+  const questions = progress?.phase ? questionsOf(progress) : [];
 
   const actions = (
     <View className="flex-row items-center gap-1">
@@ -321,7 +337,35 @@ export default function CoachScreen() {
       footer={field}
     >
       {blank ? (
-        <EmptyState title={strings.coach.empty} body={strings.coach.emptyHint} items={[]} />
+        <ScrollView
+          className="flex-1"
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 24, paddingBottom: 16 }}
+        >
+          <EmptyState title={strings.coach.empty} body={strings.coach.emptyHint} items={[]} />
+
+          {questions.length > 0 ? (
+            <View className="gap-2">
+              {questions.map((question) => (
+                // It goes to the field and not out, so it can be changed before it is sent.
+                <Pressable
+                  key={question}
+                  accessibilityRole="button"
+                  accessibilityHint={strings.coach.questionHint}
+                  disabled={dictation.listening}
+                  onPress={() => {
+                    haptics.select();
+                    setText(question);
+                  }}
+                  className="min-h-12 justify-center rounded-md bg-surface px-4 py-3 active:opacity-70"
+                >
+                  <Body>{question}</Body>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
       ) : (
         <ScrollView
           ref={scroller}
@@ -373,7 +417,7 @@ export default function CoachScreen() {
               ) : null}
             </View>
           ))}
-          {waiting && !waiting.answer ? <Caption>{strings.coach.thinking}</Caption> : null}
+          {waiting && !waiting.answer ? <Thinking /> : null}
         </ScrollView>
       )}
 
