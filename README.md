@@ -41,14 +41,15 @@ desenvolvimento.
 
 ## O que tem dentro
 
-| Tela       | O que faz                                                              |
-| ---------- | ---------------------------------------------------------------------- |
-| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme   |
-| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações   |
-| Progresso  | aderência, ritmo, escada da fase, peso, formato da fase e recordes     |
-| Coach      | conversa com streaming que lê o treino, com teto diário                |
-| Perfil     | conta, aparência, alarme e a tela de configurações completa            |
-| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório |
+| Tela       | O que faz                                                               |
+| ---------- | ----------------------------------------------------------------------- |
+| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme    |
+| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações    |
+| Dieta      | refeições do dia, semana, compras, receitas, lembretes e dia difícil    |
+| Progresso  | Corpo e força (treino e foto do mês), Energia e libido (hábitos e nota) |
+| Coach      | conversa com streaming que lê o treino, com teto diário                 |
+| Perfil     | conta, aparência, alarme e a tela de configurações completa             |
+| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório  |
 
 ## Edge Functions
 
@@ -56,16 +57,17 @@ desenvolvimento.
 | -------------- | ---------------------------------------------------------------------------- |
 | `coach-chat`   | conversa com streaming, contexto compacto e limite de 40 mensagens por dia   |
 | `phase-review` | lê o relatório da fase e devolve o veredito em saída estruturada             |
+| `meal-idea`    | outro preparo com os itens da refeição, com limite de 20 pedidos por dia     |
 | `coach-speak`  | transforma a resposta do coach em áudio pt-BR, com teto de caracteres no mês |
 
-As duas precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
-e o app diz na tela que o coach ainda não está ligado. Outros três secrets são opcionais:
+As três primeiras precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
+e o app diz na tela que o coach ainda não está ligado; na Dieta, a receita salva continua valendo. Outros três secrets são opcionais:
 `COACH_MODEL` e `REVIEW_MODEL` trocam o modelo sem deploy novo, e `AI_MONTHLY_BUDGET_USD`
 põe teto de gasto no mês, com padrão de 10 dólares.
 
 ```sh
 npx supabase secrets set ANTHROPIC_API_KEY=... --project-ref zhmkabeapfjiltvdaecj
-npx supabase functions deploy coach-chat phase-review --project-ref zhmkabeapfjiltvdaecj
+npx supabase functions deploy coach-chat phase-review meal-idea --project-ref zhmkabeapfjiltvdaecj
 ```
 
 ### Voz do coach

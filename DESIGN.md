@@ -342,6 +342,32 @@ clara e não em brasa: a brasa é do que foi feito, e a balança não é conquis
 forma que se lê não precisa ser interrogada, e um pan que captura o dedo no meio da
 tela prende a rolagem.
 
+### Dois focos
+
+A tela se divide em "Corpo e força" e "Energia e libido". O segundo mostra os hábitos
+marcados e a nota da semana lado a lado, e não tira conclusão de nenhum dos dois. Em
+branco é resposta válida: nada pede para ser preenchido.
+
+## Dieta
+
+**A próxima refeição é a única aberta.** As outras três são linhas com hora, nome e
+marca. Quem abre a aba está com fome, não procurando um painel.
+
+**Nenhum número julga.** Sem calorias, nota, sequência ou aviso de refeição esquecida.
+O gasto do mês é uma barra neutra contra o teto, sem alerta quando passa.
+
+**A foto é da comida.** Até existir a foto do prato, os alimentos da refeição aparecem
+lado a lado. Nenhum ícone ou ilustração entra no lugar.
+
+**A receita salva vem primeiro.** "Outra ideia" fica ao lado dela e nunca a substitui,
+então sem internet a tela continua inteira.
+
+**O dia difícil tira, não acrescenta.** A tela troca as refeições por três coisas simples
+e pelo CVV, sem cor de alerta. O dia vale como cumprido.
+
+**Nada promete efeito.** O texto diz que comer ajuda a evitar falta de nutrientes. Nunca
+diz que um alimento aumenta testosterona ou libido.
+
 ## Movimento
 
 Só quando explica uma mudança de estado, de 150 a 250 ms, e `ReduceMotion.System`

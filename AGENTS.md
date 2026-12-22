@@ -80,6 +80,9 @@ no registro. A seção de design do brief proíbe cada um por nome.
   não é descanso. Descanso é sugestão, nunca bloqueio. Tudo sai do histórico de registros,
   nunca de ponteiro salvo, para editar dia passado reordenar sozinho. Planilha chega no
   formato do `docs/program-contract.md`, nunca com `weekday`.
+- Dieta: refeição, item, compra, dia difícil e nota da semana passam pela mesma fila offline
+  do treino. A semana do cardápio vai de domingo a sábado. O dia difícil nunca escreve em
+  sessão nem em histórico de treino. Sem calorias, nota, sequência ou cobrança.
 - zod em toda fronteira: Supabase, Edge Function, saída da IA e leitura do MMKV.
 - Cor e tipografia vêm de `src/theme/tokens.ts`. `src/global.css` espelha os tokens e
   `src/theme/tokens.test.ts` falha se os dois divergirem.
