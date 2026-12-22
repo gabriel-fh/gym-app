@@ -19,7 +19,11 @@ const PLOT = 140;
 export function BarReps({ sessions }: { sessions: readonly BarSession[] }) {
   const colors = useThemeColors();
   const shown = sessions.slice(-MAX_COLUMNS);
-  const ceiling = Math.max(1, ...shown.map((session) => Math.max(session.reps, session.asked)));
+  // Headroom above the tallest of bar and prescription. Without it the mark of a day
+  // that met its prescription exactly sits on the top edge, where it reads as an
+  // underline of the number above it rather than as a line the bar reached.
+  const ceiling =
+    Math.max(1, ...shown.map((session) => Math.max(session.reps, session.asked))) * 1.12;
 
   return (
     <View className="gap-2">

@@ -56,6 +56,8 @@ function label(day: PhaseDay): string {
  * an open ring, because nothing about it is decided yet.
  */
 export function PhaseWeek({ days }: { days: readonly PhaseDay[] }) {
+  const colors = useThemeColors();
+
   return (
     <View className="flex-row justify-between">
       {days.map((day) => (
@@ -64,7 +66,13 @@ export function PhaseWeek({ days }: { days: readonly PhaseDay[] }) {
 
           <View
             accessibilityLabel={label(day)}
-            style={{ width: SIZE, height: SIZE }}
+            style={{
+              width: SIZE,
+              height: SIZE,
+              // The light theme's muted fill is a hair off its own ground, so the rest
+              // day needs an edge to read as a cell at all.
+              ...(day.state === 'rest' ? { borderWidth: 1, borderColor: colors.border } : null),
+            }}
             className={`items-center justify-center rounded-full ${
               day.state === 'done'
                 ? 'bg-text'
