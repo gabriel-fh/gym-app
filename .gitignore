@@ -67,3 +67,6 @@ certs/
 
 # Local output of npm run db:media:build -- --dry
 .media-preview/
+
+# Mocks HTML temporários das telas, só para aprovar design
+prints/
