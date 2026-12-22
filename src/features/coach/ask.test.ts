@@ -50,4 +50,32 @@ describe('streamReader', () => {
       failed: false,
     });
   });
+
+  it('reads who is answering before the words, split anywhere, and never shows it', () => {
+    const origin = { provider: 'Groq', model: 'gpt-oss-120b' };
+    const all = `\u001d${JSON.stringify(origin)}\u001dFaça 3 séries`;
+
+    for (let size = 1; size <= all.length; size += 1) {
+      const text: string[] = [];
+      const seen = jest.fn();
+      const reader = streamReader((chunk) => text.push(chunk), seen);
+      (all.match(new RegExp(`[^]{1,${size}}`, 'g')) ?? []).forEach(reader.push);
+      reader.end();
+
+      expect(text.join('')).toBe('Faça 3 séries');
+      expect(seen).toHaveBeenCalledTimes(1);
+      expect(seen).toHaveBeenCalledWith(origin);
+    }
+  });
+
+  it('says the limit is over only when that is the failure', () => {
+    const fail = (chunks: string[]) => {
+      const reader = streamReader(() => undefined);
+      chunks.forEach(reader.push);
+      return reader.end;
+    };
+
+    expect(fail(['\u001e{"error":"falhou","rea', 'son":"limit"}'])).toThrow(/limite grátis/);
+    expect(fail(['\u001e{"error":"falhou"}'])).toThrow('Não deu para falar com o coach.');
+  });
 });

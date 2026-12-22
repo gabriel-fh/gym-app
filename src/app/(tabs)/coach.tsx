@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, {
   ReduceMotion,
@@ -22,6 +22,7 @@ import {
   startNewThread,
   useCurrentThread,
 } from '@/features/coach/current-thread';
+import { lastOrigin, noticeOf } from '@/features/coach/origin';
 import { ThreadsSheet } from '@/features/coach/threads-sheet';
 import { unstored, type Sent } from '@/features/coach/sent';
 import { useCoach, useCoachThreads } from '@/features/coach/use-coach';
@@ -72,6 +73,11 @@ function Turn({ role, content, onRead, reading = false }: TurnProps) {
       <Body>{content}</Body>
     </View>
   );
+}
+
+/** Who took over the conversation, said once where it changed. */
+function Notice({ text }: { text: string | null }) {
+  return text ? <Caption accessibilityLiveRegion="polite">{text}</Caption> : null;
 }
 
 export default function CoachScreen() {
@@ -141,7 +147,7 @@ export default function CoachScreen() {
         : randomUUID();
     retry.current = { question, threadId: asked, sendId };
 
-    const entry: Sent = { question, sendId, threadId: asked, userId, answer: '' };
+    const entry: Sent = { question, sendId, threadId: asked, userId, answer: '', origin: null };
     const stored = messages;
 
     setText('');
@@ -171,6 +177,10 @@ export default function CoachScreen() {
             current.map((other) =>
               other.sendId === sendId ? { ...other, answer: other.answer + chunk } : other,
             ),
+          ),
+        (origin) =>
+          setSent((current) =>
+            current.map((other) => (other.sendId === sendId ? { ...other, origin } : other)),
           ),
       );
       retry.current = null;
@@ -350,18 +360,20 @@ export default function CoachScreen() {
             </Pressable>
           ) : null}
 
-          {messages.map((message) => (
-            <Turn
-              key={message.id}
-              role={message.role}
-              content={message.content}
-              onRead={
-                message.role === 'assistant'
-                  ? () => reading.toggle(message.id, message.content)
-                  : undefined
-              }
-              reading={reading.speaking === message.id}
-            />
+          {messages.map((message, index) => (
+            <Fragment key={message.id}>
+              <Notice text={noticeOf(lastOrigin(messages.slice(0, index)), message.origin)} />
+              <Turn
+                role={message.role}
+                content={message.content}
+                onRead={
+                  message.role === 'assistant'
+                    ? () => reading.toggle(message.id, message.content)
+                    : undefined
+                }
+                reading={reading.speaking === message.id}
+              />
+            </Fragment>
           ))}
 
           {/* Until the stored turns arrive; once they do, they are the ones shown. */}
@@ -369,7 +381,10 @@ export default function CoachScreen() {
             <View key={entry.sendId} className="gap-4">
               {left.question ? <Turn role="user" content={entry.question} /> : null}
               {left.answer && entry.answer ? (
-                <Turn role="assistant" content={entry.answer} />
+                <>
+                  <Notice text={noticeOf(lastOrigin(messages), entry.origin)} />
+                  <Turn role="assistant" content={entry.answer} />
+                </>
               ) : null}
             </View>
           ))}

@@ -2,6 +2,8 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
+import { readOrigin, type Origin } from './origin';
+
 export type CoachMessage = {
   id: string;
   role: 'user' | 'assistant';
@@ -9,6 +11,8 @@ export type CoachMessage = {
   at: string;
   /** On an answer, the question it answers. */
   replyTo: string | null;
+  /** On an answer, who gave it. Null on a question and on an answer from before this. */
+  origin: Origin | null;
 };
 
 export type CoachThread = {
@@ -43,7 +47,7 @@ export function useCoach(userId: string | undefined, threadId: string) {
     queryFn: async ({ pageParam }): Promise<CoachMessage[]> => {
       let read = supabase
         .from('coach_messages')
-        .select('id, role, content, created_at, reply_to')
+        .select('id, role, content, created_at, reply_to, ai')
         .eq('thread_id', threadId)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
@@ -66,6 +70,7 @@ export function useCoach(userId: string | undefined, threadId: string) {
         content: row.content,
         at: row.created_at,
         replyTo: row.reply_to,
+        origin: readOrigin(row.ai),
       }));
     },
     getNextPageParam: (last): Cursor | undefined => {

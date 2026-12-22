@@ -215,10 +215,12 @@ export type Database = {
       };
       coach_messages: {
         Row: {
+          ai: Json;
           attempt: string | null;
           content: string;
           created_at: string;
           id: string;
+          note: string | null;
           reply_to: string | null;
           role: Database['public']['Enums']['coach_role'];
           thread_id: string;
@@ -227,10 +229,12 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          ai?: Json;
           attempt?: string | null;
           content: string;
           created_at?: string;
           id: string;
+          note?: string | null;
           reply_to?: string | null;
           role: Database['public']['Enums']['coach_role'];
           thread_id: string;
@@ -238,10 +242,12 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          ai?: Json;
           attempt?: string | null;
           content?: string;
           created_at?: string;
           id?: string;
+          note?: string | null;
           reply_to?: string | null;
           role?: Database['public']['Enums']['coach_role'];
           thread_id?: string;
@@ -2028,15 +2034,22 @@ export type Database = {
               isSetofReturn: false;
             };
           };
-      coach_store_reply: {
-        Args: {
-          p_attempt: string;
-          p_content: string;
-          p_id: string;
-          p_question: string;
-        };
-        Returns: boolean;
-      };
+      coach_store_reply:
+        | {
+            Args: { p_attempt: string; p_content: string; p_id: string; p_question: string };
+            Returns: boolean;
+          }
+        | {
+            Args: {
+              p_ai: Json;
+              p_attempt: string;
+              p_content: string;
+              p_id: string;
+              p_note: string;
+              p_question: string;
+            };
+            Returns: boolean;
+          };
       coach_take_back: {
         Args: { p_attempt: string; p_question: string };
         Returns: boolean;
