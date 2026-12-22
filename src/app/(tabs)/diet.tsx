@@ -1,27 +1,83 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useNetInfo } from '@react-native-community/netinfo';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
+import { Segments } from '@/components/ui/segments';
 import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
-import { Caption, Muted } from '@/components/ui/typography';
+import { Body, Caption, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { DietShopping } from '@/features/diet/diet-shopping';
 import { DietToday } from '@/features/diet/diet-today';
+import { DietWeek } from '@/features/diet/diet-week';
 import { FoodSheet } from '@/features/diet/food-sheet';
-import { planOn, type Food, type Meal } from '@/features/diet/model';
+import { menuWeek, planOn, type Food, type Meal } from '@/features/diet/model';
 import { RecipeSheet } from '@/features/diet/recipe-sheet';
-import { trainingOn } from '@/features/diet/training';
+import { ShoppingNotice } from '@/features/diet/shopping-notice';
+import { trainingOn, type Training } from '@/features/diet/training';
 import { TrainingTile } from '@/features/diet/training-tile';
 import { useDiet } from '@/features/diet/use-diet';
-import { dayTitle } from '@/features/diet/words';
+import { dayTitle, weekTitle } from '@/features/diet/words';
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { usePlan } from '@/features/today/use-today';
+import { addDays } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
+
+type Part = 'today' | 'week' | 'shopping';
+
+const PARTS = [
+  { value: 'today', label: strings.diet.today },
+  { value: 'week', label: strings.diet.week },
+  { value: 'shopping', label: strings.diet.shopping },
+] as const;
+
+function WeekStep({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: 'chevron-left' | 'chevron-right';
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useThemeColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+    >
+      <MaterialCommunityIcons name={icon} size={26} color={colors.text} />
+    </Pressable>
+  );
+}
+
+/** A way into a screen of its own, at the end of the day. */
+function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useThemeColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className="min-h-14 flex-row items-center gap-3 active:opacity-60"
+    >
+      <Body className="flex-1">{label}</Body>
+      <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+    </Pressable>
+  );
+}
 
 export default function DietScreen() {
   const { session } = useSession();
@@ -29,6 +85,8 @@ export default function DietScreen() {
   const today = useLocalDate();
   const { diet, isLoading, refetch } = useDiet(userId);
   const training = usePlan(userId);
+  const [part, setPart] = useState<Part>('today');
+  const [weeksAhead, setWeeksAhead] = useState(0);
 
   const foodSheet = useRef<BottomSheetModal | null>(null);
   const recipeSheet = useRef<BottomSheetModal | null>(null);
@@ -36,9 +94,11 @@ export default function DietScreen() {
   const [recipe, setRecipe] = useState<Meal | null>(null);
 
   const plan = diet ? planOn(diet.phases, diet.plans, today) : null;
-  const trained = training.data
-    ? (trainingOn(training.data, [today], today).get(today) ?? null)
-    : null;
+  const week = menuWeek(addDays(today, weeksAhead * 7));
+  const trainings = training.data
+    ? trainingOn(training.data, [today, ...week], today)
+    : new Map<string, Training>();
+  const trained = trainings.get(today) ?? null;
 
   // The pictures go to disk while there is signal, so the kitchen without it still has them.
   const net = useNetInfo();
@@ -91,31 +151,78 @@ export default function DietScreen() {
     );
   }
 
+  const badge = trained ? (
+    <View className="flex-row items-center gap-3">
+      {trained.kind === 'rest' ? (
+        <Caption>{strings.diet.rest}</Caption>
+      ) : trained.done ? (
+        <Caption>{strings.diet.trained}</Caption>
+      ) : null}
+      <TrainingTile training={trained} today />
+    </View>
+  ) : null;
+
+  const steps = (
+    <View className="-mr-2.5 -mt-1.5 flex-row">
+      <WeekStep
+        icon="chevron-left"
+        label={strings.diet.previousWeek}
+        onPress={() => setWeeksAhead((now) => now - 1)}
+      />
+      <WeekStep
+        icon="chevron-right"
+        label={strings.diet.nextWeek}
+        onPress={() => setWeeksAhead((now) => now + 1)}
+      />
+    </View>
+  );
+
   return (
     <>
       <Screen
-        title={dayTitle(today)}
-        headerRight={
-          trained ? (
-            <View className="flex-row items-center gap-3">
-              {trained.kind === 'rest' ? (
-                <Caption>{strings.diet.rest}</Caption>
-              ) : trained.done ? (
-                <Caption>{strings.diet.trained}</Caption>
-              ) : null}
-              <TrainingTile training={trained} today />
-            </View>
-          ) : null
+        title={
+          part === 'today'
+            ? dayTitle(today)
+            : part === 'week'
+              ? weekTitle(week[0], week[6])
+              : strings.diet.shopping
         }
+        headerRight={part === 'today' ? badge : part === 'week' ? steps : null}
       >
-        <DietToday
-          userId={userId}
-          diet={diet}
-          plan={plan}
-          today={today}
-          onFood={openFood}
-          onRecipe={openRecipe}
-        />
+        <Segments options={PARTS} selected={part} onSelect={setPart} />
+
+        {part === 'today' ? (
+          <>
+            <ShoppingNotice
+              plan={plan}
+              logs={diet.shoppingLogs}
+              today={today}
+              onPress={() => setPart('shopping')}
+            />
+            <DietToday
+              userId={userId}
+              diet={diet}
+              plan={plan}
+              today={today}
+              onFood={openFood}
+              onRecipe={openRecipe}
+            />
+            <View className="rounded-lg bg-surface px-4">
+              <LinkRow label={strings.diet.rules} onPress={() => router.push('/diet/rules')} />
+            </View>
+          </>
+        ) : part === 'week' ? (
+          <DietWeek
+            key={week[0]}
+            dates={week}
+            today={today}
+            planFor={(date) => planOn(diet.phases, diet.plans, date)}
+            training={trainings}
+            onRecipe={openRecipe}
+          />
+        ) : (
+          <DietShopping userId={userId} plan={plan} logs={diet.shoppingLogs} today={today} />
+        )}
       </Screen>
 
       <FoodSheet ref={foodSheet} foods={foods} />

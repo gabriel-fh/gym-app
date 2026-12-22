@@ -10,7 +10,7 @@ import { MealCard, NextMealCard, type DayMeal } from './meal-card';
 import { mealsOn, nextMeal, type Food, type Meal, type MealPlan } from './model';
 import { markMeal } from './persist';
 import type { Diet } from './use-diet';
-import { dayTitle, fill } from './words';
+import { fill, shortDate } from './words';
 
 type Props = {
   userId: string;
@@ -34,7 +34,7 @@ export function DietToday({ userId, diet, plan, today, onFood, onRecipe }: Props
   if (meals.length === 0) {
     return (
       <Card>
-        <Body>{fill(strings.diet.beforeStart, dayTitle(plan.startDate))}</Body>
+        <Body>{fill(strings.diet.beforeStart, shortDate(plan.startDate))}</Body>
         {plan.notes ? <Caption>{plan.notes}</Caption> : null}
       </Card>
     );

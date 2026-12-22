@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
+import { plan } from './fixture';
 import {
   canHalve,
   isFirstWeek,
@@ -17,55 +15,9 @@ import {
   shoppingTotals,
   shoppingWeekOf,
   walkMinutes,
-  type MealPlan,
   type ShoppingLog,
 } from './model';
 import { MEAL_SLOTS } from './schema';
-
-const file = path.join(__dirname, '..', '..', '..', 'supabase', 'seed', 'diet', 'phase-1.json');
-const menu = JSON.parse(readFileSync(file, 'utf8'));
-
-/** The menu of Phase 1 as the app holds it, read from the file the seed sends. */
-const plan: MealPlan = {
-  id: 'plan',
-  programId: 'phase-1',
-  name: menu.name,
-  notes: menu.notes,
-  startDate: menu.start_date,
-  startSlot: menu.start_slot,
-  budget: menu.monthly_budget,
-  shoppingWeekday: menu.shopping_weekday,
-  cooked: menu.cooked_reference,
-  firstPurchase: {
-    ...menu.first_purchase,
-    items: menu.shopping.map((item: { name: string }) => ({ name: item.name, quantity: '1' })),
-  },
-  meals: [1, 2, 3, 4, 5, 6, 7].flatMap((weekday) =>
-    MEAL_SLOTS.map((slot) => {
-      const meal = menu.days[weekday][slot] ?? menu.every_day[slot];
-      return {
-        id: `${weekday}-${slot}`,
-        weekday,
-        slot,
-        title: meal.title,
-        items: [],
-        why: meal.why,
-        recipe: meal.recipe,
-        time: menu.times[slot],
-        imagePath: null,
-        idea: null,
-      };
-    }),
-  ),
-  shopping: menu.shopping.map(
-    (item: { name: string; quantity: string; estimated_price: number }) => ({
-      id: item.name,
-      name: item.name,
-      quantity: item.quantity,
-      estimate: item.estimated_price,
-    }),
-  ),
-};
 
 const log = (itemId: string, weekStart: string, change: Partial<ShoppingLog> = {}) => ({
   itemId,
