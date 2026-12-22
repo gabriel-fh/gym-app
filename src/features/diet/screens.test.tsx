@@ -49,6 +49,7 @@ const diet: Diet = {
   habits: [],
   habitLogs: [],
   hardDays: [],
+  checkins: [],
   readAt: 0,
 };
 

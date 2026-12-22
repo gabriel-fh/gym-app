@@ -3,7 +3,7 @@ import { enqueue, enqueueMany } from '@/lib/sync-queue';
 
 import type { ShoppingLog } from './model';
 import type { Reminder } from './routine';
-import type { HardDayLog } from './use-diet';
+import type { Checkin, HardDayLog } from './use-diet';
 
 /**
  * What is marked on the menu goes to the same queue a set does. Every row is written
@@ -55,5 +55,16 @@ export function writeHardDay(userId: string, day: HardDayLog): void {
     local_date: day.date,
     done: day.done,
     cancelled_at: day.cancelledAt,
+  });
+}
+
+export function writeCheckin(userId: string, week: Checkin): void {
+  enqueue('weekly_checkins', week.weekStart, {
+    user_id: userId,
+    week_start: week.weekStart,
+    energy: week.energy,
+    sleep: week.sleep,
+    mood: week.mood,
+    libido: week.libido,
   });
 }

@@ -8,8 +8,11 @@ import LineChart from '@/components/ui/reacticx/charts/line-chart';
 import { AnimatedProgressBar } from '@/components/ui/reacticx/organisms/progress';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
+import { Segments } from '@/components/ui/segments';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { BodyPhotos } from '@/features/focus/body-photos';
+import { EnergyFocus } from '@/features/focus/energy-focus';
 import { BarReps } from '@/features/progress/bar-reps';
 import { HeadroomList } from '@/features/progress/headroom-list';
 import { LadderBlocks } from '@/features/progress/ladder-blocks';
@@ -93,7 +96,8 @@ function Link({ title, hint, onPress }: { title: string; hint: string; onPress: 
   );
 }
 
-export default function ProgressScreen() {
+/** Workouts, reps and load, as they were before the screen was split in two. */
+function BodyFocus() {
   const { session } = useSession();
   const colors = useThemeColors();
   const progress = useProgress(session?.user.id);
@@ -104,18 +108,12 @@ export default function ProgressScreen() {
 
   if (!progress.isLoading && !data?.phase) {
     return (
-      <Screen title={strings.tabs.progress}>
-        <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} items={[]} />
-      </Screen>
+      <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} items={[]} />
     );
   }
 
   if (progress.isLoading && !data) {
-    return (
-      <Screen title={strings.tabs.progress}>
-        <ProgressSkeleton />
-      </Screen>
-    );
+    return <ProgressSkeleton />;
   }
 
   const standing = data?.standing ?? { asked: 0, done: 0, behind: 0 };
@@ -134,7 +132,7 @@ export default function ProgressScreen() {
         : strings.progress.missingMany.replace('%s', String(standing.behind));
 
   return (
-    <Screen title={strings.tabs.progress}>
+    <>
       <View className="gap-4">
         <View className="gap-0.5">
           <Headline>{status}</Headline>
@@ -283,6 +281,8 @@ export default function ProgressScreen() {
         </View>
       ) : null}
 
+      {session ? <BodyPhotos userId={session.user.id} /> : null}
+
       <View className="rounded-lg bg-surface px-4 py-1">
         <Link
           title={strings.progress.records}
@@ -295,6 +295,23 @@ export default function ProgressScreen() {
           onPress={() => router.push('/phases')}
         />
       </View>
+    </>
+  );
+}
+
+const FOCUSES = [
+  { value: 'body', label: strings.focus.body },
+  { value: 'energy', label: strings.focus.energy },
+] as const;
+
+export default function ProgressScreen() {
+  const { session } = useSession();
+  const [focus, setFocus] = useState<'body' | 'energy'>('body');
+
+  return (
+    <Screen title={strings.tabs.progress}>
+      <Segments options={FOCUSES} selected={focus} onSelect={setFocus} />
+      {focus === 'body' || !session ? <BodyFocus /> : <EnergyFocus userId={session.user.id} />}
     </Screen>
   );
 }

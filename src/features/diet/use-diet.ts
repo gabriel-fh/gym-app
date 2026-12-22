@@ -34,6 +34,15 @@ export type HabitLog = {
 
 export type HardDayLog = { date: LocalDate; done: SmallThing[]; cancelledAt: string | null };
 
+/** How a week felt, from 0 to 10. What was left blank is null. */
+export type Checkin = {
+  weekStart: LocalDate;
+  energy: number | null;
+  sleep: number | null;
+  mood: number | null;
+  libido: number | null;
+};
+
 export type MealLog = { mealId: string; date: LocalDate; done: boolean };
 
 /** Everything the Dieta tab reads, whole, so any day opens from the saved copy. */
@@ -47,6 +56,7 @@ export type Diet = {
   habits: Habit[];
   habitLogs: HabitLog[];
   hardDays: HardDayLog[];
+  checkins: Checkin[];
   /** When the read began, in milliseconds. Writes that landed later are not in it. */
   readAt: number;
 };
@@ -89,6 +99,18 @@ const habitLogRow = z
     count: row.count,
     version: row.version ?? null,
   }));
+
+const rating = z.number().nullable();
+
+const checkinRow = z
+  .object({
+    week_start: z.string(),
+    energy: rating,
+    sleep: rating,
+    mood: rating,
+    libido: rating,
+  })
+  .transform(({ week_start, ...row }): Checkin => ({ weekStart: week_start, ...row }));
 
 const hardDayRow = z
   .object({
@@ -136,6 +158,7 @@ async function fetchDiet(): Promise<Diet> {
     habits,
     habitLogs,
     hardDays,
+    checkins,
   ] = await Promise.all([
     supabase
       .from('programs')
@@ -168,6 +191,11 @@ async function fetchDiet(): Promise<Diet> {
       .from('hard_days')
       .select('local_date, done, cancelled_at')
       .gte('local_date', since)
+      .then(rows),
+    supabase
+      .from('weekly_checkins')
+      .select('week_start, energy, sleep, mood, libido')
+      .gte('week_start', since)
       .then(rows),
   ]);
 
@@ -228,6 +256,7 @@ async function fetchDiet(): Promise<Diet> {
     })),
     habitLogs: habitLogs.map((row) => habitLogRow.parse(row)),
     hardDays: hardDays.map((row) => hardDayRow.parse(row)),
+    checkins: checkins.map((row) => checkinRow.parse(row)),
     readAt,
   };
 }
@@ -278,6 +307,7 @@ export function liveDiet(diet: Diet, writes: readonly SyncOperation[]): Diet {
     ),
     reminders: lay(diet.reminders, writes, 'meal_reminders', reminderRow, (row) => row.slot),
     hardDays: lay(diet.hardDays, writes, 'hard_days', hardDayRow, (row) => row.date),
+    checkins: lay(diet.checkins, writes, 'weekly_checkins', checkinRow, (row) => row.weekStart),
     // What the phone writes carries no version, so the one that was read stays with it.
     habitLogs: lay(
       diet.habitLogs,
