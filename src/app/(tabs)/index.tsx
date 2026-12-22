@@ -3,7 +3,7 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
@@ -13,21 +13,18 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
+import { HabitsToday } from '@/features/calendar/habits-today';
 import { weeksWord } from '@/features/phase/label';
 import { skipWorkout } from '@/features/phase/skip';
 import { useProposed } from '@/features/phase/use-proposed';
-import {
-  loadSessionDraft,
-  prefetchPrescriptions,
-  PrescriptionUnavailableError,
-} from '@/features/session/load-workout';
-import { useSessionStore } from '@/features/session/store';
-import { parseSettings } from '@/features/settings/settings';
+import { prefetchHistory } from '@/features/progress/use-history';
+import { prefetchPrescriptions } from '@/features/session/load-workout';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { ExerciseRow } from '@/features/today/exercise-row';
 import { TodaySkeleton } from '@/features/today/today-skeleton';
+import { useStartWorkout } from '@/features/today/use-start-workout';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
 import { addDays, daysBetween, fromLocalDate } from '@/lib/local-date';
@@ -147,22 +144,18 @@ function whenNext(date: string, today: string): string {
 }
 
 export default function TodayScreen() {
-  const { session, profile } = useSession();
+  const { session } = useSession();
 
   useNotificationPrompt();
 
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
   const proposed = useProposed(session?.user.id);
-  const draft = useSessionStore((state) => state.draft);
-  const startSession = useSessionStore((state) => state.start);
-  const sessionReady = useSessionStore((state) => state.ready);
-  const finishSession = useSessionStore((state) => state.finish);
-  const [starting, setStarting] = useState(false);
   // A skip waits in the phone's queue, which the plan is read with on every render.
   const [, refresh] = useReducer((count: number) => count + 1, 0);
 
   const data = today.data;
+  const { begin, open, busy } = useStartWorkout(data);
   const workout = data?.item?.workout ?? null;
   const net = useNetInfo();
   const offline = net.isConnected === false || net.isInternetReachable === false;
@@ -174,6 +167,7 @@ export default function TodayScreen() {
   useEffect(() => {
     if (userId && weekIds && !offline) {
       prefetchPrescriptions(userId, weekIds.split(','));
+      prefetchHistory(userId);
     }
   }, [userId, weekIds, offline]);
 
@@ -214,10 +208,6 @@ export default function TodayScreen() {
   const untilStart =
     data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
 
-  // A draft from an earlier day is not today's workout: it has to be settled first.
-  const open = draft && data ? draft.localDate === data.localDate : false;
-  const stale = draft && data ? draft.localDate !== data.localDate : false;
-
   const skip = () => {
     const occurrence = workout?.occurrence;
     if (!session || !data?.program || !workout || !occurrence) {
@@ -248,71 +238,6 @@ export default function TodayScreen() {
   // The day's card already shows this one, so the strip under it only holds the others.
   const featured = workout?.id ?? (data?.inPhase ? data.next?.workout.id : undefined);
   const others = data?.weekWorkouts.filter((entry) => entry.id !== featured) ?? [];
-
-  const begin = async () => {
-    // Until the account is confirmed, the workout saved on the phone is not loaded yet.
-    if (!session || !data?.program || !workout || !sessionReady) {
-      return;
-    }
-
-    if (stale && draft) {
-      Alert.alert(strings.today.staleTitle, strings.today.staleBody, [
-        { text: strings.common.cancel, style: 'cancel' },
-        {
-          text: strings.today.stalePartial,
-          onPress: () =>
-            void finishSession('partial', {
-              effort: null,
-              energy: null,
-              sleep: null,
-              notes: null,
-            }),
-        },
-        {
-          text: strings.today.staleDiscard,
-          style: 'destructive',
-          onPress: () => void useSessionStore.getState().discard(),
-        },
-      ]);
-      return;
-    }
-
-    if (open) {
-      router.push('/session');
-      return;
-    }
-
-    setStarting(true);
-
-    try {
-      const next = await loadSessionDraft({
-        userId: session.user.id,
-        programId: data.program.id,
-        programWorkoutId: workout.id,
-        workoutCode: workout.code,
-        workoutName: workout.name,
-        localDate: data.localDate,
-        weekNumber: workout.occurrence.weekNumber ?? data.weekNumber,
-        occurrenceDate: null,
-      });
-
-      // Refused when a workout turned up while this one was being built: that one is
-      // resumed instead, and nothing is written over it.
-      startSession(next, parseSettings(profile?.settings).restSound);
-      if (useSessionStore.getState().draft) {
-        router.push('/session');
-      }
-    } catch (error) {
-      Alert.alert(
-        strings.errors.title,
-        error instanceof PrescriptionUnavailableError
-          ? strings.today.startOffline
-          : strings.errors.unexpected,
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
 
   const date = data ? fromLocalDate(data.localDate) : null;
   const weekday = date ? format(date, 'EEEE', { locale: ptBR }) : '';
@@ -437,9 +362,24 @@ export default function TodayScreen() {
                     ))}
 
                     {workout.exercises.length > 3 ? (
-                      <Caption className="pl-[62px]">
-                        {strings.today.more.replace('%s', String(workout.exercises.length - 3))}
-                      </Caption>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={strings.today.openWorkout.replace(
+                          '%s',
+                          `${workout.code}, ${workout.name}`,
+                        )}
+                        onPress={() => openWorkout(workout.id, workout.occurrence.date)}
+                        className="min-h-11 flex-row items-center justify-between pl-[62px] active:opacity-70"
+                      >
+                        <Caption className="font-medium">
+                          {strings.today.seeAll.replace('%s', String(workout.exercises.length))}
+                        </Caption>
+                        <MaterialCommunityIcons
+                          name="chevron-right"
+                          size={20}
+                          color={colors.textMuted}
+                        />
+                      </Pressable>
                     ) : null}
                   </View>
 
@@ -447,8 +387,10 @@ export default function TodayScreen() {
                     <Button
                       label={open ? strings.today.resume : strings.today.start}
                       icon="play"
-                      loading={starting || !sessionReady}
-                      onPress={() => void begin()}
+                      loading={busy}
+                      onPress={() =>
+                        void begin(workout, workout.occurrence.weekNumber ?? data.weekNumber)
+                      }
                     />
                     {open ? null : (
                       <Button
@@ -541,6 +483,8 @@ export default function TodayScreen() {
               )}
             </Card>
           </View>
+
+          {userId ? <HabitsToday userId={userId} today={data.localDate} /> : null}
 
           {others.length > 0 ? (
             <View className="gap-3">

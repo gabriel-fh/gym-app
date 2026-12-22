@@ -22,7 +22,15 @@ import {
 } from './schema';
 
 /** A habit of a phase, kept with the menu so the routine of the day opens without signal. */
-export type Habit = { id: string; programId: string; name: string; times: number };
+export type Habit = {
+  id: string;
+  programId: string;
+  name: string;
+  times: number;
+  /** Absent, with the minutes, from a menu saved before the Treino tab showed habits. */
+  min?: number;
+  minutes?: number | null;
+};
 
 export type HabitLog = {
   habitId: string;
@@ -182,7 +190,7 @@ async function fetchDiet(): Promise<Diet> {
     supabase.from('meal_reminders').select('slot, time, enabled').then(rows),
     supabase
       .from('habits')
-      .select('id, program_id, name, times_per_day_max')
+      .select('id, program_id, name, times_per_day_min, times_per_day_max, minutes')
       .order('position')
       .then(rows),
     // Every column, so the version comes along when the server has one.
@@ -253,6 +261,8 @@ async function fetchDiet(): Promise<Diet> {
       programId: row.program_id,
       name: row.name,
       times: row.times_per_day_max,
+      min: row.times_per_day_min,
+      minutes: row.minutes,
     })),
     habitLogs: habitLogs.map((row) => habitLogRow.parse(row)),
     hardDays: hardDays.map((row) => hardDayRow.parse(row)),
