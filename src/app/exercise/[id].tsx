@@ -37,6 +37,7 @@ import { RestRow } from '@/features/session/rest-row';
 import { SetSheet } from '@/features/session/set-sheet';
 import { useSessionStore } from '@/features/session/store';
 import { REST_EXTEND_SECONDS } from '@/lib/notifications';
+import { writeDecimal } from '@/lib/decimal';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -397,11 +398,11 @@ export default function ExerciseScreen() {
         />
       ) : null}
 
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.6 }]} />
 
       <View style={{ paddingTop: insets.top }} className="flex-1 flex-row items-center gap-3 px-5">
         {back}
-        <Body numberOfLines={1} className="text-on-ink flex-1 font-medium">
+        <Body numberOfLines={1} className="flex-1 font-medium text-on-accent">
           {exercise.name}
         </Body>
       </View>
@@ -517,17 +518,15 @@ export default function ExerciseScreen() {
                     <Body className="flex-1" style={{ fontVariant: ['tabular-nums'] }}>
                       {`${set.reps ?? set.seconds ?? 0} ${set.reps !== null ? strings.session.reps : strings.session.seconds}`}
                       {set.side
-                        ? ` · ${set.side === 'left' ? strings.session.left : strings.session.right}`
+                        ? `, ${(set.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
                         : ''}
-                      {set.addedLoadKg ? ` · ${set.addedLoadKg} kg` : ''}
-                      {set.rir !== null ? ` · ${strings.session.rirShort} ${set.rir}` : ''}
+                      {set.addedLoadKg ? `, ${writeDecimal(set.addedLoadKg)} kg` : ''}
+                      {set.rir !== null ? `, ${strings.session.rirShort} ${set.rir}` : ''}
                     </Body>
 
                     {/* A set left unrated says so on its own line, which is also where
                         it gets rated later. */}
-                    {set.rir === null ? (
-                      <Caption>{strings.session.rirMissing}</Caption>
-                    ) : null}
+                    {set.rir === null ? <Caption>{strings.session.rirMissing}</Caption> : null}
 
                     <Caption style={{ fontVariant: ['tabular-nums'] }}>
                       {new Date(set.completedAt).toLocaleTimeString('pt-BR', {
@@ -696,9 +695,9 @@ export default function ExerciseScreen() {
               <Caption className="text-center">
                 {setLabel}
                 {exercise.perSide
-                  ? ` · ${upcoming.side === 'left' ? strings.session.left : strings.session.right}`
+                  ? `, ${(upcoming.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
                   : ''}
-                {` · ${strings.session.target.toLowerCase()} ${describeTarget(exercise)}`}
+                {`: ${describeTarget(exercise)}`}
               </Caption>
             )}
 

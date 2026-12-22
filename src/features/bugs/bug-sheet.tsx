@@ -15,7 +15,7 @@ import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius, typeScale } from '@/theme/tokens';
+import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
 import { clearBugDraft, readBugDraft, saveBugNote, useBugSheet, writeBugDraft } from './draft';
 import { flushBugs } from './flush';
@@ -97,6 +97,7 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
             borderRadius: radius.sm,
             backgroundColor: colors.surfaceMuted,
             color: colors.text,
+            fontFamily: fontFamily.regular,
             fontSize: typeScale.body.size,
             textAlignVertical: 'top',
           }}

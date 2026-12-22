@@ -4,7 +4,7 @@ import { Skeleton, SkeletonRow, SkeletonScreen } from '@/components/ui/skeleton'
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-/** Hoje while the plan loads: the week strip, the week's workouts and today's card. */
+/** Hoje while the plan loads: the week strip, today's card and the other workouts. */
 export function TodaySkeleton() {
   return (
     <SkeletonScreen>
@@ -24,14 +24,6 @@ export function TodaySkeleton() {
       </View>
 
       <View className="gap-3">
-        <Skeleton width={130} height={14} />
-        <View className="flex-row gap-3 overflow-hidden">
-          <Skeleton width={208} height={122} radius={20} />
-          <Skeleton width={208} height={122} radius={20} />
-        </View>
-      </View>
-
-      <View className="gap-3">
         <Skeleton width={110} height={14} />
         <View className="gap-4 rounded-lg bg-surface p-4">
           <View className="flex-row items-center gap-4">
@@ -45,6 +37,14 @@ export function TodaySkeleton() {
           <SkeletonRow />
           <SkeletonRow />
           <Skeleton height={52} radius={14} tone="muted" />
+        </View>
+      </View>
+
+      <View className="gap-3">
+        <Skeleton width={130} height={14} />
+        <View className="flex-row gap-3 overflow-hidden">
+          <Skeleton width={208} height={122} radius={20} />
+          <Skeleton width={208} height={122} radius={20} />
         </View>
       </View>
     </SkeletonScreen>

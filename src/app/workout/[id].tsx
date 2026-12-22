@@ -38,7 +38,7 @@ export default function WorkoutPreviewScreen() {
     `${workout.exerciseCount} ${strings.today.exercises}`,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   return (
     <Screen

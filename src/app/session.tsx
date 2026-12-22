@@ -112,7 +112,7 @@ export default function SessionScreen() {
       : null;
   const complete = isSessionComplete(draft);
   // Read when the sheet opens, not on every render: the clock is not a pure value.
-  const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} · ${formatMinutes(minutes)}`;
+  const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} em ${formatMinutes(minutes)}`;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>

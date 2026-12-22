@@ -59,7 +59,7 @@ export function HardDay({ userId, day, today, moved }: Props) {
               index > 0 ? 'border-t border-border' : ''
             }`}
           >
-            <Body className="flex-1 text-lg">{strings.diet.hard.things[thing]}</Body>
+            <Body className="flex-1">{strings.diet.hard.things[thing]}</Body>
             <Tick
               checked={day.done.includes(thing)}
               label={strings.diet.hard.things[thing]}

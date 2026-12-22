@@ -3,8 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
-import { Caption, Headline, Label } from '@/components/ui/typography';
+import { Caption, Headline } from '@/components/ui/typography';
 import { DietSheet } from '@/features/diet/diet-sheet';
 import {
   readBodyPhotos,
@@ -61,14 +62,12 @@ export function BodyPhotos({ userId }: { userId: string }) {
 
   return (
     <View className="gap-4 rounded-lg bg-surface p-4">
-      <View className="gap-0.5">
-        <Label>{strings.focus.monthPhoto}</Label>
-        <Caption>
-          {photos.isError && !photos.data
-            ? strings.focus.photosFailed
-            : strings.focus.monthPhotoHint}
-        </Caption>
-      </View>
+      <BlockHeader
+        title={strings.focus.monthPhoto}
+        hint={
+          photos.isError && !photos.data ? strings.focus.photosFailed : strings.focus.monthPhotoHint
+        }
+      />
 
       {photos.data && photos.data.length > 0 ? (
         <ScrollView

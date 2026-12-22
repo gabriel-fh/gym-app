@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
 import { Steps } from '@/components/ui/steps';
 import { Caption, Muted } from '@/components/ui/typography';
@@ -59,7 +58,6 @@ export default function NotificationsScreen() {
       }
     >
       <View className="gap-6">
-        <IconBadge name="bell-ring-outline" size={64} />
         <Muted>{strings.onboarding.notificationBody}</Muted>
 
         {denied ? (

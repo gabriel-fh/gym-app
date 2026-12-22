@@ -43,7 +43,7 @@ function Mark({ day }: { day: MonthDay }) {
         className={`items-center justify-center ${BLOCK[day.outcome]}`}
       >
         <Text
-          style={{ fontSize: 11, letterSpacing: -0.2 }}
+          style={{ fontSize: typeScale.caption.size, letterSpacing: typeScale.caption.tracking }}
           className={`font-bold ${LETTER[day.outcome]}`}
         >
           {day.code}

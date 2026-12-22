@@ -37,11 +37,7 @@ export default function SignInScreen() {
   });
 
   return (
-    <Screen
-      title={strings.auth.signInTitle}
-      subtitle={strings.auth.signInSubtitle}
-      above={<BrandLockup name={strings.app.name} />}
-    >
+    <Screen title={strings.auth.signInTitle} above={<BrandLockup name={strings.app.name} />}>
       <View className="gap-5">
         <Controller
           control={form.control}

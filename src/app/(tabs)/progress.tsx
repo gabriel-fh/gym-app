@@ -6,10 +6,11 @@ import { Pressable, Text, View } from 'react-native';
 
 import LineChart from '@/components/ui/reacticx/charts/line-chart';
 import { AnimatedProgressBar } from '@/components/ui/reacticx/organisms/progress';
+import { BlockHeader } from '@/components/ui/block-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Segments } from '@/components/ui/segments';
-import { Body, Caption, Headline, Label } from '@/components/ui/typography';
+import { Body, Caption, Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { BodyPhotos } from '@/features/focus/body-photos';
 import { EnergyFocus } from '@/features/focus/energy-focus';
@@ -20,6 +21,7 @@ import { PhaseWeek } from '@/features/progress/phase-week';
 import { ProgressSkeleton } from '@/features/progress/progress-skeleton';
 import { shortLabels } from '@/features/progress/model';
 import { useProgress } from '@/features/progress/use-progress';
+import { writeDecimal } from '@/lib/decimal';
 import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -171,20 +173,21 @@ function BodyFocus() {
 
       {ladder ? (
         <View className="gap-3 rounded-lg bg-surface p-4">
-          <View className="gap-0.5">
-            <Label>{ladderName(ladder.itemKey, ladder.label)}</Label>
-            <Caption numberOfLines={2}>
-              {`${(ladder.fromTest ? strings.progress.ladderFromTest : strings.progress.ladderBest)
-                .replace('%s', String(ladder.current))
-                .replace('%s', UNIT[ladder.unit])}${
-                ladder.next === null
-                  ? ` ${strings.progress.ladderDone}`
-                  : ` ${strings.progress.ladderStep
-                      .replace('%s', String(ladder.next - ladder.current))
-                      .replace('%s', String(ladder.next))}`
-              }`}
-            </Caption>
-          </View>
+          <BlockHeader
+            title={ladderName(ladder.itemKey, ladder.label)}
+            hint={`${(ladder.fromTest
+              ? strings.progress.ladderFromTest
+              : strings.progress.ladderBest
+            )
+              .replace('%s', String(ladder.current))
+              .replace('%s', UNIT[ladder.unit])}${
+              ladder.next === null
+                ? ` ${strings.progress.ladderDone}`
+                : ` ${strings.progress.ladderStep
+                    .replace('%s', String(ladder.next - ladder.current))
+                    .replace('%s', String(ladder.next))}`
+            }`}
+          />
 
           <LadderBlocks
             total={ladder.next ?? ladder.rungs[ladder.rungs.length - 1]}
@@ -204,23 +207,21 @@ function BodyFocus() {
       ) : null}
 
       <View className="gap-3 rounded-lg bg-surface p-4">
-        <View className="gap-0.5">
-          <Label>{strings.progress.barReps}</Label>
-          <Caption numberOfLines={2}>
-            {bars.length > 0 ? strings.progress.barRepsHint : strings.progress.barRepsEmpty}
-          </Caption>
-        </View>
+        <BlockHeader
+          title={strings.progress.barReps}
+          hint={bars.length > 0 ? strings.progress.barRepsHint : strings.progress.barRepsEmpty}
+        />
 
         {bars.length > 0 ? <BarReps sessions={bars} /> : null}
       </View>
 
       <View className="gap-3">
-        <View className="gap-0.5">
-          <Label>{strings.progress.headroom}</Label>
-          <Caption numberOfLines={2}>
-            {headroom.length > 0 ? strings.progress.headroomHint : strings.progress.headroomEmpty}
-          </Caption>
-        </View>
+        <BlockHeader
+          title={strings.progress.headroom}
+          hint={
+            headroom.length > 0 ? strings.progress.headroomHint : strings.progress.headroomEmpty
+          }
+        />
 
         {headroom.length > 0 ? (
           <HeadroomList workouts={headroom} selected={workout} onSelect={setWorkout} />
@@ -229,23 +230,20 @@ function BodyFocus() {
 
       {weights.length > 0 ? (
         <View className="gap-3 rounded-lg bg-surface p-4">
-          <View className="gap-0.5">
-            <Label>{strings.progress.weight}</Label>
-            <Caption>
-              {weights.length < 2
+          <BlockHeader
+            title={strings.progress.weight}
+            hint={
+              weights.length < 2
                 ? strings.progress.weightNeedTwo
                 : strings.progress.weightHint
-                    .replace('%s', String(weights[weights.length - 1].value))
-                    .replace(
-                      '%s',
-                      format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'),
-                    )}
-            </Caption>
-          </View>
+                    .replace('%s', writeDecimal(weights[weights.length - 1].value))
+                    .replace('%s', format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'))
+            }
+          />
 
           {weights.length === 1 ? (
             <Reading
-              value={String(weights[0].value)}
+              value={writeDecimal(weights[0].value)}
               unit={strings.calendar.weightUnit}
               at={format(fromLocalDate(weights[0].date), 'dd/MM')}
             />
@@ -271,7 +269,7 @@ function BodyFocus() {
               />
               <LineChart.Tooltip
                 format={(point) =>
-                  `${point.y} ${strings.calendar.weightUnit} · ${
+                  `${writeDecimal(point.y)} ${strings.calendar.weightUnit} em ${
                     weights[point.x] ? format(fromLocalDate(weights[point.x].date), 'dd/MM') : ''
                   }`
                 }

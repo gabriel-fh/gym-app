@@ -1,9 +1,11 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
+import { writeDecimal } from '@/lib/decimal';
 import { useThemeColors } from '@/theme';
 import { minTouchTarget, typeScale } from '@/theme/tokens';
+
+import { StepButton } from './step-button';
 
 type Props = {
   value: number;
@@ -30,11 +32,6 @@ type Props = {
   decimals?: boolean;
 };
 
-/** "2,5" and "30", as the number is written here. */
-function write(value: number): string {
-  return String(Math.round(value * 100) / 100).replace('.', ',');
-}
-
 /** Reads what was typed, in either separator, and keeps it inside the bounds. */
 function read(text: string, min: number, max: number, decimals: boolean): number | null {
   const cleaned = text.replace(',', '.').replace(/[^0-9.]/g, '');
@@ -52,41 +49,6 @@ function read(text: string, min: number, max: number, decimals: boolean): number
   return Math.min(
     max,
     Math.max(min, decimals ? Math.round(parsed * 100) / 100 : Math.round(parsed)),
-  );
-}
-
-function Step({
-  icon,
-  onPress,
-  disabled,
-  label,
-  box,
-}: {
-  icon: 'minus' | 'plus';
-  onPress: () => void;
-  disabled: boolean;
-  label: string;
-  box: number;
-}) {
-  const colors = useThemeColors();
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ width: box, height: box }}
-      className={`items-center justify-center rounded-md ${
-        disabled ? 'bg-background' : 'bg-surface-muted active:opacity-70'
-      }`}
-    >
-      <MaterialCommunityIcons
-        name={icon}
-        size={Math.round(box * 0.46)}
-        color={disabled ? colors.textMuted : colors.text}
-      />
-    </Pressable>
   );
 }
 
@@ -127,7 +89,7 @@ export function ValueStepper({
 
   return (
     <View accessibilityLabel={label} className="flex-row items-center justify-between gap-4">
-      <Step
+      <StepButton
         icon="minus"
         box={box}
         label={`Diminuir ${label}`}
@@ -139,7 +101,7 @@ export function ValueStepper({
         {typeable ? (
           <TextInput
             accessibilityLabel={label}
-            value={typed ?? write(value)}
+            value={typed ?? writeDecimal(value)}
             onChangeText={setTyped}
             onBlur={commit}
             onSubmitEditing={commit}
@@ -169,7 +131,7 @@ export function ValueStepper({
             }}
             className="font-bold text-text"
           >
-            {write(value)}
+            {writeDecimal(value)}
           </Text>
         )}
         {unit ? (
@@ -182,7 +144,7 @@ export function ValueStepper({
         ) : null}
       </View>
 
-      <Step
+      <StepButton
         icon="plus"
         box={box}
         label={`Aumentar ${label}`}

@@ -9,7 +9,7 @@ const workout = (id: string, code: string) => ({
   name: `Treino ${code}`,
   focus: [],
   estimatedMinutes: 50,
-  exercises: [{ id: `${id}-1`, name: 'Barra', imageUrl: null, prescription: '5 séries · 3 reps' }],
+  exercises: [{ id: `${id}-1`, name: 'Barra', imageUrl: null, prescription: '5 séries de 3 reps' }],
 });
 
 const plan: TodayPlan = {
@@ -164,15 +164,15 @@ describe('buildToday', () => {
     };
 
     expect(workoutOn(weekly, 'a', '2026-11-30')?.exercises[0]?.prescription).toBe(
-      '4 séries · 5 reps',
+      '4 séries de 5 reps',
     );
     expect(workoutOn(weekly, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
-      '2 séries · 5 reps',
+      '2 séries de 5 reps',
     );
 
     // A day in week 3 asks for A with the numbers that week changed.
     const week3 = buildToday(weekly, '2026-12-07');
-    expect(week3.item?.workout?.exercises[0]?.prescription).toBe('2 séries · 5 reps');
+    expect(week3.item?.workout?.exercises[0]?.prescription).toBe('2 séries de 5 reps');
     expect(week3.weekWorkouts.find((entry) => entry.id === 'a')?.upcoming).toBe('2026-12-07');
   });
 
@@ -239,7 +239,7 @@ describe('buildToday', () => {
 
   it('keeps the written prescription of a plan saved before targets were kept', () => {
     expect(workoutOn(plan, 'a', '2026-12-07')?.exercises[0]?.prescription).toBe(
-      '5 séries · 3 reps',
+      '5 séries de 3 reps',
     );
   });
 
@@ -287,7 +287,7 @@ describe('buildToday', () => {
       const tuesday = buildToday(queued, '2026-12-01');
 
       expect(tuesday.weekWorkouts.map((row) => row.code)).toEqual(['B', 'A']);
-      expect(tuesday.weekWorkouts[0].startsToday).toBe(true);
+      expect(tuesday.weekWorkouts[0].upcoming).toBe('2026-12-01');
     });
 
     it('sends the workout just marked to the back of the strip', () => {
@@ -303,9 +303,9 @@ describe('buildToday', () => {
         '2026-12-01',
       );
 
-      // B went in today, so A leads and nothing starts here any more.
+      // B went in today, so A leads and nothing is asked of today any more.
       expect(trainedToday.weekWorkouts.map((row) => row.code)).toEqual(['A', 'B']);
-      expect(trainedToday.weekWorkouts.every((row) => !row.startsToday)).toBe(true);
+      expect(trainedToday.weekWorkouts.every((row) => row.upcoming !== '2026-12-01')).toBe(true);
     });
 
     it('lists the days the reminders ring on, today left out once trained', () => {

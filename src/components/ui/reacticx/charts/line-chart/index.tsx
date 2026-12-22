@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Canvas, Circle, Group, LinearGradient, Path, vec } from '@shopify/react-native-skia';
 import { scheduleOnRN } from 'react-native-worklets';
+import { fontFamily, typeScale } from '@/theme/tokens';
 import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
   buildAreaPath,
@@ -611,9 +612,8 @@ const styles = StyleSheet.create({
   },
   tooltipText: {
     color: '#FAFAFA',
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    fontFamily: fontFamily.semibold,
+    fontSize: typeScale.caption.size,
   },
 });
 

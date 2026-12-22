@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import RangeSlider from '@/components/ui/reacticx/molecules/range-slider';
+import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
@@ -41,7 +42,7 @@ export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }:
 
   return (
     <View className="gap-2.5">
-      <View className="flex-row items-baseline justify-between gap-3">
+      <View className="min-h-7 flex-row items-baseline justify-between gap-3">
         <Label>{label}</Label>
 
         {answered ? (
@@ -58,7 +59,9 @@ export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }:
             </Text>
             <Caption>{words[step - 1]}</Caption>
           </View>
-        ) : null}
+        ) : (
+          <Caption>{strings.common.unanswered}</Caption>
+        )}
       </View>
 
       <RangeSlider
@@ -74,7 +77,8 @@ export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }:
         // third of the sheet in it and leaves a stray sliver when nothing is answered.
         trackColor={colors.surfaceMuted}
         fillColor={colors.border}
-        thumbColor={colors.accentFill}
+        // Unanswered it goes grey: in ember it reads as a zero already given.
+        thumbColor={answered ? colors.accentFill : colors.textMuted}
         tickColor={colors.textMuted}
       />
     </View>

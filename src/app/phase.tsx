@@ -5,10 +5,11 @@ import { useState } from 'react';
 import { Alert, TextInput, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
+import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Label } from '@/components/ui/typography';
+import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { ClosingError, closePhase } from '@/features/phase/closing';
 import { weeksWord } from '@/features/phase/label';
@@ -24,9 +25,10 @@ import { recordError } from '@/lib/error-reporting';
 import { addDays, daysBetween, fromLocalDate, localDateToday } from '@/lib/local-date';
 import { PhaseSkeleton } from '@/features/phase/phase-skeleton';
 import { supabase } from '@/lib/supabase';
+import { writeDecimal } from '@/lib/decimal';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius, typeScale } from '@/theme/tokens';
+import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
 /** One week of the phase: what it asks, and whether it is the week being lived. */
 function WeekRow({
@@ -101,10 +103,7 @@ function Diary({ programId }: { programId: string }) {
 
   return (
     <View className="gap-3 rounded-lg bg-surface p-4">
-      <View className="gap-0.5">
-        <Label>{strings.phase.diary}</Label>
-        <Caption>{strings.phase.diaryHint}</Caption>
-      </View>
+      <BlockHeader title={strings.phase.diary} hint={strings.phase.diaryHint} />
 
       <TextInput
         value={text}
@@ -119,6 +118,7 @@ function Diary({ programId }: { programId: string }) {
           borderRadius: radius.sm,
           backgroundColor: colors.surfaceMuted,
           color: colors.text,
+          fontFamily: fontFamily.regular,
           fontSize: typeScale.body.size,
         }}
       />
@@ -167,15 +167,13 @@ function Report({ report }: { report: PhaseReport }) {
 
   return (
     <View className="gap-2 rounded-lg bg-surface p-4">
-      <View className="gap-0.5">
-        <Label>{strings.phase.report}</Label>
-        <Caption>
-          {strings.phase.reportClosedOn.replace(
-            '%s',
-            format(fromLocalDate(report.closedOn), 'dd/MM/yyyy'),
-          )}
-        </Caption>
-      </View>
+      <BlockHeader
+        title={strings.phase.report}
+        hint={strings.phase.reportClosedOn.replace(
+          '%s',
+          format(fromLocalDate(report.closedOn), 'dd/MM/yyyy'),
+        )}
+      />
 
       <Line
         label={strings.phase.reportWorkouts}
@@ -202,8 +200,8 @@ function Report({ report }: { report: PhaseReport }) {
         <Line
           label={strings.phase.reportWeight}
           value={strings.phase.reportWeightValue
-            .replace('%s', report.weight.first.toFixed(1))
-            .replace('%s', report.weight.last.toFixed(1))}
+            .replace('%s', writeDecimal(report.weight.first))
+            .replace('%s', writeDecimal(report.weight.last))}
         />
       ) : null}
       <Line
@@ -299,10 +297,7 @@ function Closing({
 
   return (
     <View className="gap-3 rounded-lg bg-surface p-4">
-      <View className="gap-0.5">
-        <Label>{strings.phase.close}</Label>
-        <Caption>{strings.phase.closeHint}</Caption>
-      </View>
+      <BlockHeader title={strings.phase.close} hint={strings.phase.closeHint} />
 
       <Caption className="text-text">
         {strings.phase.closeFinal
@@ -337,6 +332,7 @@ function Closing({
           borderRadius: radius.sm,
           backgroundColor: colors.surfaceMuted,
           color: colors.text,
+          fontFamily: fontFamily.regular,
           fontSize: typeScale.body.size,
         }}
       />
@@ -379,10 +375,7 @@ function Accept({ id }: { id: string }) {
 
   return (
     <View className="gap-3 rounded-lg bg-surface p-4">
-      <View className="gap-0.5">
-        <Label>{strings.phase.proposed}</Label>
-        <Caption>{strings.phase.acceptConfirm}</Caption>
-      </View>
+      <BlockHeader title={strings.phase.proposed} hint={strings.phase.acceptConfirm} />
 
       <Button label={strings.phase.accept} size="md" onPress={accept} loading={accepting} />
     </View>
@@ -414,10 +407,7 @@ function ReviewCard({ programId, summary }: { programId: string; summary: string
 
   return (
     <View className="gap-3 rounded-lg bg-surface p-4">
-      <View className="gap-0.5">
-        <Label>{strings.review.title}</Label>
-        <Caption>{strings.review.hint}</Caption>
-      </View>
+      <BlockHeader title={strings.review.title} hint={strings.review.hint} />
 
       {summary ? <Body>{summary}</Body> : null}
       {failure ? <Caption className="text-danger">{failure}</Caption> : null}
@@ -541,16 +531,13 @@ export default function PhaseScreen() {
         <>
           {data.goal ? (
             <View className="gap-1 rounded-lg bg-surface p-4">
-              <Label>{strings.phase.goal}</Label>
+              <Headline>{strings.phase.goal}</Headline>
               <Body>{data.goal}</Body>
             </View>
           ) : null}
 
           <View className="gap-2 rounded-lg bg-surface p-4">
-            <View className="gap-0.5">
-              <Label>{strings.phase.weeks}</Label>
-              <Caption>{strings.phase.weeksHint}</Caption>
-            </View>
+            <BlockHeader title={strings.phase.weeks} hint={strings.phase.weeksHint} />
 
             {data.plan.map((week) => (
               <WeekRow
@@ -567,16 +554,17 @@ export default function PhaseScreen() {
 
           {data.status === 'proposed' || data.status === 'completed' ? null : (
             <View className="gap-3 rounded-lg bg-surface p-4">
-              <View className="gap-0.5">
-                <Label>{strings.phase.pace}</Label>
-                <Caption>
-                  {data.started
+              <BlockHeader
+                title={strings.phase.pace}
+                hint={
+                  data.started
                     ? strings.phase.paceHint
                     : strings.progress.phaseStarts.replace(
                         '%s',
                         format(fromLocalDate(data.startsOn), 'dd/MM'),
-                      )}
-                </Caption>
+                      )
+                }
+              >
                 {data.weekOffset === 0 ? null : (
                   <Caption className="text-text">
                     {(data.weekOffset > 0 ? strings.phase.ahead : strings.phase.behind).replace(
@@ -585,7 +573,7 @@ export default function PhaseScreen() {
                     )}
                   </Caption>
                 )}
-              </View>
+              </BlockHeader>
 
               <View className="flex-row gap-3">
                 <View className="flex-1">
@@ -634,7 +622,7 @@ export default function PhaseScreen() {
 
           {data.coachNotes ? (
             <View className="gap-1 rounded-lg bg-surface p-4">
-              <Label>{strings.phase.coachNotes}</Label>
+              <Headline>{strings.phase.coachNotes}</Headline>
               <Body>{data.coachNotes}</Body>
             </View>
           ) : null}

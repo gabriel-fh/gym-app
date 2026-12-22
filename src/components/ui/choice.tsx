@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useThemeColors } from '@/theme';
-import { minTouchTarget } from '@/theme/tokens';
+import { minTouchTarget, typeScale } from '@/theme/tokens';
 
 type Option<Value extends string> = {
   value: Value;
@@ -75,6 +75,7 @@ export function Choice<Value extends string>({
         ) : null}
 
         <Text
+          style={{ fontSize: chip ? typeScale.caption.size : typeScale.body.size }}
           className={`text-text ${chip ? '' : 'flex-1'} ${
             isSelected ? 'font-bold' : 'font-medium'
           }`}

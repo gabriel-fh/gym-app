@@ -20,7 +20,7 @@ function target(habit: DayHabit): string {
           .replace('%s', String(habit.max));
 
   return habit.minutes
-    ? `${strings.calendar.habitMinutes.replace('%s', String(habit.minutes))} · ${times}`
+    ? `${strings.calendar.habitMinutes.replace('%s', String(habit.minutes))}, ${times}`
     : times;
 }
 
@@ -67,7 +67,7 @@ export function HabitRow({ habit, count, onChange }: Props) {
               >
                 <View
                   style={{ width: 16, height: 16, borderRadius: 8 }}
-                  className={filled ? 'bg-accent-fill' : 'border border-border'}
+                  className={filled ? 'bg-accent-fill' : 'border-2 border-text-muted'}
                 />
               </Pressable>
             );

@@ -64,7 +64,7 @@ function Row({ exercise }: { exercise: HeadroomExercise }) {
       </View>
 
       <Caption style={{ fontVariant: ['tabular-nums'] }}>
-        {asked ? `${did} · ${strings.progress.asked.toLowerCase()} ${asked}` : did}
+        {asked ? `${did} (${strings.progress.asked.toLowerCase()} ${asked})` : did}
       </Caption>
     </View>
   );
@@ -98,7 +98,7 @@ export function HeadroomList({ workouts, selected, onSelect }: Props) {
       ) : null}
 
       <Caption>
-        {`${workout.name} · ${strings.progress.headroomDate.replace(
+        {`${workout.name}, ${strings.progress.headroomDate.replace(
           '%s',
           format(fromLocalDate(workout.date), 'dd/MM'),
         )}`}

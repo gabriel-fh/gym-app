@@ -111,8 +111,6 @@ export type WeekWorkout = {
   exercises: PlannedExercise[];
   /** The next day, from today, this workout falls on, so its preview shows that week. */
   upcoming: LocalDate | null;
-  /** The day it is asked for is today and nothing is done yet: it can be started here. */
-  startsToday: boolean;
 };
 
 /** The next day that asks for a workout, for a day that asks for none. */
@@ -200,10 +198,9 @@ function describe(row: TargetRow): string {
     return `${low ?? high} ${unit}`;
   };
 
-  const target =
-    range(row.reps_min, row.reps_max, 'reps') ??
-    range(row.seconds_min, row.seconds_max, 's') ??
-    (row.rir_target !== null ? `RIR ${row.rir_target}` : 'máximo');
+  const count =
+    range(row.reps_min, row.reps_max, 'reps') ?? range(row.seconds_min, row.seconds_max, 's');
+  const target = count ?? (row.rir_target !== null ? `RIR ${row.rir_target}` : 'máximo');
 
   if (!row.sets) {
     return target;
@@ -211,7 +208,7 @@ function describe(row: TargetRow): string {
 
   const sets = row.sets === 1 ? '1 série' : `${row.sets} séries`;
 
-  return `${sets} · ${target}`;
+  return count ? `${sets} de ${count}` : `${sets}, ${target}`;
 }
 
 /** One read of the plan. Any part that fails fails the whole, so a gap never gets saved. */
@@ -493,7 +490,6 @@ export function workoutOn(plan: TodayPlan, workoutId: string, date: LocalDate): 
     exerciseCount: workout.exercises.length,
     exercises: writtenFor(workout.exercises, plan.weekOverrides ?? [], weekOn(program, date)),
     upcoming: date,
-    startsToday: false,
   };
 }
 
@@ -590,7 +586,6 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
             {
               ...shown,
               upcoming: asked?.date ?? null,
-              startsToday: asked?.date === localDate && !doneToday,
             },
           ]
         : [];

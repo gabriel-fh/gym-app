@@ -53,7 +53,7 @@ function SetForm({
   const [rir, setRir] = useState<number | null>(set.rir);
 
   const side = set.side
-    ? ` · ${set.side === 'left' ? strings.session.left : strings.session.right}`
+    ? `, ${(set.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
     : '';
 
   return (
@@ -61,7 +61,7 @@ function SetForm({
       <View className="gap-1">
         <Headline>{strings.session.editSet}</Headline>
         <Caption numberOfLines={2}>
-          {`${exercise.name} · ${strings.session.setOpen.replace('%s', String(set.setNumber))}${side}`}
+          {`${exercise.name}, ${strings.session.setOpen.replace('%s', String(set.setNumber)).toLowerCase()}${side}`}
         </Caption>
       </View>
 

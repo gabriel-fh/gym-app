@@ -19,7 +19,7 @@ import { formatMinutes } from '@/lib/duration';
 import { fromLocalDate, localDateToday, type LocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius, typeScale } from '@/theme/tokens';
+import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
 import { HabitRow } from './habit-row';
 import { parseWeight } from './weight';
@@ -169,6 +169,7 @@ function Weight({
             backgroundColor: colors.background,
             color: colors.text,
             textAlign: 'center',
+            fontFamily: fontFamily.regular,
             fontSize: typeScale.body.size,
           }}
         />
@@ -259,7 +260,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
             <Caption>{strings.calendar.noneQueued}</Caption>
           ) : day?.kind ? (
             <Body>{day.title ?? strings.calendar.dayRest}</Body>
-          ) : (
+          ) : own?.state === 'rested' ? null : (
             <Caption>{strings.calendar.dayNothing}</Caption>
           )}
 
@@ -282,7 +283,7 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
           {!day?.session && own?.state === 'skipped' ? (
             <View className="gap-3 rounded-md bg-surface-muted p-4">
               <View className="gap-1">
-                <Label>{strings.calendar.skipped}</Label>
+                <Body className="font-medium">{strings.calendar.skipped}</Body>
                 <Caption>{strings.calendar.skippedHint}</Caption>
               </View>
               <Button

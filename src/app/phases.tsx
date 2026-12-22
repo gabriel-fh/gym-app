@@ -69,7 +69,7 @@ export default function PhasesScreen() {
               <Caption numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
                 {`${strings.progress.phaseRange
                   .replace('%s', format(fromLocalDate(phase.startsOn), 'dd/MM'))
-                  .replace('%s', format(fromLocalDate(phase.endsOn), 'dd/MM'))} · ${
+                  .replace('%s', format(fromLocalDate(phase.endsOn), 'dd/MM'))}, ${
                   phase.done === 1
                     ? strings.progress.phaseDoneOne
                     : strings.progress.phaseDone.replace('%s', String(phase.done))

@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 
+import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
 import { Scale } from '@/components/ui/scale';
 import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
-import { Body, Caption, Headline, Muted } from '@/components/ui/typography';
+import { Body, Caption, Muted } from '@/components/ui/typography';
 import { menuWeek } from '@/features/diet/model';
 import { writeCheckin } from '@/features/diet/persist';
 import { useDiet } from '@/features/diet/use-diet';
@@ -65,6 +66,8 @@ export function EnergyFocus({ userId }: { userId: string }) {
     <>
       {habits.length > 0 ? (
         <View className="gap-5 rounded-lg bg-surface p-4">
+          <BlockHeader title={strings.calendar.habits} hint={strings.focus.habitsHint} />
+
           <View className="flex-row">
             {INITIALS.map((initial, index) => (
               <Caption
@@ -97,16 +100,11 @@ export function EnergyFocus({ userId }: { userId: string }) {
               </View>
             </View>
           ))}
-
-          <Caption>{strings.focus.habitsHint}</Caption>
         </View>
       ) : null}
 
       <View className="gap-6 rounded-lg bg-surface p-4">
-        <View className="gap-0.5">
-          <Headline>{strings.focus.checkin}</Headline>
-          <Caption>{strings.focus.checkinHint}</Caption>
-        </View>
+        <BlockHeader title={strings.focus.checkin} hint={strings.focus.checkinHint} />
 
         {RATINGS.map((rating) => (
           <Scale

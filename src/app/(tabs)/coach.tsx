@@ -29,7 +29,7 @@ import { useDictation } from '@/features/coach/use-dictation';
 import { useReading } from '@/features/coach/use-reading';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
+import { fontFamily, typeScale } from '@/theme/tokens';
 
 type TurnProps = {
   role: 'user' | 'assistant';
@@ -209,7 +209,7 @@ export default function CoachScreen() {
       {dictation.listening ? <Caption>{strings.coach.dictating}</Caption> : null}
       {dictation.error ? <Caption className="text-danger">{dictation.error}</Caption> : null}
 
-      <View className="flex-row items-end gap-2 rounded-xl bg-surface p-1.5">
+      <View className="flex-row items-end gap-2 rounded-lg bg-surface p-1.5">
         <TextInput
           value={text}
           onChangeText={setText}
@@ -225,6 +225,7 @@ export default function CoachScreen() {
             paddingHorizontal: 12,
             paddingVertical: 11,
             color: colors.text,
+            fontFamily: fontFamily.regular,
             fontSize: typeScale.body.size,
           }}
         />

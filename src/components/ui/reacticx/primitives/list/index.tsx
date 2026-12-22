@@ -2,7 +2,6 @@ import React, { Children, isValidElement, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { SquircleView } from '@/components/ui/reacticx/base/squircle-view';
 import { fontFamily, typeScale } from '@/theme/tokens';
 import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import {
@@ -109,13 +108,9 @@ const ListSectionContent: React.FC<IListSectionContent> = ({
   const rows = Children.toArray(children);
 
   return (
-    <SquircleView
-      cornerRadius={LIST_CORNER_RADIUS}
-      cornerSmoothing={1}
-      backgroundColor={palette.cardBg}
-      borderWidth={0}
-      style={[styles.card, style]}
-    >
+    // A plain view, not the registry's squircle: that one paints on a Skia canvas, which lands
+    // after the text and left it on the old theme's card for a second or two.
+    <View style={[styles.card, { backgroundColor: palette.cardBg }, style]}>
       {rows.map((row, index) => {
         const next = rows[index + 1];
         const isLast = next == null || isSeparator(next);
@@ -126,7 +121,7 @@ const ListSectionContent: React.FC<IListSectionContent> = ({
           </ListRowContext.Provider>
         );
       })}
-    </SquircleView>
+    </View>
   );
 };
 
@@ -316,7 +311,7 @@ const styles = StyleSheet.create({
   },
   // A step in tone lifts the card off the ground. A hairline around it would be the
   // second elevation cue, which this world refuses.
-  card: {},
+  card: { borderRadius: LIST_CORNER_RADIUS, overflow: 'hidden' },
   row: {
     minHeight: LIST_ROW_HEIGHT,
     flexDirection: 'row',

@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -83,6 +83,7 @@ export default function MovementScreen() {
   });
 
   const navHeight = insets.top + 52;
+  const { height: windowHeight } = useWindowDimensions();
 
   const back = (
     <Pressable
@@ -106,11 +107,11 @@ export default function MovementScreen() {
         />
       ) : null}
 
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.6 }]} />
 
       <View style={{ paddingTop: insets.top }} className="flex-1 flex-row items-center gap-3 px-5">
         {back}
-        <Body numberOfLines={1} className="text-on-ink flex-1 font-medium">
+        <Body numberOfLines={1} className="flex-1 font-medium text-on-accent">
           {name}
         </Body>
       </View>
@@ -165,7 +166,9 @@ export default function MovementScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <View className="gap-6 px-5 pt-5">
+        {/* The bar fades in with the scroll, so a short page has to scroll far enough to
+            finish it: stopped halfway, the name sits on a see-through bar. */}
+        <View style={{ minHeight: windowHeight - navHeight }} className="gap-6 px-5 pt-5">
           <ScreenTitle numberOfLines={3}>{name}</ScreenTitle>
 
           {planned || rest || equipment ? (

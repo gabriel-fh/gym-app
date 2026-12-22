@@ -4,7 +4,6 @@ import { Linking, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
-import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
 import { Steps } from '@/components/ui/steps';
 import { Headline, Muted } from '@/components/ui/typography';
@@ -104,11 +103,6 @@ export default function TestAlarmScreen() {
       }
     >
       <View className="gap-6">
-        <IconBadge
-          name={stage === 'scheduled' ? 'alarm-check' : stage === 'help' ? 'alarm-off' : 'alarm'}
-          size={64}
-        />
-
         {stage === 'help' ? (
           <View className="gap-3">
             <Headline>{strings.onboarding.testAlarmHelpTitle}</Headline>
