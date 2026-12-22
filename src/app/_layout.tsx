@@ -15,6 +15,7 @@ import { ErrorScreen } from '@/components/ui/error-screen';
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
+import { DayReminders } from '@/features/diet/day-reminders';
 import { usePhaseChannel } from '@/features/phase/use-proposed';
 import { parseSettings } from '@/features/settings/settings';
 import { useWorkoutReminders } from '@/features/settings/use-reminders';
@@ -71,6 +72,9 @@ function Routes() {
   useEffect(
     () =>
       onLanded((tables) => {
+        if (tables.includes('habit_logs')) {
+          void queryClient.invalidateQueries({ queryKey: ['day'] });
+        }
         if (tables.includes('sessions') || tables.includes('day_changes')) {
           for (const key of ['today', 'month', 'day', 'progress']) {
             void queryClient.invalidateQueries({ queryKey: [key] });
@@ -99,6 +103,7 @@ export default function RootLayout() {
               <SessionProvider>
                 <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
                 <Routes />
+                <DayReminders />
                 <BugSheet />
                 <SplashTransition />
               </SessionProvider>
