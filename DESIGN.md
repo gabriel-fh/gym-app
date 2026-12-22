@@ -298,7 +298,9 @@ dois registros.
 por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
 vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta
 dois controles e um número para dizer isso. Tocar na última pastilha cheia devolve ela,
-que é a única forma de desfazer um toque sem querer.
+que é a única forma de desfazer um toque sem querer. O dia de hoje aparece também na aba
+Treino, abaixo do treino, porque marcar o que acabou de ser feito não pode pedir uma
+viagem ao Calendário. Os outros dias continuam só lá.
 
 **Tocar numa data abre o dia.** A folha diz o que a fase pediu e o que saiu dali. Um dia
 passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como feito": um
@@ -355,7 +357,13 @@ por treino, o escolhido em `surface` sobre `surfaceMuted`.
 
 **Recordes e fases são telas, não seções.** Lista que cresce sozinha não cabe embaixo
 de outras cinco seções. As duas entram como linhas de 50 num bloco só, o idioma de
-lista do app, nunca como dois cartões.
+lista do app, nunca como dois cartões. Tocar num recorde abre o movimento, que guarda a
+melhor série e os três últimos treinos.
+
+**A última vez fica ao lado do que vai ser feito.** Na tela do exercício, durante o
+treino, um bloco diz a data e as séries da última vez. É a conta que se faz antes de
+escolher a carga. Sem última vez não há bloco: um vazio ali seria só mais uma coisa para
+ler com a barra esperando.
 
 **Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
 estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
@@ -367,7 +375,9 @@ trocar, é perder.
 
 **O peso é uma leitura com data, então mora no dia.** O registro fica na folha do dia,
 uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
-clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista.
+clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista. O maior e
+o menor valor ficam ao lado da linha e as duas datas embaixo: sem escala, 300 g e 3 kg
+desenham a mesma subida.
 
 **Gráfico alto não rouba o scroll da página.** Nenhum gráfico da tela tem gesto: uma
 forma que se lê não precisa ser interrogada, e um pan que captura o dedo no meio da
@@ -378,6 +388,23 @@ tela prende a rolagem.
 A tela se divide em "Corpo e força" e "Energia e libido". O segundo mostra os hábitos
 marcados e a nota da semana lado a lado, e não tira conclusão de nenhum dos dois. Em
 branco é resposta válida: nada pede para ser preenchido.
+
+## Coach
+
+**A conversa vazia oferece perguntas tiradas do treino.** Até três, do que ficou abaixo do
+pedido, do treino que faltou e da semana que vem. Tocar põe a pergunta no campo e não
+envia: quem pergunta é quem treina, e uma resposta custa.
+
+**A espera tem luz passando.** "Pensando" é atravessado por um brilho, o mesmo gesto do
+esqueleto de carregamento. Com movimento reduzido, fica parado.
+
+## Vibração
+
+**A mão sente escolha, marca e coisa feita.** Trocar de aba ou de segmento dá um toque
+curto; marcar hábito, refeição ou compra, um liga ou desliga; série registrada, treino
+começado ou encerrado e resposta do coach chegando, uma confirmação; envio que falhou,
+uma recusa. Abrir tela, voltar e rolar ficam mudos: vibração em tudo não diz nada. Quem
+decide se ela existe é o ajuste do Android.
 
 ## Dieta
 
