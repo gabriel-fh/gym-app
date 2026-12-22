@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, View } from 'react-native';
 
+import { haptics } from '@/lib/haptics';
 import { useThemeColors } from '@/theme';
 
 type Props = {
@@ -21,7 +22,10 @@ export function Tick({ checked, label, onPress }: Props) {
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => {
+        haptics.mark(!checked);
+        onPress();
+      }}
       className="h-11 w-11 items-center justify-center active:opacity-60"
     >
       <View

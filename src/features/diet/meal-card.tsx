@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Tick } from '@/components/ui/tick';
 import { Body, Caption, Headline, Muted } from '@/components/ui/typography';
+import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
@@ -141,7 +142,14 @@ export function NextMealCard({ meal, foods, onDone, onRecipe, onFood, onPhoto, p
         <Muted>{meal.why}</Muted>
 
         <View className="gap-2">
-          <Button label={strings.diet.markDone} icon="checkbox-blank-outline" onPress={onDone} />
+          <Button
+            label={strings.diet.markDone}
+            icon="checkbox-blank-outline"
+            onPress={() => {
+              haptics.mark(true);
+              onDone();
+            }}
+          />
           <View className="flex-row justify-between">
             <TextAction label={strings.diet.seeRecipe} onPress={onRecipe} />
             <TextAction label={strings.diet.cooked} icon="scale" onPress={onRecipe} />

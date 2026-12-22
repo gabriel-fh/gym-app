@@ -2,6 +2,7 @@ import type { BottomTabBarProps } from 'expo-router/build/react-navigation/botto
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { haptics } from '@/lib/haptics';
 import { useThemeColors } from '@/theme';
 import {
   fontFamily,
@@ -55,7 +56,12 @@ export function TabBar({ state, descriptors, navigateToTab, insets }: BottomTabB
               accessibilityRole="button"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={label}
-              onPress={() => navigateToTab(route.key)}
+              onPress={() => {
+                if (!focused) {
+                  haptics.select();
+                }
+                navigateToTab(route.key);
+              }}
               style={styles.tab}
             >
               {options.tabBarIcon?.({

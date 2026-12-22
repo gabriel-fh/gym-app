@@ -19,6 +19,7 @@ import { RestPanel } from '@/features/session/rest-panel';
 import { formatClock, formatMinutes } from '@/lib/duration';
 import { REST_EXTEND_SECONDS } from '@/lib/notifications';
 import { useSessionStore } from '@/features/session/store';
+import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -198,7 +199,10 @@ export default function SessionScreen() {
                   : void store.markDone(exercise.id)
               }
               rest={resting ? { status: 'idle' } : draft.rest}
-              onStartRest={() => void store.logPlanned(exercise.id)}
+              onStartRest={() => {
+                haptics.confirm();
+                void store.logPlanned(exercise.id);
+              }}
               onStopRest={() => void store.stopRest()}
             />
           ))}
@@ -233,9 +237,10 @@ export default function SessionScreen() {
         ref={checkIn}
         summary={summary}
         onFinish={(values) =>
-          void store
-            .finish(complete ? 'completed' : 'partial', values)
-            .then(() => router.replace('/'))
+          void store.finish(complete ? 'completed' : 'partial', values).then(() => {
+            haptics.confirm();
+            router.replace('/');
+          })
         }
       />
 
