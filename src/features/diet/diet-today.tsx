@@ -2,13 +2,18 @@ import { View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
 import { Body, Caption, Label } from '@/components/ui/typography';
-import { useMinutes } from '@/lib/use-minutes';
+import { queueHabit } from '@/features/calendar/persist';
+import { phaseOn } from '@/features/phase/schedule';
 import type { LocalDate } from '@/lib/local-date';
+import { useMinutes } from '@/lib/use-minutes';
 import { strings } from '@/strings';
 
 import { MealCard, NextMealCard, type DayMeal } from './meal-card';
-import { mealsOn, nextMeal, type Food, type Meal, type MealPlan } from './model';
+import { nextMeal, walkMinutes, type Food, type Meal, type MealPlan } from './model';
 import { markMeal } from './persist';
+import { dayLines, type RoutineLine, type Schedule } from './routine';
+import { RoutineRow } from './routine-row';
+import type { Training } from './training';
 import type { Diet } from './use-diet';
 import { fill, shortDate } from './words';
 
@@ -16,22 +21,42 @@ type Props = {
   userId: string;
   diet: Diet;
   plan: MealPlan;
+  schedule: Schedule;
+  training: Training | null;
   today: LocalDate;
   onFood: (foods: readonly Food[]) => void;
   onRecipe: (meal: Meal) => void;
+  onWorkout: () => void;
 };
 
-/** The day in the order of the clock. Only the meal coming up is large. */
-export function DietToday({ userId, diet, plan, today, onFood, onRecipe }: Props) {
-  const minutes = useMinutes();
+/** The habits the routine marks, by the word that names each in the phase. */
+const HABIT_WORD: Partial<Record<RoutineLine, string>> = { walk: 'caminhada', sleep: 'sono' };
 
-  const meals: DayMeal[] = mealsOn(plan, today).map((meal) => ({
+/** The day in the order of the clock. Only the meal coming up is large. */
+export function DietToday({
+  userId,
+  diet,
+  plan,
+  schedule,
+  training,
+  today,
+  onFood,
+  onRecipe,
+  onWorkout,
+}: Props) {
+  const minutes = useMinutes();
+  const lines = dayLines(plan, schedule, today, training?.kind === 'workout');
+
+  const mealOf = (meal: Meal): DayMeal => ({
     ...meal,
     done: diet.mealLogs.some((log) => log.mealId === meal.id && log.date === today && log.done),
-  }));
-  const next = nextMeal(meals, minutes);
+  });
+  const next = nextMeal(
+    lines.flatMap((line) => (line.kind === 'meal' ? [mealOf(line.meal)] : [])),
+    minutes,
+  );
 
-  if (meals.length === 0) {
+  if (lines.length === 0) {
     return (
       <Card>
         <Body>{fill(strings.diet.beforeStart, shortDate(plan.startDate))}</Body>
@@ -40,11 +65,79 @@ export function DietToday({ userId, diet, plan, today, onFood, onRecipe }: Props
     );
   }
 
+  const phaseId = phaseOn(diet.phases, today)?.id;
+
+  const routineRow = (slot: RoutineLine, time: string) => {
+    if (slot === 'workout') {
+      const trained = training?.kind === 'workout' ? training : null;
+
+      return (
+        <RoutineRow
+          key={slot}
+          time={time}
+          title={
+            trained?.code ? fill(strings.diet.workout, trained.code) : strings.diet.lines.workout
+          }
+          caption={trained?.done ? strings.diet.workoutDone : undefined}
+          onOpen={onWorkout}
+        />
+      );
+    }
+
+    const word = HABIT_WORD[slot];
+    const habit = word
+      ? diet.habits.find(
+          (row) => row.programId === phaseId && row.name.toLowerCase().includes(word),
+        )
+      : undefined;
+    const log = habit
+      ? diet.habitLogs.find((row) => row.habitId === habit.id && row.date === today)
+      : undefined;
+    const done = habit ? (log?.count ?? 0) >= habit.times : false;
+
+    return (
+      <RoutineRow
+        key={slot}
+        time={time}
+        title={strings.diet.lines[slot]}
+        caption={
+          slot === 'walk'
+            ? fill(strings.diet.walkToday, walkMinutes(plan, today))
+            : slot === 'sleep'
+              ? habit?.name
+              : undefined
+        }
+        mark={
+          habit
+            ? {
+                done,
+                onPress: () =>
+                  queueHabit({
+                    userId,
+                    habitId: habit.id,
+                    date: today,
+                    count: done ? 0 : habit.times,
+                    shown: log?.version ?? null,
+                  }),
+              }
+            : undefined
+        }
+      />
+    );
+  };
+
   return (
     <View className="gap-2">
-      <Label className="pb-1">{strings.diet.meals}</Label>
+      <Label className="pb-1">
+        {lines.some((line) => line.kind === 'routine') ? strings.diet.routine : strings.diet.meals}
+      </Label>
 
-      {meals.map((meal) => {
+      {lines.map((line) => {
+        if (line.kind === 'routine') {
+          return routineRow(line.slot, line.time);
+        }
+
+        const meal = mealOf(line.meal);
         const props = {
           meal,
           foods: diet.foods,

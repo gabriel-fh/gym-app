@@ -1,14 +1,18 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 
+import { queueHabit } from '@/features/calendar/persist';
+
 import { DietShopping } from './diet-shopping';
 import { DietToday } from './diet-today';
 import { DietWeek } from './diet-week';
 import { foods, plan } from './fixture';
 import { menuWeek, type ShoppingLog } from './model';
 import { markMeal, writeShopping } from './persist';
+import { scheduleOf } from './routine';
 import { ShoppingNotice } from './shopping-notice';
 import type { Diet } from './use-diet';
 
+jest.mock('@/features/calendar/persist', () => ({ queueHabit: jest.fn() }));
 jest.mock('./persist', () => ({ markMeal: jest.fn(), writeShopping: jest.fn() }));
 jest.mock('@/components/ui/reacticx/atoms/pressable', () => ({
   Pressable: jest.requireActual('react-native').Pressable,
@@ -30,6 +34,9 @@ const diet: Diet = {
   foods,
   mealLogs: [],
   shoppingLogs: [],
+  reminders: [],
+  habits: [],
+  habitLogs: [],
   readAt: 0,
 };
 
@@ -46,9 +53,12 @@ const today = (date: string, over: Partial<Diet> = {}) => (
     userId="me"
     diet={{ ...diet, ...over }}
     plan={plan}
+    schedule={scheduleOf(plan, [])}
+    training={{ kind: 'workout', workoutId: 'a', code: 'A', done: false }}
     today={date}
     onFood={noop}
     onRecipe={noop}
+    onWorkout={noop}
   />
 );
 
@@ -79,6 +89,33 @@ describe('Hoje', () => {
     expect(screen.getAllByText('Ver receita')).toHaveLength(4);
     expect(screen.getAllByText('Marcar como feito')).toHaveLength(1);
     expect(screen.getByText('Almoço, 12:30')).toBeTruthy();
+  });
+
+  it('puts the routine between the meals and marks the walk on its own habit', async () => {
+    at('2026-12-23T12:00:00');
+    const screen = await render(
+      today('2026-12-23', {
+        phases: [
+          { id: 'phase-1', starts_on: '2026-12-18', ends_on: '2027-01-28', status: 'active' },
+        ],
+        habits: [{ id: 'walk', programId: 'phase-1', name: 'Caminhada rápida', times: 1 }],
+        habitLogs: [{ habitId: 'walk', date: '2026-12-22', count: 1, version: 3 }],
+      }),
+    );
+
+    expect(screen.getByText('Treino A')).toBeTruthy();
+    expect(screen.getByText('20 minutos hoje')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Feito: Caminhada'));
+    });
+    expect(queueHabit).toHaveBeenCalledWith({
+      userId: 'me',
+      habitId: 'walk',
+      date: '2026-12-23',
+      count: 1,
+      shown: null,
+    });
   });
 
   it('shows a done meal as done', async () => {

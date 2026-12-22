@@ -20,6 +20,9 @@ const saved: Diet = {
   foods: [],
   mealLogs: [{ mealId: 'dinner', date: '2026-12-22', done: false }],
   shoppingLogs: [],
+  reminders: [],
+  habits: [],
+  habitLogs: [],
   readAt: 1,
 };
 

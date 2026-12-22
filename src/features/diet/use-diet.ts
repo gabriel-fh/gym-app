@@ -9,7 +9,19 @@ import { writesSince, type SyncOperation, type SyncTable } from '@/lib/sync-queu
 import { useWrites } from '@/lib/use-writes';
 
 import type { Food, MealPlan, ShoppingLog } from './model';
-import { firstPurchaseSchema, ideaSchema, itemSchema, recipeSchema } from './schema';
+import type { Reminder } from './routine';
+import { DAY_SLOTS, firstPurchaseSchema, ideaSchema, itemSchema, recipeSchema } from './schema';
+
+/** A habit of a phase, kept with the menu so the routine of the day opens without signal. */
+export type Habit = { id: string; programId: string; name: string; times: number };
+
+export type HabitLog = {
+  habitId: string;
+  date: LocalDate;
+  count: number;
+  /** The server version the count was read at, which an edit of it is made on. */
+  version: number | null;
+};
 
 export type MealLog = { mealId: string; date: LocalDate; done: boolean };
 
@@ -20,6 +32,9 @@ export type Diet = {
   foods: Food[];
   mealLogs: MealLog[];
   shoppingLogs: ShoppingLog[];
+  reminders: Reminder[];
+  habits: Habit[];
+  habitLogs: HabitLog[];
   /** When the read began, in milliseconds. Writes that landed later are not in it. */
   readAt: number;
 };
@@ -43,6 +58,24 @@ const shoppingLogRow = z
     checked: row.checked,
     leftover: row.leftover,
     paid: row.paid_price,
+  }));
+
+const reminderRow = z
+  .object({ slot: z.enum(DAY_SLOTS), time: z.string(), enabled: z.boolean() })
+  .transform((row): Reminder => ({ ...row, time: row.time.slice(0, 5) }));
+
+const habitLogRow = z
+  .object({
+    habit_id: z.string(),
+    local_date: z.string(),
+    count: z.number(),
+    version: z.number().nullish(),
+  })
+  .transform((row): HabitLog => ({
+    habitId: row.habit_id,
+    date: row.local_date,
+    count: row.count,
+    version: row.version ?? null,
   }));
 
 const FOOD_BUCKET = 'food-media';
@@ -69,7 +102,18 @@ async function fetchDiet(): Promise<Diet> {
   const readAt = Date.now();
   const since = addDays(localDateToday(), -LOGS_DAYS);
 
-  const [phases, plans, meals, shopping, foods, mealLogs, shoppingLogs] = await Promise.all([
+  const [
+    phases,
+    plans,
+    meals,
+    shopping,
+    foods,
+    mealLogs,
+    shoppingLogs,
+    reminders,
+    habits,
+    habitLogs,
+  ] = await Promise.all([
     supabase
       .from('programs')
       .select('id, starts_on, ends_on, status')
@@ -89,6 +133,14 @@ async function fetchDiet(): Promise<Diet> {
       .select('shopping_item_id, week_start, checked, leftover, paid_price')
       .gte('week_start', since)
       .then(rows),
+    supabase.from('meal_reminders').select('slot, time, enabled').then(rows),
+    supabase
+      .from('habits')
+      .select('id, program_id, name, times_per_day_max')
+      .order('position')
+      .then(rows),
+    // Every column, so the version comes along when the server has one.
+    supabase.from('habit_logs').select('*').gte('local_date', since).then(rows),
   ]);
 
   return {
@@ -139,6 +191,14 @@ async function fetchDiet(): Promise<Diet> {
     })),
     mealLogs: mealLogs.map((row) => mealLogRow.parse(row)),
     shoppingLogs: shoppingLogs.map((row) => shoppingLogRow.parse(row)),
+    reminders: reminders.map((row) => reminderRow.parse(row)),
+    habits: habits.map((row) => ({
+      id: row.id,
+      programId: row.program_id,
+      name: row.name,
+      times: row.times_per_day_max,
+    })),
+    habitLogs: habitLogs.map((row) => habitLogRow.parse(row)),
     readAt,
   };
 }
@@ -150,13 +210,15 @@ function lay<T>(
   table: SyncTable,
   schema: z.ZodType<T>,
   key: (row: T) => string,
+  over: (row: T, before: T | undefined) => T = (row) => row,
 ): T[] {
   const all = new Map(saved.map((row) => [key(row), row]));
 
   for (const write of writes) {
     const parsed = write.table === table ? schema.safeParse(write.payload) : null;
     if (parsed?.success) {
-      all.set(key(parsed.data), parsed.data);
+      const at = key(parsed.data);
+      all.set(at, over(parsed.data, all.get(at)));
     }
   }
 
@@ -179,6 +241,16 @@ export function liveDiet(diet: Diet, writes: readonly SyncOperation[]): Diet {
       'shopping_logs',
       shoppingLogRow,
       (row) => `${row.itemId}:${row.weekStart}`,
+    ),
+    reminders: lay(diet.reminders, writes, 'meal_reminders', reminderRow, (row) => row.slot),
+    // What the phone writes carries no version, so the one that was read stays with it.
+    habitLogs: lay(
+      diet.habitLogs,
+      writes,
+      'habit_logs',
+      habitLogRow,
+      (row) => `${row.habitId}:${row.date}`,
+      (row, before) => ({ ...row, version: before?.version ?? null }),
     ),
   };
 }

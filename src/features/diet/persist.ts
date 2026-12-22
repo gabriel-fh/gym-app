@@ -2,6 +2,7 @@ import type { LocalDate } from '@/lib/local-date';
 import { enqueue, enqueueMany } from '@/lib/sync-queue';
 
 import type { ShoppingLog } from './model';
+import type { Reminder } from './routine';
 
 /**
  * What is marked on the menu goes to the same queue a set does. Every row is written
@@ -36,4 +37,13 @@ export function writeShopping(userId: string, logs: readonly ShoppingLog[]): voi
       },
     })),
   );
+}
+
+export function writeReminder(userId: string, reminder: Reminder): void {
+  enqueue('meal_reminders', reminder.slot, {
+    user_id: userId,
+    slot: reminder.slot,
+    time: reminder.time,
+    enabled: reminder.enabled,
+  });
 }

@@ -469,6 +469,7 @@ export function acknowledge(
 /** The writes a saved read has to be told about until it is read again: the schedule's and the menu's. */
 const LANDED_TABLES: readonly SyncTable[] = [
   'sessions',
+  'habit_logs',
   'day_changes',
   'meal_logs',
   'shopping_logs',

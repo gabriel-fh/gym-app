@@ -18,6 +18,7 @@ import { DietWeek } from '@/features/diet/diet-week';
 import { FoodSheet } from '@/features/diet/food-sheet';
 import { menuWeek, planOn, type Food, type Meal } from '@/features/diet/model';
 import { RecipeSheet } from '@/features/diet/recipe-sheet';
+import { scheduleOf, withWorkoutHour } from '@/features/diet/routine';
 import { ShoppingNotice } from '@/features/diet/shopping-notice';
 import { trainingOn, type Training } from '@/features/diet/training';
 import { TrainingTile } from '@/features/diet/training-tile';
@@ -25,6 +26,7 @@ import { useDiet } from '@/features/diet/use-diet';
 import { dayTitle, weekTitle } from '@/features/diet/words';
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
+import { parseSettings } from '@/features/settings/settings';
 import { usePlan } from '@/features/today/use-today';
 import { addDays } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
@@ -80,7 +82,7 @@ function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 export default function DietScreen() {
-  const { session } = useSession();
+  const { session, profile } = useSession();
   const userId = session?.user.id;
   const today = useLocalDate();
   const { diet, isLoading, refetch } = useDiet(userId);
@@ -204,11 +206,22 @@ export default function DietScreen() {
               diet={diet}
               plan={plan}
               today={today}
+              schedule={withWorkoutHour(
+                scheduleOf(plan, diet.reminders),
+                parseSettings(profile?.settings),
+              )}
+              training={trained}
               onFood={openFood}
               onRecipe={openRecipe}
+              onWorkout={() => router.navigate('/')}
             />
             <View className="rounded-lg bg-surface px-4">
               <LinkRow label={strings.diet.rules} onPress={() => router.push('/diet/rules')} />
+              <View className="border-t border-border" />
+              <LinkRow
+                label={strings.diet.reminders}
+                onPress={() => router.push('/diet/reminders')}
+              />
             </View>
           </>
         ) : part === 'week' ? (

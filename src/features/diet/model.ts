@@ -289,12 +289,16 @@ export function menuWeek(date: LocalDate): LocalDate[] {
   return calendarWeek(date);
 }
 
+/** The first day the plan holds from the morning on. The routine starts there. */
+export function firstWholeDay(plan: MealPlan): LocalDate {
+  return plan.startSlot === MEAL_SLOTS[0] ? plan.startDate : addDays(plan.startDate, 1);
+}
+
 const EASY_WALK_MIN = 20;
 const WALK_MIN = 30;
 
 /** The walk is shorter over the first seven whole days of the plan. */
 export function walkMinutes(plan: MealPlan, date: LocalDate): number {
-  const firstWhole = plan.startSlot === MEAL_SLOTS[0] ? plan.startDate : addDays(plan.startDate, 1);
-  const elapsed = daysBetween(firstWhole, date);
+  const elapsed = daysBetween(firstWholeDay(plan), date);
   return elapsed >= 0 && elapsed < 7 ? EASY_WALK_MIN : WALK_MIN;
 }
