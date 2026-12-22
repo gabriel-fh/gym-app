@@ -53,16 +53,16 @@ Duas Edge Functions, as duas com `verify_jwt`, as duas lendo o treino pela RLS d
 usuário e escrevendo o que ele não pode escrever com a chave de serviço.
 
 - `coach-chat`: conversa com streaming. Contexto compacto (fase, últimos treinos, melhores
-  séries, problemas), 20 turnos de histórico e teto de 40 mensagens por dia, contado em
-  `ai_usage`.
+  séries, problemas), as 2 últimas trocas inteiras e até 40 mensagens anteriores em uma linha
+  cada, pela anotação que o coach deixa na própria resposta. Teto de 40 mensagens por dia,
+  contado em `ai_usage`.
 - `phase-review`: lê o relatório que o app calculou ao fechar a fase e devolve o veredito em
-  saída estruturada (`output_config.format`), que vira o `coach_summary` da `phase_reviews`.
-- Modelo `claude-opus-5-5` nas duas, trocável por secret (`COACH_MODEL`, `REVIEW_MODEL`), com
-  o custo de cada chamada gravado em `ai_usage`.
-- Teto de gasto por mês em `AI_MONTHLY_BUDGET_USD`, padrão 10 dólares, somado em `ai_usage` e
-  valendo para as duas funções. Zero ou menos desliga o teto.
-- A chave `ANTHROPIC_API_KEY` é secret do projeto no Supabase e nunca entra no repositório
-  nem no bundle. Sem ela as funções respondem 503 e o app diz isso na tela.
+  JSON conferido, que vira o `coach_summary` da `phase_reviews`.
+- Modelo `gpt-oss-120b` na Cloudflare e na Groq, os dois gratuitos, um de reserva do outro. Os
+  tokens de cada chamada ficam em `ai_usage`, com o provedor que respondeu.
+- As chaves são secrets do projeto no Supabase e nunca entram no repositório nem no bundle. Sem
+  elas as funções respondem 503 e o app diz isso na tela.
+- Desenho em `docs/superpowers/specs/2026-12-22-ia-gratuita-design.md`.
 
 ## Advisors aceitos
 

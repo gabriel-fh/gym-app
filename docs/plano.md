@@ -92,7 +92,7 @@ Branch `etapa-6/ia`. Depende da chave da Claude API.
 - [x] Edge Function `phase-review` com relatório calculado em código e saída estruturada
 - [x] Telas do coach e da revisão da fase, registro de uso e custo em `ai_usage`
 - [x] Advisors de segurança do Supabase rodados de novo
-- Falta só a chave: `ANTHROPIC_API_KEY` nos secrets do projeto, posta por você
+- Trocada na etapa 17 pelas IAs gratuitas, sem `ANTHROPIC_API_KEY`
 
 ## Etapa 7: acabamento
 
@@ -103,3 +103,13 @@ Branch `etapa-7/acabamento`.
 - [x] README e docs
 - [x] APK final compilado aqui com `gradlew assembleRelease` e um update publicado, baixado e
       aplicado no emulador
+
+## Etapa 17: IA gratuita
+
+Branch `etapa-17/ia-gratuita`. Desenho em `docs/superpowers/specs/2026-12-22-ia-gratuita-design.md`.
+
+- [x] `gpt-oss-120b` na Cloudflare e na Groq, um de reserva do outro
+- [x] Contexto mais curto e histórico por anotações
+- [x] Aviso na conversa quando o provedor muda
+- [ ] Chaves nos secrets, migration e deploy
+- [ ] Conferir tokens, streaming e uma conversa longa com as chaves reais
