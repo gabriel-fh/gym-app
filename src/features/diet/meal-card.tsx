@@ -24,14 +24,19 @@ type Props = {
   onDone: () => void;
   onRecipe: () => void;
   onFood: (foods: readonly Food[]) => void;
+  onPhoto: () => void;
+  /** How sending the photo is going, in words, when there is something to say. */
+  photoNote: string | null;
 };
 
 function TextAction({
   label,
+  accessibilityLabel = label,
   icon,
   onPress,
 }: {
   label: string;
+  accessibilityLabel?: string;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   onPress: () => void;
 }) {
@@ -40,7 +45,7 @@ function TextAction({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       className="min-h-11 flex-row items-center gap-2 active:opacity-60"
     >
@@ -51,7 +56,8 @@ function TextAction({
 }
 
 /** A meal of the day that is not the one coming up: small, whole, and one tap to mark. */
-export function MealCard({ meal, foods, onDone, onRecipe, onFood }: Props) {
+export function MealCard({ meal, foods, onDone, onRecipe, onFood, onPhoto, photoNote }: Props) {
+  const colors = useThemeColors();
   const eaten = foodsOf(
     foods,
     meal.items.flatMap((item) => item.foods),
@@ -71,14 +77,25 @@ export function MealCard({ meal, foods, onDone, onRecipe, onFood }: Props) {
         </View>
         <Caption className="text-text">{meal.items.map((item) => item.text).join(', ')}</Caption>
         <Caption>{meal.why}</Caption>
-        <TextAction label={strings.diet.seeRecipe} onPress={onRecipe} />
+        <View className="flex-row items-center justify-between">
+          <TextAction label={strings.diet.seeRecipe} onPress={onRecipe} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.diet.takeDishPhoto}
+            onPress={onPhoto}
+            className="-mr-3 h-11 w-11 items-center justify-center active:opacity-60"
+          >
+            <MaterialCommunityIcons name="camera-outline" size={21} color={colors.textMuted} />
+          </Pressable>
+        </View>
+        {photoNote ? <Caption>{photoNote}</Caption> : null}
       </View>
     </View>
   );
 }
 
 /** The meal coming up: the only large card of the day, and the only one with the ember. */
-export function NextMealCard({ meal, foods, onDone, onRecipe, onFood }: Props) {
+export function NextMealCard({ meal, foods, onDone, onRecipe, onFood, onPhoto, photoNote }: Props) {
   const colors = useThemeColors();
   const eaten = foodsOf(
     foods,
@@ -128,7 +145,14 @@ export function NextMealCard({ meal, foods, onDone, onRecipe, onFood }: Props) {
           <View className="flex-row justify-between">
             <TextAction label={strings.diet.seeRecipe} onPress={onRecipe} />
             <TextAction label={strings.diet.cooked} icon="scale" onPress={onRecipe} />
+            <TextAction
+              label={strings.diet.photoShort}
+              accessibilityLabel={strings.diet.takeDishPhoto}
+              icon="camera-outline"
+              onPress={onPhoto}
+            />
           </View>
+          {photoNote ? <Caption>{photoNote}</Caption> : null}
         </View>
       </View>
     </View>

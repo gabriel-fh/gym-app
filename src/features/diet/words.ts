@@ -42,3 +42,9 @@ export function parsePrice(text: string): number | null {
   const value = Number(clean);
   return clean && Number.isFinite(value) && value < 100_000 ? Math.round(value * 100) / 100 : null;
 }
+
+/** "Dezembro", from `2026-12`. */
+export function monthName(month: string): string {
+  const name = format(fromLocalDate(`${month}-01`), 'MMMM', { locale: ptBR });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}

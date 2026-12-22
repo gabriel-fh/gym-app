@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
@@ -8,8 +10,10 @@ import type { LocalDate } from '@/lib/local-date';
 import { useMinutes } from '@/lib/use-minutes';
 import { strings } from '@/strings';
 
+import { patchMeal } from './idea';
 import { MealCard, NextMealCard, type DayMeal } from './meal-card';
 import { nextMeal, walkMinutes, type Food, type Meal, type MealPlan } from './model';
+import { takeDishPhoto } from './own-photo';
 import { markMeal } from './persist';
 import { dayLines, type RoutineLine, type Schedule } from './routine';
 import { RoutineRow } from './routine-row';
@@ -30,6 +34,14 @@ type Props = {
   onHardDay: () => void;
 };
 
+type PhotoStatus = 'sending' | 'denied' | 'failed';
+
+const PHOTO_NOTE: Record<PhotoStatus, string> = {
+  sending: strings.diet.photoSending,
+  denied: strings.diet.photoDenied,
+  failed: strings.diet.photoFailed,
+};
+
 /** The habits the routine marks, by the word that names each in the phase. */
 const HABIT_WORD: Partial<Record<RoutineLine, string>> = { walk: 'caminhada', sleep: 'sono' };
 
@@ -47,6 +59,27 @@ export function DietToday({
   onHardDay,
 }: Props) {
   const minutes = useMinutes();
+  const client = useQueryClient();
+  const [photo, setPhoto] = useState<{ mealId: string; status: PhotoStatus } | null>(null);
+
+  const photograph = async (meal: Meal) => {
+    if (photo?.status === 'sending') {
+      return;
+    }
+
+    setPhoto({ mealId: meal.id, status: 'sending' });
+    const result = await takeDishPhoto(userId, meal.id, meal.imagePath);
+
+    if (result.status === 'done') {
+      patchMeal(client, userId, meal.id, { imagePath: result.path });
+    }
+    setPhoto(
+      result.status === 'denied' || result.status === 'failed'
+        ? { mealId: meal.id, status: result.status }
+        : null,
+    );
+  };
+
   const lines = dayLines(plan, schedule, today, training?.kind === 'workout');
 
   const mealOf = (meal: Meal): DayMeal => ({
@@ -158,6 +191,8 @@ export function DietToday({
           onDone: () => markMeal({ userId, mealId: meal.id, date: today, done: !meal.done }),
           onRecipe: () => onRecipe(meal),
           onFood,
+          onPhoto: () => void photograph(meal),
+          photoNote: photo?.mealId === meal.id ? PHOTO_NOTE[photo.status] : null,
         };
 
         return meal.id === next?.id ? (

@@ -10,9 +10,16 @@ import { HardDay } from './hard-day';
 import { menuWeek, type ShoppingLog } from './model';
 import { markMeal, writeHardDay, writeShopping } from './persist';
 import { scheduleOf } from './routine';
+import { askIdea, patchMeal } from './idea';
+import { takeDishPhoto } from './own-photo';
+import { Recipe } from './recipe-sheet';
 import { ShoppingNotice } from './shopping-notice';
 import type { Diet } from './use-diet';
 
+jest.mock('./diet-sheet', () => ({ DietSheet: () => null }));
+jest.mock('./own-photo', () => ({ takeDishPhoto: jest.fn() }));
+jest.mock('./idea', () => ({ askIdea: jest.fn(), patchMeal: jest.fn() }));
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 jest.mock('@/features/calendar/persist', () => ({ queueHabit: jest.fn() }));
 jest.mock('./persist', () => ({
   markMeal: jest.fn(),
@@ -29,9 +36,8 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/storage', () => ({ appStorage: {}, readJson: () => null, writeJson: () => {} }));
-jest.mock('@react-native-community/netinfo', () => ({
-  useNetInfo: () => ({ isConnected: false }),
-}));
+let mockNet: { isConnected: boolean } = { isConnected: false };
+jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => mockNet }));
 
 const diet: Diet = {
   phases: [],
@@ -245,4 +251,55 @@ it('Dia difícil asks for three things, says where the workout went and can be l
     done: ['eat'],
     cancelledAt: expect.any(String),
   });
+});
+
+describe('Receita', () => {
+  const meal = plan.meals.find((row) => row.id === '2-dinner')!;
+  const idea = { steps: ['Amasse a batata-doce.'], minutes: 15, at: '2026-12-22T19:00:00Z' };
+
+  it('keeps the saved recipe on screen when the idea fails', async () => {
+    (askIdea as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    mockNet = { isConnected: true };
+    const screen = await render(<Recipe userId="me" meal={meal} cooked={plan.cooked} />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Outra ideia'));
+    });
+    expect(screen.getByText(meal.recipe[0])).toBeTruthy();
+    expect(screen.getByText(/A receita salva continua valendo/)).toBeTruthy();
+    expect(patchMeal).not.toHaveBeenCalled();
+  });
+
+  it('opens without signal and asks for nothing', async () => {
+    mockNet = { isConnected: false };
+    const screen = await render(<Recipe userId="me" meal={meal} cooked={plan.cooked} />);
+
+    expect(screen.getByText(meal.recipe[0])).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Outra ideia'));
+    });
+    expect(askIdea).not.toHaveBeenCalled();
+  });
+
+  it('shows the last idea beside the recipe', async () => {
+    const screen = await render(
+      <Recipe userId="me" meal={{ ...meal, idea }} cooked={plan.cooked} />,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getAllByText('Outra ideia')[0]);
+    });
+    expect(screen.getByText('Amasse a batata-doce.')).toBeTruthy();
+    expect(screen.getByText('Preparo: 15 minutos')).toBeTruthy();
+  });
+});
+
+it('turns my photo into the picture of the meal', async () => {
+  at('2026-12-22T19:00:00');
+  (takeDishPhoto as jest.Mock).mockResolvedValueOnce({ status: 'done', path: 'user-photos:me/x' });
+  const screen = await render(today('2026-12-22'));
+
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText('Tirar foto do prato'));
+  });
+  expect(patchMeal).toHaveBeenCalledWith({}, 'me', '2-dinner', { imagePath: 'user-photos:me/x' });
 });

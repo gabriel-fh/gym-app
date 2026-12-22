@@ -18,6 +18,7 @@ import { DietWeek } from '@/features/diet/diet-week';
 import { FoodSheet } from '@/features/diet/food-sheet';
 import { HardDay } from '@/features/diet/hard-day';
 import { menuWeek, planOn, type Food, type Meal } from '@/features/diet/model';
+import { MonthSpend } from '@/features/diet/month-spend';
 import { writeHardDay } from '@/features/diet/persist';
 import { RecipeSheet } from '@/features/diet/recipe-sheet';
 import { scheduleOf, withWorkoutHour } from '@/features/diet/routine';
@@ -95,7 +96,7 @@ export default function DietScreen() {
   const foodSheet = useRef<BottomSheetModal | null>(null);
   const recipeSheet = useRef<BottomSheetModal | null>(null);
   const [foods, setFoods] = useState<readonly Food[]>([]);
-  const [recipe, setRecipe] = useState<Meal | null>(null);
+  const [recipeId, setRecipeId] = useState<string | null>(null);
 
   const plan = diet ? planOn(diet.phases, diet.plans, today) : null;
   const week = menuWeek(addDays(today, weeksAhead * 7));
@@ -130,7 +131,7 @@ export default function DietScreen() {
     foodSheet.current?.present();
   };
   const openRecipe = (meal: Meal) => {
-    setRecipe(meal);
+    setRecipeId(meal.id);
     recipeSheet.current?.present();
   };
 
@@ -171,6 +172,9 @@ export default function DietScreen() {
       </Screen>
     );
   }
+
+  const recipe =
+    diet.plans.flatMap((row) => row.meals).find((meal) => meal.id === recipeId) ?? null;
 
   const badge = trained ? (
     <View className="flex-row items-center gap-3">
@@ -262,12 +266,20 @@ export default function DietScreen() {
             onRecipe={openRecipe}
           />
         ) : (
-          <DietShopping userId={userId} plan={plan} logs={diet.shoppingLogs} today={today} />
+          <>
+            <DietShopping userId={userId} plan={plan} logs={diet.shoppingLogs} today={today} />
+            <MonthSpend
+              plans={diet.plans}
+              logs={diet.shoppingLogs}
+              budget={plan.budget}
+              today={today}
+            />
+          </>
         )}
       </Screen>
 
       <FoodSheet ref={foodSheet} foods={foods} />
-      <RecipeSheet ref={recipeSheet} meal={recipe} cooked={plan.cooked} />
+      <RecipeSheet ref={recipeSheet} userId={userId} meal={recipe} cooked={plan.cooked} />
     </>
   );
 }
