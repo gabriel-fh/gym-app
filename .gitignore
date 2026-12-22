@@ -42,6 +42,10 @@ example
 /ios
 /android
 
+# gradle output of the local native modules
+modules/*/android/build/
+modules/*/android/.gradle/
+
 # secrets
 .env
 .env.*
@@ -63,3 +67,6 @@ certs/
 
 # Local output of npm run db:media:build -- --dry
 .media-preview/
+
+# Mocks HTML temporários das telas, só para aprovar design
+prints/

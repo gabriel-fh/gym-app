@@ -65,7 +65,7 @@ function ThreadRow({ thread, current, onOpen, onDelete }: RowProps) {
         </Body>
         <Caption>
           {current
-            ? `${when(thread.lastMessageAt)} · ${strings.coach.current}`
+            ? `${when(thread.lastMessageAt)}, ${strings.coach.current}`
             : when(thread.lastMessageAt)}
         </Caption>
       </Pressable>

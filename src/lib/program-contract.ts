@@ -78,15 +78,10 @@ export const workoutSchema = z.object({
   exercises: z.array(workoutExerciseSchema).min(1),
 });
 
-export const scheduleEntrySchema = z.object({
-  weekday: z.number().int().min(1).max(7),
-  kind: dayKindSchema,
-  workout: z
-    .string()
-    .regex(/^[A-Z]$/)
-    .optional(),
-  title: z.string().optional(),
-  notes: z.string().optional(),
+/** How long the phase trains before a day off, and how many days off follow. */
+export const rhythmSchema = z.object({
+  workouts_in_a_row: z.number().int().min(1).max(14).optional(),
+  rest_days: z.number().int().min(1).max(7).optional(),
 });
 
 export const scheduleOverrideSchema = z.object({
@@ -139,12 +134,12 @@ export const programHeaderSchema = z.object({
 
 export const programContractSchema = z
   .object({
-    contract_version: z.literal(1),
+    contract_version: z.literal(2),
     program: programHeaderSchema,
     exercises: z.array(exerciseSchema).min(1),
     workouts: z.array(workoutSchema).min(1),
-    schedule: z.object({
-      weekly: z.array(scheduleEntrySchema).default([]),
+    // The sequence of the phase is the order of `workouts`; no day is tied to a weekday.
+    schedule: rhythmSchema.extend({
       overrides: z.array(scheduleOverrideSchema).default([]),
     }),
     assessment: assessmentSchema.optional(),
@@ -223,10 +218,6 @@ export const programContractSchema = z
       }
     };
 
-    contract.schedule.weekly.forEach((entry, index) => {
-      requireWorkout(entry, ['schedule', 'weekly', index]);
-    });
-
     contract.schedule.overrides.forEach((entry, index) => {
       requireWorkout(entry, ['schedule', 'overrides', index]);
 
@@ -238,15 +229,6 @@ export const programContractSchema = z
         });
       }
     });
-
-    const weekdays = contract.schedule.weekly.map((entry) => entry.weekday);
-    if (new Set(weekdays).size !== weekdays.length) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['schedule', 'weekly'],
-        message: 'two entries claim the same weekday',
-      });
-    }
 
     const { starts_on: start, ends_on: end } = contract.program;
     const inPhase = (date: string) => date >= start && date <= end;
@@ -270,12 +252,12 @@ export const programContractSchema = z
     });
 
     // An assessment day with nothing to measure opens an empty screen, weekly or not.
-    [...contract.schedule.weekly, ...contract.schedule.overrides].forEach((entry) => {
+    contract.schedule.overrides.forEach((entry) => {
       if (entry.kind === 'assessment' && !contract.assessment?.items.length) {
         ctx.addIssue({
           code: 'custom',
           path: ['assessment', 'items'],
-          message: 'an assessment day is scheduled but the assessment has no items',
+          message: 'an assessment day is set but the assessment has no items',
         });
       }
     });
@@ -287,23 +269,6 @@ export const programContractSchema = z
           code: 'custom',
           path: ['assessment', kind, 'due_on'],
           message: `${due} is outside the phase`,
-        });
-      }
-    });
-
-    // A workout no day points at never reaches the screen: almost always a typo in the
-    // schedule, which would leave the day it meant without a workout.
-    const scheduled = new Set(
-      [...contract.schedule.weekly, ...contract.schedule.overrides]
-        .map((entry) => entry.workout)
-        .filter(Boolean),
-    );
-    contract.workouts.forEach((workout, index) => {
-      if (!scheduled.has(workout.code)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['workouts', index, 'code'],
-          message: `workout ${workout.code} is on no day of the schedule`,
         });
       }
     });

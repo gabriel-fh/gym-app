@@ -1,12 +1,12 @@
 {
-  "contract_version": 1,
+  "contract_version": 2,
   "program": {
     "phase_number": 1,
     "name": "Fase 1: Base de barra",
     "source": "seed",
-    "goal": "Ganhar volume e técnica na barra fixa e firmar o hábito de treinar 5 dias por semana.",
-    "starts_on": "2026-11-23",
-    "ends_on": "2026-12-18",
+    "goal": "Ganhar volume e técnica na barra fixa e firmar o hábito de treinar tres dias e descansar um.",
+    "starts_on": "2026-12-18",
+    "ends_on": "2027-01-14",
     "weeks": 4,
     "goals": {
       "pull_up_ladder": [
@@ -703,46 +703,11 @@
     }
   ],
   "schedule": {
-    "weekly": [
-      {
-        "weekday": 1,
-        "kind": "workout",
-        "workout": "A"
-      },
-      {
-        "weekday": 2,
-        "kind": "workout",
-        "workout": "B"
-      },
-      {
-        "weekday": 3,
-        "kind": "workout",
-        "workout": "C"
-      },
-      {
-        "weekday": 4,
-        "kind": "workout",
-        "workout": "B"
-      },
-      {
-        "weekday": 5,
-        "kind": "workout",
-        "workout": "A"
-      },
-      {
-        "weekday": 6,
-        "kind": "active_recovery",
-        "title": "Caminhada de 30 a 40 min e alongamento"
-      },
-      {
-        "weekday": 7,
-        "kind": "rest",
-        "title": "Descanso total"
-      }
-    ],
+    "workouts_in_a_row": 3,
+    "rest_days": 1,
     "overrides": [
       {
-        "date": "2026-12-18",
+        "date": "2027-01-14",
         "kind": "assessment",
         "assessment": "final",
         "title": "Teste final"
@@ -751,11 +716,11 @@
   },
   "assessment": {
     "initial": {
-      "due_on": "2026-11-23",
+      "due_on": "2026-12-18",
       "notes": "Faça antes do primeiro treino. O ideal é no sábado ou domingo anterior. Se fizer na segunda, descanse 10 min antes do Treino A."
     },
     "final": {
-      "due_on": "2026-12-18",
+      "due_on": "2027-01-14",
       "notes": "Mesmos testes, mesma ordem."
     },
     "rules": "Descanse 5 min entre os testes de barra. Rep válida: braço esticado embaixo e queixo acima da barra.",

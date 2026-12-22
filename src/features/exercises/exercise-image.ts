@@ -1,7 +1,8 @@
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { EXERCISE_BUCKET, imageSource, signExerciseImages } from './media';
+import { imageSource, signExerciseImages } from './media';
+import { locate } from './media-path';
 
 /** A signed URL lives an hour; it is renewed a little before, never served dead. */
 const SIGNED_SECONDS = 60 * 60;
@@ -94,12 +95,14 @@ const base = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 
 /** Reads nothing by itself: it only gives a picture held on disk something to stand on. */
 function unsignedUrl(path: string): string {
-  return `${base}/storage/v1/object/authenticated/${EXERCISE_BUCKET}/${path}`;
+  const { bucket, file } = locate(path);
+  return `${base}/storage/v1/object/authenticated/${bucket}/${file}`;
 }
 
 /** The key the picture is kept under on disk: its path, the same for every URL of it. */
 export function cacheKeyOfPath(path: string): string {
-  return `${EXERCISE_BUCKET}/${path}`;
+  const { bucket, file } = locate(path);
+  return `${bucket}/${file}`;
 }
 
 function flush(own: Batch) {

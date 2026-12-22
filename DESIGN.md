@@ -13,19 +13,19 @@ Os valores vivem em `src/theme/tokens.ts`. `src/global.css` repete os mesmos val
 como variáveis CSS para o NativeWind, e `src/theme/tokens.test.ts` quebra se os dois
 divergirem. Nunca escreva um hex solto num componente.
 
-| Papel | Claro | Escuro |
-| --- | --- | --- |
-| background | `#F2F2F7` | `#101113` |
-| surface | `#FFFFFF` | `#1B1C20` |
+| Papel        | Claro     | Escuro    |
+| ------------ | --------- | --------- |
+| background   | `#F2F2F7` | `#101113` |
+| surface      | `#FFFFFF` | `#1B1C20` |
 | surfaceMuted | `#E8E8ED` | `#26272D` |
-| border | `#DCDCE2` | `#303138` |
-| text | `#111114` | `#F3F1EA` |
-| textMuted | `#6D6D73` | `#9A9BA1` |
-| accent | `#D9562E` | `#D9562E` |
-| accentFill | `#BF4428` | `#BF4428` |
-| onAccent | `#FFF6F2` | `#FFF6F2` |
-| danger | `#D92D20` | `#FF8A7A` |
-| success | `#127A46` | `#5FBF8B` |
+| border       | `#DCDCE2` | `#303138` |
+| text         | `#111114` | `#F3F1EA` |
+| textMuted    | `#6D6D73` | `#9A9BA1` |
+| accent       | `#D9562E` | `#D9562E` |
+| accentFill   | `#BF4428` | `#BF4428` |
+| onAccent     | `#FFF6F2` | `#FFF6F2` |
+| danger       | `#D92D20` | `#FF8A7A` |
+| success      | `#127A46` | `#5FBF8B` |
 
 Regras:
 
@@ -61,13 +61,30 @@ trabalhos deste app.
 Cinco passos. Nenhum componente escreve um tamanho fora desta tabela, e um literal
 num `className` é defeito.
 
-| Papel | Tamanho / linha | Peso | Onde |
-| --- | --- | --- | --- |
-| Display | 56 / 58 | bold | um por tela, sempre um número (o cronômetro) |
-| Título de tela | 28 / 32 | bold | o cabeçalho |
-| Headline | 18 / 24 | semibold | nomeia o bloco que abre |
-| Body | 16 / 22 | regular | o texto e o título de linha de lista |
-| Caption | 13 / 18 | regular | secundário, rótulo de grupo (medium) |
+| Papel          | Tamanho / linha | Peso     | Onde                                         |
+| -------------- | --------------- | -------- | -------------------------------------------- |
+| Display        | 56 / 58         | bold     | um por tela, sempre um número (o cronômetro) |
+| Título de tela | 28 / 32         | bold     | o cabeçalho                                  |
+| Headline       | 18 / 24         | semibold | nomeia o bloco que abre                      |
+| Body           | 16 / 22         | regular  | o texto e o título de linha de lista         |
+| Caption        | 13 / 18         | regular  | secundário, rótulo de grupo (medium)         |
+
+**Classe de peso só escolhe o arquivo da fonte.** Cada peso da Archivo é um arquivo, e o
+Tailwind somava `fontWeight: 700` ao `font-bold`. O Android procurava um negrito do negrito,
+não achava e desenhava Roboto: todo título e todo número grande do app saíam na fonte do
+sistema. `tailwind.config.js` zera a escala de peso e `tokens.test.ts` segura isso. Um
+`TextInput` com `style` leva `fontFamily` junto do tamanho, pelo mesmo motivo.
+
+**Bloco se nomeia com `BlockHeader`.** Título em Headline e dica em Caption. Os dois em 13 e
+na mesma cor viram uma linha só para o olho.
+
+**Mais e menos são o `StepButton`**, com ícone. O `+` e o `-` digitados saem na altura da letra,
+cada um num lugar.
+
+**Nota em branco não é zero.** Sem resposta, o cursor da escala fica cinza e o lugar do número
+diz "Em branco". A brasa só aparece quando existe resposta.
+
+**Decimal leva vírgula**: todo número com casa passa por `writeDecimal`.
 
 Todo número que o olho lê em coluna ou vê mudar é tabular.
 
@@ -78,19 +95,19 @@ Tamanho grande sem motivo é o defeito mais caro aqui. Um nome numa linha de aju
 
 Vêm dos blocos de ajustes do próprio Reacticx, que acertam isso num telefone.
 
-| | |
-| --- | --- |
-| Altura de linha de lista | 50 |
-| Glifo numa linha | 19 |
-| Vão entre glifo e texto | 13 |
-| Padding lateral de linha | 16 |
-| Padding de cartão | 16 |
-| Raio de cartão | 20 |
-| Raio de controle | 14 |
-| Raio de campo e bloco pequeno | 8 |
-| Vão entre seções | 26 |
-| Altura da tab bar | 80 mais o inset do aparelho |
-| Alvo de toque na sessão de treino | 56 no mínimo |
+|                                   |                             |
+| --------------------------------- | --------------------------- |
+| Altura de linha de lista          | 50                          |
+| Glifo numa linha                  | 19                          |
+| Vão entre glifo e texto           | 13                          |
+| Padding lateral de linha          | 16                          |
+| Padding de cartão                 | 16                          |
+| Raio de cartão                    | 20                          |
+| Raio de controle                  | 14                          |
+| Raio de campo e bloco pequeno     | 8                           |
+| Vão entre seções                  | 26                          |
+| Altura da tab bar                 | 80 mais o inset do aparelho |
+| Alvo de toque na sessão de treino | 56 no mínimo                |
 
 ## Ícones
 
@@ -114,6 +131,10 @@ Cada item aqui já esteve no app e foi removido porque na tela não funcionava.
 - Estado vazio feito de ladrilho, título e três bullets com ícone.
 - O plano do projeto dentro da interface: sem número de etapa, sem roadmap.
 - Mais de uma cor de destaque.
+- Ponto do meio colando metadados. "3 séries de 2 reps", "50 min, 6 exercícios": é frase,
+  então leva preposição ou vírgula.
+- Entrada escalonada de blocos ao abrir a tela.
+- Torcida e slogan. O texto diz o que aconteceu e para.
 
 ## Tab bar
 
@@ -121,16 +142,26 @@ Flutuante: uma pílula branca que não encosta na borda de baixo nem nas laterai
 página correndo por baixo e em volta dela. Raio 20, 16 de respiro nas laterais, 12
 acima da borda, mais o inset do aparelho.
 
+**Embaixo dela a página some no fundo.** Um véu na cor do fundo começa transparente no topo
+da pílula e chega a 94% na base, até a borda da tela. Sem ele, um botão cortado pela barra
+reaparecia embaixo e parecia mais um controle dela. O véu também segura o toque.
+
 É o único lugar do app com sombra, porque é a única coisa que de fato está fora da
-página em vez de fazer parte dela. A aba em que você está é a única que carrega a
-brasa, ícone e rótulo juntos, então a barra nunca precisa de uma segunda marca para
-dizer onde você está.
+página em vez de fazer parte dela. A aba em que você está leva a brasa só no
+ícone; o rótulo vai para a cor do texto e para semibold. Brasa em letra de 13 dá 3,5:1 na
+barra clara, abaixo do AA.
 
 A `curved-bottom-tabs` do Reacticx foi tentada e descartada: a curva é desenhada três
 telas de largura para poder deslizar, e vazava para fora do recorte.
 
 O respiro que uma tela de aba deixa no fim é `tabBarHeight` mais o inset, pelo
 `Screen`.
+
+## Treino (hoje)
+
+**O treino do dia vem logo depois da semana, com o botão acima da tab bar.** É a tarefa da
+tela. A faixa dos outros treinos fica embaixo e nunca repete o que o cartão do dia já
+mostra: o de hoje ou, no descanso, o próximo.
 
 ## Perfil
 
@@ -267,7 +298,9 @@ dois registros.
 por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
 vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta
 dois controles e um número para dizer isso. Tocar na última pastilha cheia devolve ela,
-que é a única forma de desfazer um toque sem querer.
+que é a única forma de desfazer um toque sem querer. O dia de hoje aparece também na aba
+Treino, abaixo do treino, porque marcar o que acabou de ser feito não pode pedir uma
+viagem ao Calendário. Os outros dias continuam só lá.
 
 **Tocar numa data abre o dia.** A folha diz o que a fase pediu e o que saiu dali. Um dia
 passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como feito": um
@@ -276,17 +309,61 @@ sem séries, porque não há nada honesto para pôr nelas.
 
 ## Progresso
 
-**Um número que é a resposta inteira não vira gráfico.** Sequência e treinos da fase
-são dois ladrilhos com o número grande; plotar dois pontos para dizer "1" seria um
-gráfico desenhado para parecer análise.
+**A pergunta da tela é "estou em dia?", e ela é respondida até hoje.** Comparar o feito
+com o que a semana inteira pede diz "faltam 2" numa segunda de manhã, quando não falta
+nada. A conta vai do começo da fase até hoje, hoje incluído, então "Faltam N treinos" é
+dívida de verdade.
 
-**A aderência é uma série só, então não leva legenda.** O título já a nomeia. As barras
-são finas, com a ponta arredondada presa na base, a grade é recessiva e nenhum número é
-escrito em cima de barra nenhuma: o valor da semana aparece no lugar da legenda quando a
-barra é tocada.
+**A faixa da semana diz qual dia deve.** Sete colunas, uma por dia: dia treinado leva a
+letra do treino, descanso fica vazio e dia que ainda vem fica tracejado. Hoje é marcado
+duas vezes, pelo anel em brasa e pelo peso da inicial, porque seleção e estado nunca
+dependem só de cor.
 
-**O teto do gráfico é o que a semana pede.** Uma semana cheia encosta no topo, então a
-barra diz "feitos sobre devidos" sem uma segunda série disputando o mesmo eixo.
+**A barra da fase fica junto do nome da fase.** Ela mede a fase inteira, não a semana,
+então a legenda é "Fase 1: Base de barra, 3 de 21 treinos": o escopo vem antes do
+número, no mesmo bloco.
+
+**A escada da barra são blocos, não um número grande.** O número do topo e os blocos
+diziam a mesma coisa duas vezes, e um deles era maior. Ficaram os blocos, que são a
+contagem, mais uma linha com a leitura e de onde ela veio: da melhor série registrada
+ou do teste da avaliação, nunca sem dizer qual.
+
+**Reps de barra são uma coluna por treino.** Cada coluna soma as séries do movimento
+naquele treino. Barra negativa não entra: é outro exercício. Uma marca clara diz o que
+a semana pediu, respeitando `program_week_overrides`, e é desenhada por cima da coluna
+que passou dela, porque ali o que interessa é a diferença.
+
+**Nenhum número é escrito em cima de barra nenhuma.** O eixo carrega os valores, em 0,
+meio e um teto par acima da maior marca. A barra tem a ponta arredondada presa na base
+e a grade é recessiva.
+
+**Com menos de três colunas não existe gráfico.** Duas barras num plano desenhado para
+doze lêem como quebrado, não como espaço sobrando. Abaixo de três treinos a seção vira
+linhas, uma por treino.
+
+**Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
+tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
+
+**"Onde dá para subir" compara a última sessão de cada treino com o que ela pediu.**
+Cinco classificações e nada no meio: abaixo (alguma série menor que o mínimo), acima
+(todas no máximo e alguma passou), no teto (todas exatamente no máximo), na faixa
+(todas do mínimo para cima e alguma abaixo do máximo), sem meta (exercício sem reps
+nem segundos definidos). A lista sai nessa ordem, o que pede ação primeiro.
+
+**O treino se escolhe num trilho, não em pastilhas.** Uma letra numa pastilha sai um
+círculo do tamanho das células do dia logo acima, e duas coisas redondas do mesmo
+tamanho dizendo coisas diferentes lêem como a mesma coisa. O trilho tem um segmento
+por treino, o escolhido em `surface` sobre `surfaceMuted`.
+
+**Recordes e fases são telas, não seções.** Lista que cresce sozinha não cabe embaixo
+de outras cinco seções. As duas entram como linhas de 50 num bloco só, o idioma de
+lista do app, nunca como dois cartões. Tocar num recorde abre o movimento, que guarda a
+melhor série e os três últimos treinos.
+
+**A última vez fica ao lado do que vai ser feito.** Na tela do exercício, durante o
+treino, um bloco diz a data e as séries da última vez. É a conta que se faz antes de
+escolher a carga. Sem última vez não há bloco: um vazio ali seria só mais uma coisa para
+ler com a barra esperando.
 
 **Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
 estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
@@ -298,39 +375,56 @@ trocar, é perder.
 
 **O peso é uma leitura com data, então mora no dia.** O registro fica na folha do dia,
 uma linha por data, e não no perfil, que só sabe mostrar a última. A linha do peso é
-clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista.
+clara e não em brasa: a brasa é do que foi feito, e a balança não é conquista. O maior e
+o menor valor ficam ao lado da linha e as duas datas embaixo: sem escala, 300 g e 3 kg
+desenham a mesma subida.
 
-**A linha é a melhor série de cada treino, não o volume do treino.** O volume sobe e
-desce com quantas séries a fase pediu naquela semana, e uma linha que sobe porque o
-plano mudou não diz nada sobre mim. Uma linha por movimento, escolhido num chip, porque
-seis linhas num gráfico só viram um novelo.
+**Gráfico alto não rouba o scroll da página.** Nenhum gráfico da tela tem gesto: uma
+forma que se lê não precisa ser interrogada, e um pan que captura o dedo no meio da
+tela prende a rolagem.
 
-**Duas medidas não dividem um gráfico.** Reps e segundos não têm a mesma escala, então
-cada movimento tem a sua linha e a sua unidade, nunca dois eixos no mesmo plano.
+### Dois focos
 
-**Com um ponto só não existe linha.** A seção diz isso e não desenha nada: dois pontos
-são o mínimo para haver direção.
+A tela se divide em "Corpo e força" e "Energia e libido". O segundo mostra os hábitos
+marcados e a nota da semana lado a lado, e não tira conclusão de nenhum dos dois. Em
+branco é resposta válida: nada pede para ser preenchido.
 
-**O radar é para a pergunta que ele responde bem: que formato mudou.** A avaliação tem
-dez itens e duas leituras, começo e fim da fase. Vinte barras agrupadas duas a duas não
-cabem num telefone, e a pergunta nem é quanto cada item rendeu, é o desenho que o corpo
-ficou. Cada eixo é normalizado pelo próprio teto, porque reps, segundos e quilos não
-dividem escala, e o valor real com unidade fica na tela da avaliação.
+## Coach
 
-**O peso corporal fica fora do radar.** Mais peso não é melhor, e um eixo que cresce
-pelo motivo errado faz o formato inteiro mentir.
+**A conversa vazia oferece perguntas tiradas do treino.** Até três, do que ficou abaixo do
+pedido, do treino que faltou e da semana que vem. Tocar põe a pergunta no campo e não
+envia: quem pergunta é quem treina, e uma resposta custa.
 
-**Duas séries, duas formas, uma cor só.** O começo é o contorno cinza, o fim é a brasa.
-A legenda nomeia as duas, então a identidade nunca depende de enxergar o tom. Um eixo do
-radar cabe uma palavra, então os nomes vêm de um dicionário por chave em `src/strings`,
-com o rótulo cortado na vírgula como reserva.
+**A espera tem luz passando.** "Pensando" é atravessado por um brilho, o mesmo gesto do
+esqueleto de carregamento. Com movimento reduzido, fica parado.
 
-**Gráfico alto não rouba o scroll da página.** O radar tem 300 de altura e o gesto dele
-desligado: uma forma que se lê não precisa ser interrogada, e um pan que captura o dedo
-no meio da tela prende a rolagem.
+## Vibração
 
-**Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
-tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
+**A mão sente escolha, marca e coisa feita.** Trocar de aba ou de segmento dá um toque
+curto; marcar hábito, refeição ou compra, um liga ou desliga; série registrada, treino
+começado ou encerrado e resposta do coach chegando, uma confirmação; envio que falhou,
+uma recusa. Abrir tela, voltar e rolar ficam mudos: vibração em tudo não diz nada. Quem
+decide se ela existe é o ajuste do Android.
+
+## Dieta
+
+**A próxima refeição é a única aberta.** As outras três são linhas com hora, nome e
+marca. Quem abre a aba está com fome, não procurando um painel.
+
+**Nenhum número julga.** Sem calorias, nota, sequência ou aviso de refeição esquecida.
+O gasto do mês é uma barra neutra contra o teto, sem alerta quando passa.
+
+**A foto é da comida.** Até existir a foto do prato, os alimentos da refeição aparecem
+lado a lado. Nenhum ícone ou ilustração entra no lugar.
+
+**A receita salva vem primeiro.** "Outra ideia" fica ao lado dela e nunca a substitui,
+então sem internet a tela continua inteira.
+
+**O dia difícil tira, não acrescenta.** A tela troca as refeições por três coisas simples
+e pelo CVV, sem cor de alerta. O dia vale como cumprido.
+
+**Nada promete efeito.** O texto diz que comer ajuda a evitar falta de nutrientes. Nunca
+diz que um alimento aumenta testosterona ou libido.
 
 ## Movimento
 
@@ -346,19 +440,19 @@ se tem trabalho aqui. **É lido antes de escrever qualquer componente novo.**
 
 Copiados e adaptados aos tokens em `src/components/ui/reacticx`:
 
-| Componente | Por que está aqui |
-| --- | --- |
-| `pressable` | O toque padrão do app: recuo e háptico. |
-| `list` | O Perfil inteiro. Adaptado às medidas acima e sem a borda que vinha do iOS. |
-| `switch` | Interruptores, no tamanho `sm`. |
-| `progress`, `circular-progress` | Progresso da fase e anel de descanso. |
-| `rolling-counter` | Contagens que mudam durante a sessão. |
-| `check-box` | Checklist de aquecimento. |
-| `segmented-control` | Seletor das configurações. |
-| `Shimmer` | Esqueleto de carregamento, no lugar de um spinner. |
-| `Toast` | Aviso que não interrompe. |
-| `icon-tile`, `squircle-view` | Dependências dos acima. |
-| `animated-theme-toggle` | Troca de tema no Perfil. |
+| Componente                      | Por que está aqui                                                           |
+| ------------------------------- | --------------------------------------------------------------------------- |
+| `pressable`                     | O toque padrão do app: recuo e háptico.                                     |
+| `list`                          | O Perfil inteiro. Adaptado às medidas acima e sem a borda que vinha do iOS. |
+| `switch`                        | Interruptores, no tamanho `sm`.                                             |
+| `progress`, `circular-progress` | Progresso da fase e anel de descanso.                                       |
+| `rolling-counter`               | Contagens que mudam durante a sessão.                                       |
+| `check-box`                     | Checklist de aquecimento.                                                   |
+| `segmented-control`             | Seletor das configurações.                                                  |
+| `Shimmer`                       | Esqueleto de carregamento, no lugar de um spinner.                          |
+| `Toast`                         | Aviso que não interrompe.                                                   |
+| `icon-tile`, `squircle-view`    | Dependências dos acima.                                                     |
+| `animated-theme-toggle`         | Troca de tema no Perfil.                                                    |
 
 Componente decorativo não entra, mesmo existindo no registro.
 

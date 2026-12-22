@@ -12,6 +12,7 @@ import { View } from 'react-native';
 import { Sheet } from '@/components/ui/sheet';
 import { Body, Caption, Headline, ScreenTitle } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { writeDecimal } from '@/lib/decimal';
 import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -71,7 +72,7 @@ export const ProfileDetailsSheet = forwardRef<BottomSheetModal>(
               />
               <Row
                 label={strings.profile.weight}
-                value={metrics.data?.weight_kg ? `${metrics.data.weight_kg} kg` : '-'}
+                value={metrics.data?.weight_kg ? `${writeDecimal(metrics.data.weight_kg)} kg` : '-'}
                 note={weighedOn}
               />
             </View>

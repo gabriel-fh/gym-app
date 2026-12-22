@@ -14,7 +14,7 @@ import { Scale } from '@/components/ui/scale';
 import { Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius, typeScale } from '@/theme/tokens';
+import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
 import type { CheckIn } from './persist';
 
@@ -67,7 +67,7 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
             <Caption style={{ fontVariant: ['tabular-nums'] }}>{summary}</Caption>
           </View>
 
-          <View className="gap-5 rounded-md bg-surface p-4">
+          <View className="gap-5">
             <Scale
               label={strings.session.effort}
               words={strings.session.effortWords}
@@ -102,6 +102,7 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
                 borderRadius: radius.sm,
                 backgroundColor: colors.surfaceMuted,
                 color: colors.text,
+                fontFamily: fontFamily.regular,
                 fontSize: typeScale.body.size,
               }}
             />

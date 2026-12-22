@@ -10,6 +10,7 @@ import {
   REST_CATEGORY_ID,
   type RestSound,
 } from '@/lib/notifications';
+import { localDateToday } from '@/lib/local-date';
 import { appStorage, readJson, writeJson } from '@/lib/storage';
 import { enqueue, readQueue } from '@/lib/sync-queue';
 import { strings } from '@/strings';
@@ -29,12 +30,14 @@ import {
   stretchRest,
   resumeExercise,
   setImage,
+  setLoadOn,
   skipExercise,
   lastSetOf,
   undoLastSet,
   writeNote,
   DOUBLE_TAP_GUARD_MS,
   plannedLog,
+  type ImageChange,
   type LogInput,
 } from './actions';
 import { defaultValue, sessionDraftSchema, type SessionDraft } from './model';
@@ -115,8 +118,36 @@ function restore(): SessionDraft | null {
     write(kept);
   }
 
+  if (closedIfOver(kept)) {
+    return null;
+  }
+
   queueAll(kept);
   return kept;
+}
+
+/**
+ * A workout left open on a day that has passed is over, whatever the phone still
+ * holds. It closes itself on the way in, as partial when something was logged and as
+ * discarded when nothing was, so the bar never counts a session in days.
+ */
+function closedIfOver(draft: SessionDraft): boolean {
+  if (draft.localDate >= localDateToday()) {
+    return false;
+  }
+
+  const logged = draft.exercises.some((exercise) => exercise.sets.length > 0);
+
+  queueAll(endRest(draft), {
+    status: logged ? 'partial' : 'discarded',
+    effort: null,
+    energy: null,
+    sleep: null,
+    notes: null,
+  });
+
+  write(null);
+  return true;
 }
 
 /**
@@ -257,7 +288,9 @@ type Actions = {
   /** Saves what I wrote about a movement, against the movement itself. */
   saveNote: (exerciseId: string, note: string) => void;
   /** The picture of a movement, replaced while the workout is open. */
-  changeImage: (exerciseId: string, imagePath: string | null) => void;
+  changeImage: (exerciseId: string, change: ImageChange) => void;
+  /** Puts one load on every set of an exercise that is already in, and saves it. */
+  changeLoad: (exerciseId: string, addedLoadKg: number | null) => void;
   focus: (exerciseId: string) => void;
   nudge: (deltaSeconds: number) => Promise<void>;
   /**
@@ -498,11 +531,18 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       await settle();
     },
 
-    changeImage: (exerciseId, imagePath) => {
+    changeImage: (exerciseId, change) => {
       const draft = get().draft;
       if (!draft) return;
 
-      commit(setImage(draft, exerciseId, imagePath), false);
+      commit(setImage(draft, exerciseId, change), false);
+    },
+
+    changeLoad: (exerciseId, addedLoadKg) => {
+      const draft = get().draft;
+      if (!draft) return;
+
+      commit(setLoadOn(draft, exerciseId, addedLoadKg), true);
     },
 
     edit: (exerciseId, setId, change) => {

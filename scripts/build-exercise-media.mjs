@@ -225,7 +225,7 @@ async function store(objectPath, body) {
 async function referenced() {
   const [catalog, own] = await Promise.all([
     admin.from('exercises').select('image_path, animation_path'),
-    admin.from('exercise_images').select('image_path'),
+    admin.from('exercise_images').select('image_path, animation_path'),
   ]);
   const failed = catalog.error ?? own.error;
   if (failed) {
@@ -233,7 +233,7 @@ async function referenced() {
   }
   return new Set([
     ...catalog.data.flatMap((row) => [row.image_path, row.animation_path]),
-    ...own.data.map((row) => row.image_path),
+    ...own.data.flatMap((row) => [row.image_path, row.animation_path]),
   ]);
 }
 

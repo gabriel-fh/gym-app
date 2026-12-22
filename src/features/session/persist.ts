@@ -1,4 +1,4 @@
-import { enqueue } from '@/lib/sync-queue';
+import { enqueue, enqueueMany, type Write } from '@/lib/sync-queue';
 
 import { setsDone } from './model';
 import type { SessionDraft, SetLog } from './model';
@@ -18,47 +18,70 @@ export type CheckIn = {
   notes: string | null;
 };
 
-export function queueSession(draft: SessionDraft, finished?: { status: FinishStatus } & CheckIn) {
-  enqueue('sessions', draft.id, {
-    id: draft.id,
-    user_id: draft.userId,
-    program_id: draft.programId,
-    program_workout_id: draft.programWorkoutId,
-    kind: draft.kind,
-    local_date: draft.localDate,
-    week_number: draft.weekNumber,
-    occurrence_date: draft.occurrenceDate ?? null,
-    started_at: draft.startedAt,
-    status: finished?.status ?? 'in_progress',
-    finished_at: finished ? new Date().toISOString() : null,
-    effort: finished?.effort ?? null,
-    energy: finished?.energy ?? null,
-    sleep: finished?.sleep ?? null,
-    notes: finished?.notes ?? null,
-  });
+function sessionWrite(draft: SessionDraft, finished?: { status: FinishStatus } & CheckIn): Write {
+  return {
+    table: 'sessions',
+    rowId: draft.id,
+    payload: {
+      id: draft.id,
+      user_id: draft.userId,
+      program_id: draft.programId,
+      program_workout_id: draft.programWorkoutId,
+      kind: draft.kind,
+      local_date: draft.localDate,
+      week_number: draft.weekNumber,
+      occurrence_date: draft.occurrenceDate ?? null,
+      started_at: draft.startedAt,
+      status: finished?.status ?? 'in_progress',
+      finished_at: finished ? new Date().toISOString() : null,
+      effort: finished?.effort ?? null,
+      energy: finished?.energy ?? null,
+      sleep: finished?.sleep ?? null,
+      notes: finished?.notes ?? null,
+    },
+  };
+}
+
+export function queueSession(
+  draft: SessionDraft,
+  finished?: { status: FinishStatus } & CheckIn,
+): void {
+  enqueueMany([sessionWrite(draft, finished)]);
 }
 
 /** Only the exercises that were touched: an untouched one carries no information. */
-export function queueExercises(draft: SessionDraft): void {
+function exerciseWrites(draft: SessionDraft): Write[] {
+  const writes: Write[] = [];
+
   for (const exercise of draft.exercises) {
     if (exercise.status === 'pending' && setsDone(exercise) === 0) {
       continue;
     }
 
-    enqueue('session_exercises', exercise.id, {
-      id: exercise.id,
-      session_id: draft.id,
-      exercise_id: exercise.exerciseId,
-      program_workout_exercise_id: exercise.programWorkoutExerciseId,
-      position: exercise.position,
-      status: exercise.status,
-      skip_reason: exercise.skipReason,
+    writes.push({
+      table: 'session_exercises',
+      rowId: exercise.id,
+      payload: {
+        id: exercise.id,
+        session_id: draft.id,
+        exercise_id: exercise.exerciseId,
+        program_workout_exercise_id: exercise.programWorkoutExerciseId,
+        position: exercise.position,
+        status: exercise.status,
+        skip_reason: exercise.skipReason,
+      },
     });
 
     for (const set of exercise.sets) {
-      enqueue('set_logs', set.id, setRow(exercise.id, set));
+      writes.push({ table: 'set_logs', rowId: set.id, payload: setRow(exercise.id, set) });
     }
   }
+
+  return writes;
+}
+
+export function queueExercises(draft: SessionDraft): void {
+  enqueueMany(exerciseWrites(draft));
 }
 
 function setRow(exerciseId: string, set: SetLog): Record<string, unknown> {
@@ -89,7 +112,10 @@ export function queueUndoneSet(exerciseId: string, set: SetLog, at = new Date())
   enqueue('set_logs', set.id, { ...setRow(exerciseId, set), deleted_at: at.toISOString() });
 }
 
+/**
+ * The whole session as one write of the queue. The session row goes first, because the
+ * flush sends a table at a time and the server never sees a set before its exercise.
+ */
 export function queueAll(draft: SessionDraft, finished?: { status: FinishStatus } & CheckIn): void {
-  queueSession(draft, finished);
-  queueExercises(draft);
+  enqueueMany([sessionWrite(draft, finished), ...exerciseWrites(draft)]);
 }

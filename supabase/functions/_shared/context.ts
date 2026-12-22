@@ -45,7 +45,7 @@ export async function trainingContext(
     db
       .from('programs')
       .select(
-        'id, phase_number, name, goal, goals, coach_notes, starts_on, ends_on, weeks, week_offset, status, queue_from',
+        'id, phase_number, name, goal, goals, coach_notes, starts_on, ends_on, weeks, week_offset, status, queue_from, workouts_in_a_row, rest_days',
       )
       .in('status', ['scheduled', 'active']),
     db
@@ -67,7 +67,6 @@ export async function trainingContext(
     today,
     profile: profile.error ? null : (profile.data ?? null),
     phase,
-    weekly: [],
     exceptions: [],
     workouts: [],
     prescribed: [],
@@ -85,43 +84,32 @@ export async function trainingContext(
   }
 
   if (phase) {
-    const [weekly, exceptions, workouts, items, results, finished, skips] = await Promise.all([
-      db
-        .from('program_schedule')
-        .select('weekday, kind, title, program_workout_id')
-        .eq('program_id', phase.id),
+    const [exceptions, workouts, items, results, finished] = await Promise.all([
       db
         .from('program_schedule_overrides')
         .select('on_date, kind, title, program_workout_id')
         .eq('program_id', phase.id),
-      db.from('program_workouts').select('id, code, name').eq('program_id', phase.id),
+      db
+        .from('program_workouts')
+        .select('id, code, name, position')
+        .eq('program_id', phase.id)
+        .order('position', { ascending: true }),
       db
         .from('program_assessment_items')
         .select('key, label, unit, position')
         .eq('program_id', phase.id)
         .order('position', { ascending: true }),
       db.from('assessment_results').select('kind, item_key, value').eq('program_id', phase.id),
+      // The days in a row are counted over the whole history, phases before this included.
       db
         .from('sessions')
-        .select('id, local_date, program_workout_id, occurrence_date')
-        .eq('program_id', phase.id)
+        .select('id, local_date, program_workout_id')
         .in('status', ['completed', 'partial']),
-      db
-        .from('day_changes')
-        .select('local_date')
-        .eq('program_id', phase.id)
-        .eq('kind', 'skipped')
-        .is('cancelled_at', null),
     ]);
 
-    input.weekly = rows('grade da fase', weekly);
-    // Without the grid or today's exceptions the day cannot be told, and a base workout
-    // must not be offered as today's.
-    input.todayUnknown = Boolean(weekly.error || exceptions.error);
-    input.exceptions = rows('exceções da agenda', exceptions).map((row) => ({
-      ...row,
-      weekday: 0,
-    }));
+    // Without today's exceptions the day cannot be told.
+    input.todayUnknown = Boolean(exceptions.error);
+    input.exceptions = rows('exceções da agenda', exceptions);
     input.workouts = rows('treinos da fase', workouts);
     input.assessment = rows('avaliação', items);
     input.results = rows('avaliação', results).map((row) => ({
@@ -129,42 +117,44 @@ export async function trainingContext(
       value: row.value === null ? null : Number(row.value),
     }));
 
-    // The queue: which workout today offers, given what was done and skipped.
-    const queueUnknown = Boolean(finished.error || skips.error);
+    // What the rhythm asks of today, from the sequence and what was done.
+    const queueUnknown = Boolean(finished.error || workouts.error);
     if (!input.todayUnknown) {
       if (queueUnknown) {
-        missing.push('fila de treinos');
+        missing.push('histórico de treinos');
       }
       const done = finished.data ?? [];
       const queue = queueOf({
         program: phase,
-        weekly: input.weekly,
-        overrides: input.exceptions,
+        workouts: (workouts.data ?? []).map((row, position) => ({
+          id: row.id,
+          code: row.code,
+          position,
+        })),
         finished: done.map((row) => ({
           id: row.id,
           localDate: row.local_date,
           workoutId: row.program_workout_id,
-          occurrenceDate: row.occurrence_date,
         })),
-        skipped: (skips.data ?? []).map((row) => row.local_date),
         today,
       });
-      const offer = queue.offers.find((row) => row.on === today);
+      const asked = queue.ahead.find((row) => row.date === today);
       input.queue = {
-        offered: offer ? { workoutId: offer.workoutId, occurrenceDate: offer.date } : null,
+        asked: asked ? { workoutId: asked.workoutId, kind: asked.kind } : null,
         doneToday: done.some((row) => row.local_date === today),
-        behind: queue.behind.length,
+        inARow: queue.inARow,
+        workoutsInARow: queue.rhythm.workoutsInARow,
+        restDays: queue.rhythm.restDays,
         unknown: queueUnknown,
       };
     }
 
-    const planned = input.todayUnknown ? null : entryOn(today, input.weekly, input.exceptions);
+    const override = input.todayUnknown ? null : entryOn(today, input.exceptions);
     const workoutId =
-      planned?.kind === 'workout' && input.queue && !input.queue.unknown
-        ? input.queue.doneToday
-          ? null
-          : (input.queue.offered?.workoutId ?? null)
-        : (planned?.program_workout_id ?? null);
+      override?.program_workout_id ??
+      (input.queue && !input.queue.unknown && !input.queue.doneToday
+        ? (input.queue.asked?.workoutId ?? null)
+        : null);
     const entry = workoutId ? { program_workout_id: workoutId } : null;
 
     if (entry?.program_workout_id) {

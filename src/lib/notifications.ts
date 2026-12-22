@@ -252,6 +252,7 @@ export async function scheduleTestAlarm(sound: RestSound = 'twoBeeps'): Promise<
 
 export const REMINDER_CHANNEL_ID = 'reminders';
 export const PROGRAM_CHANNEL_ID = 'program';
+export const DAY_CHANNEL_ID = 'day';
 
 /**
  * The nudge before the workout. It is not an alarm: default importance, the phone's
@@ -265,6 +266,22 @@ export async function ensureReminderChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
     name: strings.notifications.reminderChannel,
     description: strings.notifications.reminderChannelDescription,
+    importance: AndroidImportance.DEFAULT,
+    enableVibrate: true,
+    lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
+    lightColor: brand.ember,
+  });
+}
+
+/** Meals, walk, sleep and shopping, on a channel apart so Android can silence it alone. */
+export async function ensureDayChannel(): Promise<void> {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+
+  await Notifications.setNotificationChannelAsync(DAY_CHANNEL_ID, {
+    name: strings.notifications.dayChannel,
+    description: strings.notifications.dayChannelDescription,
     importance: AndroidImportance.DEFAULT,
     enableVibrate: true,
     lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
@@ -294,6 +311,7 @@ export async function ensureChannels(): Promise<void> {
   await ensureRestChannel('soft');
   await ensureReminderChannel();
   await ensureProgramChannel();
+  await ensureDayChannel();
 }
 
 type ReminderOptions = {
@@ -301,6 +319,8 @@ type ReminderOptions = {
   title: string;
   body: string;
   data?: Record<string, unknown>;
+  /** The workout's own unless another is named. */
+  channelId?: typeof REMINDER_CHANNEL_ID | typeof DAY_CHANNEL_ID;
 };
 
 /**
@@ -312,15 +332,16 @@ export async function scheduleReminder({
   title,
   body,
   data,
+  channelId = REMINDER_CHANNEL_ID,
 }: ReminderOptions): Promise<string> {
-  await ensureReminderChannel();
+  await (channelId === DAY_CHANNEL_ID ? ensureDayChannel() : ensureReminderChannel());
 
   return Notifications.scheduleNotificationAsync({
     content: { title, body, color: brand.ember, data: data ?? {} },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: at,
-      channelId: REMINDER_CHANNEL_ID,
+      channelId,
     },
   });
 }

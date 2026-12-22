@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { ownImagePaths } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
-import { occurrencesOf, queueOf, type Queue } from '@/features/phase/queue';
+import { queueOf, type Queue } from '@/features/phase/queue';
 import {
   pendingSkips,
   withPendingSkips,
@@ -24,6 +24,9 @@ type Program = Pick<
 > & {
   /** Absent from plans saved before the queue: nothing is carried for them until a read. */
   queue_from?: LocalDate | null;
+  /** The rhythm of the phase. Absent from plans saved before it: the rule stands in. */
+  workouts_in_a_row?: number | null;
+  rest_days?: number | null;
 };
 
 export type PlannedExercise = {
@@ -72,7 +75,7 @@ type WeekOverrideRow = TargetRow & {
  */
 type PlanExercise = PlannedExercise & { target?: TargetRow };
 
-/** The occurrence a workout is offered for: the day the plan put it on, and its week. */
+/** The day a workout is asked for, and the prescription week of that day. */
 export type OccurrenceRef = {
   date: LocalDate;
   /** The prescription week of that day, which a carried workout keeps. */
@@ -105,7 +108,6 @@ export type WeekWorkout = {
   focus: string[];
   estimatedMinutes: number | null;
   exerciseCount: number;
-  weekdays: number[];
   exercises: PlannedExercise[];
   /** The next day, from today, this workout falls on, so its preview shows that week. */
   upcoming: LocalDate | null;
@@ -113,10 +115,7 @@ export type WeekWorkout = {
 
 /** The next day that asks for a workout, for a day that asks for none. */
 export type NextWorkout = {
-  /** The day it is offered on. */
   date: LocalDate;
-  /** The day the plan put it on, earlier when it was carried. */
-  occurrenceDate: LocalDate;
   workout: WeekWorkout;
 };
 
@@ -128,7 +127,7 @@ export type Today = {
    * week runs from the weekday the phase started on, so it matches "Semana N".
    */
   week: WeekDay[];
-  /** The workouts this week runs, in the order of the phase. */
+  /** The phase's workouts, in the order they come up next, the nearest one first. */
   weekWorkouts: WeekWorkout[];
   /** 1-based, already shifted by the phase's week_offset. */
   weekNumber: number | null;
@@ -140,11 +139,7 @@ export type Today = {
   next: NextWorkout | null;
   /** A workout was finished today. */
   doneToday: boolean;
-  /** Workouts whose own day has passed and are still to do, oldest first. */
-  behind: { date: LocalDate; code: string }[];
-  /** Workouts the phase has no workout day left for. */
-  left: number;
-  /** The days ahead, today included, that offer a workout: when the reminders ring. */
+  /** The days ahead, today included, that ask for a workout: when the reminders ring. */
   workoutDates: LocalDate[];
   daysLeft: number | null;
   started: boolean;
@@ -153,23 +148,20 @@ export type Today = {
   item: TodayItem | null;
 };
 
-type ScheduleRow = {
+type OverrideRow = {
   program_id: string;
-  weekday: number;
+  on_date: LocalDate;
   kind: Enums<'day_kind'>;
   title: string | null;
   notes: string | null;
   program_workout_id: string | null;
 };
 
-type OverrideRow = Omit<ScheduleRow, 'weekday'> & { on_date: LocalDate };
-
 export type FinishedRow = {
   id: string;
   programId: string;
   localDate: LocalDate;
   workoutId: string | null;
-  occurrenceDate: LocalDate | null;
 };
 
 /**
@@ -179,7 +171,6 @@ export type FinishedRow = {
  */
 export type TodayPlan = {
   programs: Program[];
-  schedule: ScheduleRow[];
   overrides: OverrideRow[];
   workouts: (Omit<Workout, 'exercises'> & { programId: string; exercises: PlanExercise[] })[];
   /** The days each phase has a workout finished on, whole or in part. */
@@ -207,10 +198,9 @@ function describe(row: TargetRow): string {
     return `${low ?? high} ${unit}`;
   };
 
-  const target =
-    range(row.reps_min, row.reps_max, 'reps') ??
-    range(row.seconds_min, row.seconds_max, 's') ??
-    (row.rir_target !== null ? `RIR ${row.rir_target}` : 'máximo');
+  const count =
+    range(row.reps_min, row.reps_max, 'reps') ?? range(row.seconds_min, row.seconds_max, 's');
+  const target = count ?? (row.rir_target !== null ? `RIR ${row.rir_target}` : 'máximo');
 
   if (!row.sets) {
     return target;
@@ -218,7 +208,7 @@ function describe(row: TargetRow): string {
 
   const sets = row.sets === 1 ? '1 série' : `${row.sets} séries`;
 
-  return `${sets} · ${target}`;
+  return count ? `${sets} de ${count}` : `${sets}, ${target}`;
 }
 
 /** One read of the plan. Any part that fails fails the whole, so a gap never gets saved. */
@@ -226,7 +216,9 @@ async function fetchPlan(): Promise<TodayPlan> {
   const readAt = Date.now();
   const { data: programs, error } = await supabase
     .from('programs')
-    .select('id, name, phase_number, weeks, starts_on, ends_on, status, week_offset, queue_from')
+    .select(
+      'id, name, phase_number, weeks, starts_on, ends_on, status, week_offset, queue_from, workouts_in_a_row, rest_days',
+    )
     .in('status', ['scheduled', 'active'])
     .order('starts_on', { ascending: true });
 
@@ -239,7 +231,6 @@ async function fetchPlan(): Promise<TodayPlan> {
   if (ids.length === 0) {
     return {
       programs: [],
-      schedule: [],
       overrides: [],
       workouts: [],
       doneDates: [],
@@ -250,12 +241,7 @@ async function fetchPlan(): Promise<TodayPlan> {
     };
   }
 
-  const [schedule, overrides, workouts, sessions, skips, ownImages] = await Promise.all([
-    supabase
-      .from('program_schedule')
-      .select('program_id, weekday, kind, title, notes, program_workout_id')
-      .in('program_id', ids)
-      .order('weekday', { ascending: true }),
+  const [overrides, workouts, sessions, skips, ownImages] = await Promise.all([
     supabase
       .from('program_schedule_overrides')
       .select('program_id, on_date, kind, title, notes, program_workout_id')
@@ -267,7 +253,7 @@ async function fetchPlan(): Promise<TodayPlan> {
       .order('position', { ascending: true }),
     supabase
       .from('sessions')
-      .select('id, program_id, local_date, program_workout_id, occurrence_date')
+      .select('id, program_id, local_date, program_workout_id')
       .in('program_id', ids)
       .in('status', ['completed', 'partial']),
     supabase
@@ -278,8 +264,7 @@ async function fetchPlan(): Promise<TodayPlan> {
     ownImagePaths(),
   ]);
 
-  const failed =
-    schedule.error ?? overrides.error ?? workouts.error ?? sessions.error ?? skips.error;
+  const failed = overrides.error ?? workouts.error ?? sessions.error ?? skips.error;
   if (failed) {
     throw failed;
   }
@@ -320,7 +305,6 @@ async function fetchPlan(): Promise<TodayPlan> {
 
   return {
     programs: programs ?? [],
-    schedule: schedule.data ?? [],
     overrides: overrides.data ?? [],
     workouts: (workouts.data ?? []).map((workout) => ({
       id: workout.id,
@@ -361,7 +345,6 @@ async function fetchPlan(): Promise<TodayPlan> {
               programId: row.program_id,
               localDate: row.local_date,
               workoutId: row.program_workout_id,
-              occurrenceDate: row.occurrence_date,
             },
           ]
         : [],
@@ -372,8 +355,8 @@ async function fetchPlan(): Promise<TodayPlan> {
 }
 
 /**
- * The phase's queue as of a date. A plan saved before the queue knows neither what each
- * session was for nor where the queue starts, so it carries nothing until it is read again.
+ * What each day of the phase asks for, as of a date. The days in a row are counted over
+ * every session, this phase's and the ones before it, which is what the rhythm is about.
  */
 export function queueFor(plan: TodayPlan, program: Program, localDate: LocalDate): Queue {
   const finished =
@@ -383,7 +366,6 @@ export function queueFor(plan: TodayPlan, program: Program, localDate: LocalDate
       programId: row.programId,
       localDate: row.localDate,
       workoutId: null,
-      occurrenceDate: null,
     }));
 
   return queueOf({
@@ -391,12 +373,11 @@ export function queueFor(plan: TodayPlan, program: Program, localDate: LocalDate
       ...program,
       queue_from: program.queue_from === undefined ? localDate : program.queue_from,
     },
-    weekly: plan.schedule.filter((row) => row.program_id === program.id),
-    overrides: plan.overrides.filter((row) => row.program_id === program.id),
-    finished: finished.filter((row) => row.programId === program.id),
-    skipped: (plan.skips ?? [])
+    // Their order in the plan is the order they were read in, which is the phase's own.
+    workouts: plan.workouts
       .filter((row) => row.programId === program.id)
-      .map((row) => row.date),
+      .map((row, position) => ({ id: row.id, code: row.code, position })),
+    finished,
     today: localDate,
   });
 }
@@ -418,7 +399,6 @@ export function withPendingFinished(plan: TodayPlan, pending: readonly FinishedR
       programId: row.programId,
       localDate: row.localDate,
       workoutId: null,
-      occurrenceDate: null,
     }));
 
   return {
@@ -508,9 +488,6 @@ export function workoutOn(plan: TodayPlan, workoutId: string, date: LocalDate): 
     focus: workout.focus,
     estimatedMinutes: workout.estimatedMinutes,
     exerciseCount: workout.exercises.length,
-    weekdays: plan.schedule
-      .filter((row) => row.program_id === program.id && row.program_workout_id === workout.id)
-      .map((row) => row.weekday),
     exercises: writtenFor(workout.exercises, plan.weekOverrides ?? [], weekOn(program, date)),
     upcoming: date,
   };
@@ -537,8 +514,6 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
       weekPlanned: 0,
       next: null,
       doneToday: false,
-      behind: [],
-      left: 0,
       workoutDates: [],
       daysLeft: null,
       started: false,
@@ -557,7 +532,6 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
   const dates =
     localDate > program.ends_on ? calendarWeek(localDate) : phaseWeek(program.starts_on, localDate);
 
-  const weekly = plan.schedule.filter((row) => row.program_id === program.id);
   const overrides = plan.overrides.filter((row) => row.program_id === program.id);
   const workouts = plan.workouts.filter((row) => row.programId === program.id);
   const byId = new Map(workouts.map((row) => [row.id, row]));
@@ -566,61 +540,83 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
   );
 
   const queue = queueFor(plan, program, localDate);
-  const offerOn = new Map(queue.offers.map((offer) => [offer.on, offer]));
-  const finished = (plan.finished ?? []).filter((row) => row.programId === program.id);
+  const askedOn = new Map(queue.ahead.map((day) => [day.date, day]));
   const doneToday = doneOn.has(localDate);
   const codeOf = (id: string | null | undefined) => (id ? (byId.get(id)?.code ?? null) : null);
 
   const week: WeekDay[] = dates.map((date) => {
-    const entry = within(date) ? entryOn(date, weekly, overrides) : null;
-    // Ahead, a workout day shows what the queue offers it; behind, what was done or owed.
-    const offer = date >= localDate ? offerOn.get(date) : undefined;
-    const trained = finished.find((row) => row.localDate === date && row.workoutId);
+    const override = within(date) ? entryOn(date, overrides) : null;
+    const asked = askedOn.get(date);
+    const spent = queue.past.get(date);
+
+    if (override) {
+      return {
+        date,
+        kind: override.kind,
+        code: codeOf(override.program_workout_id),
+        done: doneOn.has(date),
+        inPhase: within(date),
+      };
+    }
 
     return {
       date,
-      kind: entry?.kind ?? 'rest',
-      code: offer
-        ? codeOf(offer.workoutId)
-        : (codeOf(trained?.workoutId) ?? codeOf(entry?.program_workout_id)),
+      // Ahead, what the rhythm asks of the day; behind, what the day came to.
+      kind: asked?.kind ?? (spent?.state === 'done' ? 'workout' : 'rest'),
+      code: codeOf(asked?.workoutId ?? (spent?.state === 'done' ? spent.workoutId : null)),
       done: doneOn.has(date),
       inPhase: within(date),
     };
   });
 
-  // The week's workouts are the occurrences the plan put in it, each counted once it is
-  // done, on its day or later. Before the queue started, a day counts only if trained on it.
-  const queueFrom = program.queue_from === undefined ? localDate : program.queue_from;
-  const weekDates = new Set(week.filter((day) => day.inPhase).map((day) => day.date));
-  const owed = occurrencesOf(program, weekly, overrides).filter((occurrence) =>
-    weekDates.has(occurrence.date),
-  );
-  const weekDone = owed.filter((occurrence) =>
-    queueFrom !== null && occurrence.date < queueFrom
-      ? doneOn.has(occurrence.date)
-      : queue.done.has(occurrence.date),
-  ).length;
+  // Nothing is ever missed now: a day that passed with nothing marked was the day off. So
+  // the week counts the days it asks a workout of, and how many of them were trained.
+  const weekDays = week.filter((day) => day.inPhase);
+  const weekPlanned = weekDays.filter((day) => day.kind === 'workout' || day.done).length;
+  const weekDone = weekDays.filter((day) => day.done).length;
 
-  const weekWorkouts: WeekWorkout[] = workouts.flatMap((row) => {
-    const offer = queue.offers.find((entry) => entry.workoutId === row.id);
-    const shown = workoutOn(plan, row.id, offer?.date ?? localDate);
-    return shown ? [{ ...shown, upcoming: offer?.date ?? null }] : [];
-  });
+  // The sequence moved on the moment a workout was marked, so the strip moves with it:
+  // the one that just went in goes to the back and the next one leads.
+  const weekWorkouts: WeekWorkout[] = workouts
+    .flatMap((row) => {
+      const asked = queue.ahead.find((day) => day.workoutId === row.id);
+      const shown = workoutOn(plan, row.id, asked?.date ?? localDate);
+      return shown
+        ? [
+            {
+              ...shown,
+              upcoming: asked?.date ?? null,
+            },
+          ]
+        : [];
+    })
+    // A workout the phase no longer comes back to goes after the ones it does.
+    .sort((a, b) => (a.upcoming ?? '9999-12-31').localeCompare(b.upcoming ?? '9999-12-31'));
 
-  // Outside the dates of the phase nothing is owed, even if the weekday has a workout.
-  const entry = inPhase ? entryOn(localDate, weekly, overrides) : null;
-  const offer = inPhase ? offerOn.get(localDate) : undefined;
-  const workout = offer ? (byId.get(offer.workoutId) ?? null) : null;
-  const occurrence = offer ? { date: offer.date, weekNumber: weekOn(program, offer.date) } : null;
+  // Outside the dates of the phase nothing is asked, and an exception on the date wins.
+  const override = inPhase ? entryOn(localDate, overrides) : null;
+  const asked = inPhase && !override ? askedOn.get(localDate) : undefined;
+  const workout = override
+    ? (byId.get(override.program_workout_id ?? '') ?? null)
+    : asked?.kind === 'workout'
+      ? (byId.get(asked.workoutId ?? '') ?? null)
+      : null;
+  const occurrence = workout ? { date: localDate, weekNumber } : null;
+  // What today is: the exception written for it, or what the rhythm asks of it.
+  const day = override
+    ? { kind: override.kind, title: override.title, notes: override.notes }
+    : asked
+      ? { kind: asked.kind as Enums<'day_kind'>, title: null, notes: null }
+      : null;
 
   const following = workout
     ? undefined
-    : queue.offers.find((candidate) => !started || candidate.on > localDate);
-  const nextWorkout = following ? workoutOn(plan, following.workoutId, following.date) : null;
+    : queue.ahead.find(
+        (candidate) => candidate.kind === 'workout' && (!started || candidate.date > localDate),
+      );
+  const nextWorkout = following ? workoutOn(plan, following.workoutId ?? '', following.date) : null;
   const next: NextWorkout | null =
-    following && nextWorkout
-      ? { date: following.on, occurrenceDate: following.date, workout: nextWorkout }
-      : null;
+    following && nextWorkout ? { date: following.date, workout: nextWorkout } : null;
 
   return {
     localDate,
@@ -629,25 +625,22 @@ export function buildToday(plan: TodayPlan, localDate: LocalDate): Today {
     weekWorkouts,
     weekNumber,
     weekDone,
-    weekPlanned: owed.length,
+    weekPlanned,
     next,
     doneToday,
-    behind: queue.behind.flatMap((row) => {
-      const code = codeOf(row.workoutId);
-      return code ? [{ date: row.date, code }] : [];
-    }),
-    left: queue.left.length,
-    workoutDates: queue.offers
-      .filter((candidate) => candidate.on > localDate || !doneToday)
-      .map((candidate) => candidate.on),
+    workoutDates: queue.ahead
+      .filter(
+        (candidate) => candidate.kind === 'workout' && (candidate.date > localDate || !doneToday),
+      )
+      .map((candidate) => candidate.date),
     daysLeft: daysBetween(localDate, program.ends_on),
     started,
     inPhase,
-    item: entry
+    item: day
       ? {
-          kind: entry.kind,
-          title: entry.title,
-          notes: entry.notes,
+          kind: day.kind,
+          title: day.title,
+          notes: day.notes,
           workout:
             workout && occurrence
               ? {
@@ -683,7 +676,6 @@ export function pendingFinished(queue: readonly SyncOperation[]): FinishedRow[] 
             programId: row.program_id,
             localDate: row.local_date,
             workoutId: row.program_workout_id,
-            occurrenceDate: row.occurrence_date,
           },
         ]
       : [],

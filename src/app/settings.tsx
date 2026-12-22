@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
+import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { List } from '@/components/ui/reacticx/primitives/list';
 import { Switch } from '@/components/ui/reacticx/primitives/switch';
 import { Screen } from '@/components/ui/screen';
-import { Caption, Label } from '@/components/ui/typography';
+import { StepButton } from '@/components/ui/step-button';
+import { Body, Caption, Headline } from '@/components/ui/typography';
 import { TimeStepper } from '@/components/ui/time-stepper';
 import { useSession } from '@/features/auth/session-provider';
 import { exportData, shareExport } from '@/features/settings/export';
@@ -48,24 +50,22 @@ function QuietRow({
 }) {
   return (
     <View className="flex-row items-center justify-between gap-4 py-2">
-      <Caption className="flex-1">{label}</Caption>
+      <Body className="flex-1">{label}</Body>
 
       <View className="flex-row items-center gap-3">
-        <Button
-          label="-"
-          variant="secondary"
-          size="md"
-          fullWidth={false}
+        <StepButton
+          icon="minus"
+          box={48}
+          label={`${label}: ${strings.settings.hourLess}`}
           onPress={() => onChange((hour + 23) % 24)}
         />
-        <Caption className="w-12 text-center text-text" style={{ fontVariant: ['tabular-nums'] }}>
+        <Body className="w-12 text-center" style={{ fontVariant: ['tabular-nums'] }}>
           {`${pad(hour)}:00`}
-        </Caption>
-        <Button
-          label="+"
-          variant="secondary"
-          size="md"
-          fullWidth={false}
+        </Body>
+        <StepButton
+          icon="plus"
+          box={48}
+          label={`${label}: ${strings.settings.hourMore}`}
           onPress={() => onChange((hour + 1) % 24)}
         />
       </View>
@@ -183,7 +183,7 @@ export default function SettingsScreen() {
 
       {settings.reminderEnabled ? (
         <View className="gap-3 rounded-lg bg-surface p-4">
-          <Label>{strings.settings.reminderTime}</Label>
+          <Headline>{strings.settings.reminderTime}</Headline>
           <TimeStepper
             hour={settings.reminderHour}
             minute={settings.reminderMinute}
@@ -196,8 +196,7 @@ export default function SettingsScreen() {
       ) : null}
 
       <View className="gap-1 rounded-lg bg-surface p-4">
-        <Label>{strings.settings.quiet}</Label>
-        <Caption>{strings.settings.quietHint}</Caption>
+        <BlockHeader title={strings.settings.quiet} hint={strings.settings.quietHint} />
 
         <QuietRow
           label={strings.settings.quietFrom}
@@ -212,7 +211,7 @@ export default function SettingsScreen() {
       </View>
 
       <View className="gap-3 rounded-lg bg-surface p-4">
-        <Label>{strings.settings.restSound}</Label>
+        <Headline>{strings.settings.restSound}</Headline>
         <Choice
           size="chip"
           label={strings.settings.restSound}
@@ -319,10 +318,7 @@ export default function SettingsScreen() {
       </List>
 
       <View className="gap-3 rounded-lg bg-surface p-4">
-        <View className="gap-0.5">
-          <Label>{strings.settings.battery}</Label>
-          <Caption>{strings.settings.batteryHint}</Caption>
-        </View>
+        <BlockHeader title={strings.settings.battery} hint={strings.settings.batteryHint} />
 
         <Button
           label={strings.settings.batteryOpen}
@@ -340,14 +336,14 @@ export default function SettingsScreen() {
       </View>
 
       <View className="gap-3 rounded-lg bg-surface p-4">
-        <View className="gap-0.5">
-          <Label>{strings.settings.data}</Label>
-          <Caption>
-            {exported === null
+        <BlockHeader
+          title={strings.settings.data}
+          hint={
+            exported === null
               ? strings.settings.exportHint
-              : strings.settings.exportReading.replace('%s', String(exported))}
-          </Caption>
-        </View>
+              : strings.settings.exportReading.replace('%s', String(exported))
+          }
+        />
 
         <Button
           label={strings.settings.export}
@@ -359,10 +355,7 @@ export default function SettingsScreen() {
       </View>
 
       <View className="gap-3 rounded-lg bg-surface p-4">
-        <View className="gap-0.5">
-          <Label>{strings.settings.update}</Label>
-          {updateLine ? <Caption>{updateLine}</Caption> : null}
-        </View>
+        <BlockHeader title={strings.settings.update} hint={updateLine ?? undefined} />
 
         <Button
           label={checking ? strings.settings.updateChecking : strings.settings.updateCheck}

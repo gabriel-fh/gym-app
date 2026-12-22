@@ -15,10 +15,8 @@ import { ErrorScreen } from '@/components/ui/error-screen';
 import { SessionProvider, useSession } from '@/features/auth/session-provider';
 import { applyStoredTheme } from '@/features/settings/theme-preference';
 import { useAuthGuard } from '@/features/auth/use-auth-guard';
+import { DayReminders } from '@/features/diet/day-reminders';
 import { usePhaseChannel } from '@/features/phase/use-proposed';
-import { parseSettings } from '@/features/settings/settings';
-import { useWorkoutReminders } from '@/features/settings/use-reminders';
-import { useToday } from '@/features/today/use-today';
 import { useAlarmDeepLink } from '@/features/session/use-alarm-deep-link';
 import { useRestEnds } from '@/features/session/use-rest-ends';
 import { installGlobalErrorHandlers, recordError } from '@/lib/error-reporting';
@@ -49,15 +47,9 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 }
 
 function Routes() {
-  const { session, profile } = useSession();
-  const today = useToday(session?.user.id);
-
-  // The days the queue offers a workout on, so a carried one still rings and a day whose
-  // workout is already done does not.
-  const workoutDates = today.data?.workoutDates ?? [];
+  const { session } = useSession();
 
   useAuthGuard();
-  useWorkoutReminders(parseSettings(profile?.settings), workoutDates);
   useAlarmDeepLink();
   usePhaseChannel(session?.user.id);
   useRestEnds();
@@ -71,6 +63,12 @@ function Routes() {
   useEffect(
     () =>
       onLanded((tables) => {
+        if (tables.includes('habit_logs')) {
+          void queryClient.invalidateQueries({ queryKey: ['day'] });
+        }
+        if (tables.includes('sessions') || tables.includes('set_logs')) {
+          void queryClient.invalidateQueries({ queryKey: ['history'] });
+        }
         if (tables.includes('sessions') || tables.includes('day_changes')) {
           for (const key of ['today', 'month', 'day', 'progress']) {
             void queryClient.invalidateQueries({ queryKey: [key] });
@@ -99,6 +97,7 @@ export default function RootLayout() {
               <SessionProvider>
                 <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
                 <Routes />
+                <DayReminders />
                 <BugSheet />
                 <SplashTransition />
               </SessionProvider>

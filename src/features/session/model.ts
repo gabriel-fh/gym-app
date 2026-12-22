@@ -45,10 +45,18 @@ export const sessionExerciseSchema = z.object({
   programWorkoutExerciseId: z.string().nullable(),
   name: z.string(),
   cues: z.array(z.string()).default([]),
+  /** The catalog's clip of the movement, opened in the browser. */
+  videoUrl: z.string().nullable().default(null),
   /** The picture's path in the bucket, signed when it is drawn. */
   imagePath: z.string().nullable().default(null),
   /** What a session saved by an older build holds instead of a path. */
   imageUrl: z.string().nullable().default(null),
+  /** The catalog's drawing of the movement in motion. */
+  animationPath: z.string().nullable().default(null),
+  /** The GIF I made of the movement from a clip of mine. */
+  ownAnimationPath: z.string().nullable().default(null),
+  /** The still is mine, in place of the catalog's. */
+  ownImage: z.boolean().default(false),
   tracking: trackingSchema,
   perSide: z.boolean(),
   position: z.number().int(),

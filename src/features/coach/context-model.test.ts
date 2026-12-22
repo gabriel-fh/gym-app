@@ -28,11 +28,15 @@ const base: ContextInput = {
   today: '2026-12-01',
   profile: null,
   phase,
-  weekly: [
-    { weekday: 1, kind: 'workout', title: null, program_workout_id: 'a' },
-    { weekday: 2, kind: 'workout', title: null, program_workout_id: 'b' },
-    { weekday: 3, kind: 'rest', title: null, program_workout_id: null },
-  ],
+  // The sequence asks for B today, the second day in a row of training.
+  queue: {
+    asked: { workoutId: 'b', kind: 'workout' },
+    doneToday: false,
+    inARow: 1,
+    workoutsInARow: 3,
+    restDays: 1,
+    unknown: false,
+  },
   exceptions: [],
   workouts: [
     { id: 'a', code: 'A', name: 'Barra e empurrar' },
@@ -82,25 +86,24 @@ describe('the coach context', () => {
     }
   });
 
-  it('says the day, the week, the grid and today with the week prescription', () => {
+  it('says the day, the week, the sequence and today with the week prescription', () => {
     const text = writeContext(base);
 
     expect(text).toContain('Hoje é 2026-12-01 (ter).');
     expect(text).toContain('Semana em vigor: 2 de 4.');
     expect(text).toContain(
-      'Grade da semana: seg A Barra e empurrar; ter B Perna e core; qua descanso.',
+      'Sequência da fase, nesta ordem e voltando ao começo: A Barra e empurrar; B Perna e core.',
     );
     expect(text).toContain('Treino de hoje: B Perna e core, prescrição da semana 2:');
     expect(text).toContain('- Agachamento livre: 4 séries, 15 a 25 reps, RIR 2, descanso 90 s');
   });
 
-  it('takes an exception over the weekday', () => {
+  it('takes an exception over what the rhythm asks', () => {
     const text = writeContext({
       ...base,
       exceptions: [
         {
           on_date: '2026-12-01',
-          weekday: 0,
           kind: 'rest',
           title: 'Folga',
           program_workout_id: null,
@@ -165,52 +168,52 @@ describe('a context read in part', () => {
     expect(dayFrom('amanhã')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  describe('with the workout queue', () => {
-    it('names a carried workout as late and prescribes it with the week it was planned in', () => {
-      // Monday 2026-12-07 (week 3) offers Tuesday 2026-12-01's B (week 2).
+  describe('with the rhythm', () => {
+    const rhythm = {
+      doneToday: false,
+      inARow: 1,
+      workoutsInARow: 3,
+      restDays: 1,
+      unknown: false,
+    };
+
+    it('names the workout the sequence asks for, with the week it falls in', () => {
       const text = writeContext({
         ...base,
         today: '2026-12-07',
-        queue: {
-          offered: { workoutId: 'b', occurrenceDate: '2026-12-01' },
-          doneToday: false,
-          behind: 1,
-          unknown: false,
-        },
+        queue: { ...rhythm, asked: { workoutId: 'b', kind: 'workout' } },
       });
 
-      expect(text).toContain('B Perna e core (atrasado, era de 2026-12-01)');
-      expect(text).toContain('prescrição da semana 2');
-      expect(text).toContain('4 séries');
-      expect(text).toContain('Treinos atrasados na fila: 1.');
+      expect(text).toContain('B Perna e core');
+      expect(text).toContain('prescrição da semana 3');
+      expect(text).toContain('5 séries');
+      expect(text).toContain('3 de treino e 1 de descanso');
+      expect(text).toContain('Dias seguidos até ontem: 1.');
+    });
+
+    it('gives the sequence in the order of the phase', () => {
+      const text = writeContext({ ...base, queue: { ...rhythm, asked: null } });
+
+      expect(text).toContain('A Barra e empurrar; B Perna e core');
     });
 
     it('says the day is done once it was trained', () => {
       const text = writeContext({
         ...base,
-        queue: { offered: null, doneToday: true, behind: 0, unknown: false },
+        queue: { ...rhythm, asked: null, doneToday: true },
       });
 
       expect(text).toContain('O treino de hoje já foi feito.');
       expect(text).not.toContain('Treino de hoje:');
     });
 
-    it('does not name a workout when the queue did not load', () => {
+    it('does not name a workout when the history did not load', () => {
       const text = writeContext({
         ...base,
-        queue: { offered: null, doneToday: false, behind: 0, unknown: true },
+        queue: { ...rhythm, asked: null, unknown: true },
       });
 
       expect(text).toContain('Não afirme qual é o treino de hoje.');
-    });
-
-    it('gives no balance from a queue that did not load', () => {
-      const text = writeContext({
-        ...base,
-        queue: { offered: null, doneToday: false, behind: 3, unknown: true },
-      });
-
-      expect(text).not.toContain('Treinos atrasados na fila');
     });
   });
 });

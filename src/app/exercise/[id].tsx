@@ -1,8 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { router, useLocalSearchParams } from 'expo-router';
+import { format } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
+import * as WebBrowser from 'expo-web-browser';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,24 +12,37 @@ import { Button } from '@/components/ui/button';
 import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Tally } from '@/components/ui/tally';
 import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
+import { Scale } from '@/components/ui/scale';
 import { ValueStepper } from '@/components/ui/value-stepper';
 import { useExerciseImage } from '@/features/exercises/exercise-image';
+import { GIF_MAX_MS } from '@/features/exercises/gif-encode';
+import { MediaSheet, type MediaWork } from '@/features/exercises/media-sheet';
 import { MovementMedia } from '@/features/exercises/movement-media';
 import {
+  discardPickedVideo,
   hasOwnImage,
+  pickExerciseVideo,
   replaceExerciseImage,
+  replaceExerciseVideo,
   restoreExerciseImage,
 } from '@/features/exercises/replace-image';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { queueIssue } from '@/features/issues/persist';
-import { closesExercise, DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
+import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
+import { HoldClock } from '@/features/session/hold-clock';
+import { readHold } from '@/features/session/hold-timer';
 import { RestPanel } from '@/features/session/rest-panel';
 import { RestRow } from '@/features/session/rest-row';
 import { SetSheet } from '@/features/session/set-sheet';
+import { outingText } from '@/features/progress/outing-text';
+import { useMovementHistory } from '@/features/progress/use-history';
 import { useSessionStore } from '@/features/session/store';
 import { REST_EXTEND_SECONDS } from '@/lib/notifications';
+import { writeDecimal } from '@/lib/decimal';
+import { haptics } from '@/lib/haptics';
+import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -86,13 +101,23 @@ export default function ExerciseScreen() {
 
   const exercise = draft?.exercises.find((entry) => entry.id === id) ?? null;
 
-  const [load, setLoad] = useState(0);
+  // Opens on the load the last set of this exercise went in with, so coming back to the
+  // screen shows the weight that is on the body rather than zero.
+  const [load, setLoad] = useState(() => exercise?.sets.at(-1)?.addedLoadKg ?? 0);
+  // A set was logged on this visit, so the set that just went in can be rated where it
+  // was finished. Reps in reserve belong to one set, not to the exercise.
+  const [rated, setRated] = useState(false);
+  // A set held for time, counting since this instant. Null while no hold is running.
+  const [holdStartedAt, setHoldStartedAt] = useState<number | null>(null);
   const [editingLoad, setEditingLoad] = useState(false);
   const [lastPress, setLastPress] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
   const [editing, setEditing] = useState<SetLog | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [own, setOwn] = useState(false);
+  const [work, setWork] = useState<MediaWork | null>(null);
+  /** Raised to stop a clip being turned into a GIF; read between its frames. */
+  const stopWork = useRef(false);
 
   const userId = draft?.userId ?? null;
   const catalogId = exercise?.exerciseId ?? null;
@@ -117,6 +142,15 @@ export default function ExerciseScreen() {
 
   const setSheet = useRef<BottomSheetModal | null>(null);
   const issueSheet = useRef<BottomSheetModal | null>(null);
+  const mediaSheet = useRef<BottomSheetModal | null>(null);
+
+  // Leaving the exercise gives up a GIF still being made.
+  useEffect(
+    () => () => {
+      stopWork.current = true;
+    },
+    [],
+  );
 
   const signature = exercise ? `${exercise.id}:${exercise.sets.length}` : 'none';
   const [key, setKey] = useState(signature);
@@ -127,6 +161,8 @@ export default function ExerciseScreen() {
     setKey(signature);
     setValue(exercise ? defaultValue(exercise) : 0);
   }
+
+  const last = useMovementHistory(draft?.userId, exercise?.exerciseId)?.outings[0];
 
   const blur = useExerciseImage(exercise?.imagePath, exercise?.imageUrl);
 
@@ -143,31 +179,38 @@ export default function ExerciseScreen() {
   const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
   // Every set asked for is in: one more is still allowed, but as an extra, said plainly.
   const planDone = exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets;
+  // The set logged on this visit, the one the footer offers to rate.
+  // It stays through the answer, so the number and the word can be read and corrected;
+  // the next set logged takes its place, and leaving the screen closes it.
+  const scored = rated ? (exercise.sets.at(-1) ?? null) : null;
+
+  // Sets already in that do not carry the load now on the chip.
+  const staleLoad = exercise.sets.filter(
+    (set) => (set.addedLoadKg ?? 0) !== (load > 0 ? load : 0),
+  ).length;
   const setLabel = exercise.target.sets
     ? strings.session.setOf
         .replace('%s', String(upcoming.setNumber))
         .replace('%s', String(exercise.target.sets))
     : strings.session.setOpen.replace('%s', String(upcoming.setNumber));
 
-  const log = () => {
+  const log = (seconds?: number) => {
     const now = Date.now();
     if (now - lastPress < DOUBLE_TAP_GUARD_MS) {
       return;
     }
     setLastPress(now);
 
-    const closing = closesExercise(exercise);
+    haptics.confirm();
     void store.completeSet({
       exerciseId: exercise.id,
-      value,
+      // A hold is worth what it really lasted, not what was asked for.
+      value: seconds ?? value,
       addedLoadKg: load > 0 ? load : null,
     });
 
-    // The last set asked for closes the exercise: back to the list, where the rest goes on,
-    // even when the exercise was opened from a rest notification on top of another screen.
-    if (closing) {
-      router.dismissTo('/session');
-    }
+    setRated(true);
+    setHoldStartedAt(null);
   };
 
   const swapImage = async () => {
@@ -191,9 +234,102 @@ export default function ExerciseScreen() {
       }
 
       if (result.status === 'done') {
-        store.changeImage(exercise.id, result.path);
+        store.changeImage(exercise.id, {
+          imagePath: result.path,
+          ownAnimationPath: null,
+          ownImage: true,
+        });
         setOwn(true);
       }
+    } finally {
+      setSwapping(false);
+    }
+  };
+
+  const convert = async (uri: string) => {
+    stopWork.current = false;
+    let shown = -1;
+    setWork({ step: 'reading', fraction: 0 });
+
+    try {
+      const result = await replaceExerciseVideo(draft.userId, exercise.exerciseId, uri, {
+        // A frame is a fraction of a percent: the bar is told when a whole one passes.
+        progress: (step, fraction) => {
+          const mark =
+            (step === 'reading' ? 0 : step === 'encoding' ? 1000 : 2000) +
+            Math.round(fraction * 100);
+
+          if (mark !== shown) {
+            shown = mark;
+            setWork({ step, fraction });
+          }
+        },
+        cancelled: () => stopWork.current,
+      });
+
+      setWork(null);
+      mediaSheet.current?.dismiss();
+
+      if (result.status === 'done') {
+        store.changeImage(exercise.id, {
+          imagePath: result.path,
+          ownAnimationPath: result.animationPath,
+          ownImage: true,
+        });
+        setOwn(true);
+      } else if (result.status !== 'cancelled') {
+        Alert.alert(
+          strings.session.mediaVideo,
+          result.status === 'unreadable'
+            ? strings.session.videoUnreadable
+            : result.status === 'tooBig'
+              ? strings.session.gifTooBig
+              : strings.session.gifFailed,
+        );
+      }
+    } finally {
+      discardPickedVideo(uri);
+    }
+  };
+
+  const swapVideo = async () => {
+    if (!draft || swapping || work) {
+      return;
+    }
+
+    setSwapping(true);
+
+    try {
+      const picked = await pickExerciseVideo();
+
+      if (picked.status === 'denied') {
+        Alert.alert(strings.session.mediaVideo, strings.session.imageDenied);
+        return;
+      }
+
+      if (picked.status !== 'picked') {
+        return;
+      }
+
+      // Half a second of grace: a clip cut at twenty seconds rarely measures exactly that.
+      if (picked.durationMs <= GIF_MAX_MS + 500) {
+        void convert(picked.uri);
+        return;
+      }
+
+      Alert.alert(
+        strings.session.videoLongTitle,
+        strings.session.videoLong.replace('%s', String(Math.round(picked.durationMs / 1000))),
+        [
+          {
+            text: strings.common.cancel,
+            style: 'cancel',
+            onPress: () => discardPickedVideo(picked.uri),
+          },
+          { text: strings.session.videoLongUse, onPress: () => void convert(picked.uri) },
+        ],
+        { onDismiss: () => undefined },
+      );
     } finally {
       setSwapping(false);
     }
@@ -214,7 +350,11 @@ export default function ExerciseScreen() {
         return;
       }
 
-      store.changeImage(exercise.id, result.path);
+      store.changeImage(exercise.id, {
+        imagePath: result.path,
+        ownAnimationPath: null,
+        ownImage: false,
+      });
       setOwn(false);
     } finally {
       setSwapping(false);
@@ -266,11 +406,11 @@ export default function ExerciseScreen() {
         />
       ) : null}
 
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.6 }]} />
 
       <View style={{ paddingTop: insets.top }} className="flex-1 flex-row items-center gap-3 px-5">
         {back}
-        <Body numberOfLines={1} className="text-on-ink flex-1 font-medium">
+        <Body numberOfLines={1} className="flex-1 font-medium text-on-accent">
           {exercise.name}
         </Body>
       </View>
@@ -284,8 +424,11 @@ export default function ExerciseScreen() {
         topBarHeight={navHeight}
         HeaderComponent={
           <MovementMedia
+            animationPath={exercise.animationPath}
+            ownAnimationPath={exercise.ownAnimationPath}
             imagePath={exercise.imagePath}
             imageUrl={exercise.imageUrl}
+            ownImage={exercise.ownImage || own}
             height={HEADER_IMAGE_HEIGHT}
             label={exercise.name}
           />
@@ -324,13 +467,44 @@ export default function ExerciseScreen() {
           </View>
 
           {editingLoad ? (
-            <ValueStepper
-              value={load}
-              onChange={setLoad}
-              max={80}
-              unit="kg"
-              label={strings.session.load}
-            />
+            <View className="gap-3">
+              <ValueStepper
+                value={load}
+                onChange={setLoad}
+                max={80}
+                unit="kg"
+                label={strings.session.load}
+                typeable
+                decimals
+              />
+
+              {/* The load is remembered after the fact as often as before, so the sets
+                  already in can take it without going through each one. */}
+              {load > 0 && staleLoad > 0 ? (
+                <Button
+                  label={(staleLoad === 1
+                    ? strings.session.loadApplyOne
+                    : strings.session.loadApply
+                  ).replace('%s', String(load))}
+                  variant="secondary"
+                  size="md"
+                  icon="content-save-outline"
+                  onPress={() => store.changeLoad(exercise.id, load > 0 ? load : null)}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
+          {last ? (
+            <View className="flex-row">
+              <Fact
+                label={strings.movement.lastTime.replace(
+                  '%s',
+                  format(fromLocalDate(last.date), 'dd/MM'),
+                )}
+                value={outingText(last)}
+              />
+            </View>
           ) : null}
 
           <View className="gap-3">
@@ -364,11 +538,15 @@ export default function ExerciseScreen() {
                     <Body className="flex-1" style={{ fontVariant: ['tabular-nums'] }}>
                       {`${set.reps ?? set.seconds ?? 0} ${set.reps !== null ? strings.session.reps : strings.session.seconds}`}
                       {set.side
-                        ? ` · ${set.side === 'left' ? strings.session.left : strings.session.right}`
+                        ? `, ${(set.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
                         : ''}
-                      {set.addedLoadKg ? ` · ${set.addedLoadKg} kg` : ''}
-                      {set.rir !== null ? ` · ${strings.session.rirShort} ${set.rir}` : ''}
+                      {set.addedLoadKg ? `, ${writeDecimal(set.addedLoadKg)} kg` : ''}
+                      {set.rir !== null ? `, ${strings.session.rirShort} ${set.rir}` : ''}
                     </Body>
+
+                    {/* A set left unrated says so on its own line, which is also where
+                        it gets rated later. */}
+                    {set.rir === null ? <Caption>{strings.session.rirMissing}</Caption> : null}
 
                     <Caption style={{ fontVariant: ['tabular-nums'] }}>
                       {new Date(set.completedAt).toLocaleTimeString('pt-BR', {
@@ -420,6 +598,19 @@ export default function ExerciseScreen() {
             </View>
           ) : null}
 
+          {/* Doubt about the movement comes while it is being done, so the clip is
+              one tap from the set, not only from the day read beforehand. It sits
+              under the cues, where the doubt about the movement is read. */}
+          {exercise.videoUrl ? (
+            <Button
+              label={strings.movement.video}
+              variant="secondary"
+              size="md"
+              icon="play-circle-outline"
+              onPress={() => void WebBrowser.openBrowserAsync(exercise.videoUrl as string)}
+            />
+          ) : null}
+
           {exercise.target.notes ? <Caption>{exercise.target.notes}</Caption> : null}
 
           <View className="gap-2.5">
@@ -447,13 +638,13 @@ export default function ExerciseScreen() {
             />
 
             <Button
-              label={own ? strings.session.restoreImage : strings.session.replaceImage}
+              label={strings.session.replaceImage}
               variant="ghost"
               size="md"
               fullWidth={false}
-              icon={own ? 'image-off-outline' : 'image-outline'}
+              icon="image-outline"
               loading={swapping}
-              onPress={() => void (own ? restoreImage() : swapImage())}
+              onPress={() => mediaSheet.current?.present()}
             />
           </View>
         </View>
@@ -471,7 +662,36 @@ export default function ExerciseScreen() {
           shadowOffset: { width: 0, height: -4 },
         }}
       >
-        {exercise.status === 'skipped' ? (
+        {/* The set that just went in holds the footer alone, rated while the hands
+            remember it. The rest is already counting behind it and takes the footer
+            back the moment the bar is let go, so the screen never asks a question over
+            a running clock. The set's own line in the list carries the number from
+            then on, and an unanswered set can be filled there. */}
+        {scored ? (
+          <View className="gap-2.5">
+            <Scale
+              label={strings.session.rirForSet
+                .replace('%s', String(scored.setNumber))
+                .concat(
+                  scored.side
+                    ? `, ${scored.side === 'left' ? strings.session.left : strings.session.right}`.toLowerCase()
+                    : '',
+                )}
+              words={strings.session.rirWords}
+              value={scored.rir}
+              onChange={(next) => store.edit(exercise.id, scored.id, { rir: next })}
+              onSettle={() => setRated(false)}
+              startsAt={0}
+            />
+            {scored.rir === null ? <Caption>{strings.session.rirHelp}</Caption> : null}
+            <Button
+              label={strings.session.rirSkip}
+              variant="ghost"
+              size="md"
+              onPress={() => setRated(false)}
+            />
+          </View>
+        ) : exercise.status === 'skipped' ? (
           <Button
             label={strings.session.resume}
             variant="secondary"
@@ -495,37 +715,90 @@ export default function ExerciseScreen() {
               <Caption className="text-center">
                 {setLabel}
                 {exercise.perSide
-                  ? ` · ${upcoming.side === 'left' ? strings.session.left : strings.session.right}`
+                  ? `, ${(upcoming.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
                   : ''}
-                {` · ${strings.session.target.toLowerCase()} ${describeTarget(exercise)}`}
+                {`: ${describeTarget(exercise)}`}
               </Caption>
             )}
 
-            <ValueStepper
-              value={value}
-              onChange={setValue}
-              unit={unit}
-              label={unit}
-              size="inline"
-            />
+            {byTime && holdStartedAt !== null ? (
+              <HoldClock
+                startedAt={holdStartedAt}
+                // A hold to failure has no mark to pass, so nothing buzzes at the default.
+                targetSeconds={exercise.tracking === 'max_time' || value <= 0 ? null : value}
+              />
+            ) : (
+              <ValueStepper
+                value={value}
+                onChange={setValue}
+                unit={unit}
+                label={unit}
+                size="inline"
+              />
+            )}
 
             <Button
               label={
-                !planDone
-                  ? strings.session.logSet
-                  : !exercise.perSide
-                    ? strings.session.extraSet
-                    : upcoming.side === 'right'
-                      ? strings.session.extraSetRight
-                      : strings.session.extraSetLeft
+                byTime && holdStartedAt !== null
+                  ? strings.session.holdFinish
+                  : byTime
+                    ? strings.session.holdStart
+                    : !planDone
+                      ? strings.session.logSet
+                      : !exercise.perSide
+                        ? strings.session.extraSet
+                        : upcoming.side === 'right'
+                          ? strings.session.extraSetRight
+                          : strings.session.extraSetLeft
               }
-              icon={planDone ? 'plus' : 'check-bold'}
-              variant={planDone ? 'secondary' : undefined}
-              onPress={log}
+              icon={
+                byTime && holdStartedAt === null
+                  ? 'play'
+                  : planDone && !byTime
+                    ? 'plus'
+                    : 'check-bold'
+              }
+              variant={planDone && !byTime ? 'secondary' : undefined}
+              onPress={() => {
+                if (!byTime) {
+                  log();
+                  return;
+                }
+
+                if (holdStartedAt === null) {
+                  setHoldStartedAt(Date.now());
+                  return;
+                }
+
+                log(Math.max(1, readHold(holdStartedAt, Date.now(), null).seconds));
+              }}
               testID="log-set"
             />
+
+            {/* The clock is the way in; marking by hand stays for a hold already counted
+                on a watch, and for giving up one that went wrong. */}
+            {byTime ? (
+              <Button
+                label={
+                  holdStartedAt === null ? strings.session.holdManual : strings.session.holdCancel
+                }
+                variant="ghost"
+                size="md"
+                onPress={() => (holdStartedAt === null ? log() : setHoldStartedAt(null))}
+              />
+            ) : null}
           </>
         )}
+
+        {/* The last set used to throw the screen away with it, before its own rating could
+            be answered. Leaving is a tap now, and it waits however long that takes. */}
+        {planDone && exercise.status !== 'skipped' ? (
+          <Button
+            label={strings.session.backToSession}
+            icon="check-bold"
+            onPress={() => router.dismissTo('/session')}
+          />
+        ) : null}
       </View>
 
       <SetSheet
@@ -539,6 +812,28 @@ export default function ExerciseScreen() {
         }}
         onClose={() => setSheet.current?.dismiss()}
         onDismiss={() => setEditing(null)}
+      />
+
+      <MediaSheet
+        ref={mediaSheet}
+        own={own}
+        work={work}
+        onPhoto={() => {
+          mediaSheet.current?.dismiss();
+          void swapImage();
+        }}
+        onVideo={() => void swapVideo()}
+        onRestore={() => {
+          mediaSheet.current?.dismiss();
+          void restoreImage();
+        }}
+        onCancelWork={() => {
+          stopWork.current = true;
+        }}
+        onDismiss={() => {
+          // Closed by the back button while a GIF is made: the same as cancelling it.
+          stopWork.current = true;
+        }}
       />
 
       <IssueSheet

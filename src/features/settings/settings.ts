@@ -11,6 +11,11 @@ export const userSettingsSchema = z.object({
   quietFromHour: z.number().int().min(0).max(23).default(22),
   quietToHour: z.number().int().min(0).max(23).default(7),
   theme: themePreferenceSchema.default('system'),
+  /**
+   * The reminders of the day: meals, walk, sleep and shopping. Off until asked for, and
+   * while on, the hour of the workout is `reminderHour`, so no two notices say the same.
+   */
+  dayReminders: z.boolean().default(false),
   restSound: z.enum(['twoBeeps', 'soft']).default('twoBeeps'),
   restAutoStart: z.boolean().default(true),
   showRir: z.boolean().default(false),

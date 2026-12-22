@@ -1,7 +1,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { colors, toCssVariableName, toRgbTriplet, type ColorSchemeName } from './tokens';
+import resolveConfig from 'tailwindcss/resolveConfig';
+
+import tailwindConfig from '../../tailwind.config';
+
+import {
+  colors,
+  fontFamily,
+  toCssVariableName,
+  toRgbTriplet,
+  type ColorSchemeName,
+} from './tokens';
 
 const css = readFileSync(path.join(__dirname, '..', 'global.css'), 'utf8');
 
@@ -41,6 +51,18 @@ describe('theme tokens', () => {
     );
 
     expect(blocks[scheme]).toEqual(expected);
+  });
+
+  it('lets a weight class pick the font file and nothing else', () => {
+    const { theme } = resolveConfig(tailwindConfig);
+
+    expect(theme.fontWeight).toEqual({});
+    expect(theme.fontFamily).toMatchObject({
+      sans: [fontFamily.regular],
+      medium: [fontFamily.medium],
+      semibold: [fontFamily.semibold],
+      bold: [fontFamily.bold],
+    });
   });
 
   it('converts hex to the triplet NativeWind expects', () => {

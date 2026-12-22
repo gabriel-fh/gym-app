@@ -60,6 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         photosPermission:
           'Para trocar a foto de um exercício pela sua, o app precisa abrir as suas fotos.',
+        cameraPermission: 'Para fotografar o prato e a foto do mês, o app precisa da câmera.',
       },
     ],
     [

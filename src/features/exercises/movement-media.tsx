@@ -9,11 +9,14 @@ import { useThemeColors } from '@/theme';
 import { useExerciseImage } from './exercise-image';
 
 type Props = {
+  /** The catalog's drawing of the movement in motion. */
   animationPath?: string | null;
+  /** The GIF I made of the movement from a clip of mine. */
+  ownAnimationPath?: string | null;
   imagePath?: string | null;
   /** A still saved as a URL by an older build. */
   imageUrl?: string | null;
-  /** The still is a photo I chose, which goes before anything of the catalog's. */
+  /** The still is mine, which goes before anything of the catalog's. */
   ownImage?: boolean;
   height: number;
   label: string;
@@ -21,15 +24,18 @@ type Props = {
 
 /**
  * The header of a movement. Of the catalog's pictures the animation goes first, because
- * it shows the movement better than any still; a photo of mine goes before both. A file
- * that does not load gives way to the next, and the last to the drawn mark. With reduced
- * motion on, the animation holds on its first position.
+ * it shows the movement better than any still. What is mine goes before both: my GIF,
+ * then my photo. A file that does not load gives way to the next, and the last to the
+ * drawn mark. With reduced motion on, what moves holds on its first position.
  *
- * The animations are line drawings on white, so they sit whole on a white ground; the
- * stills fill the frame.
+ * The catalog's animations are line drawings on white, so they sit whole on a white
+ * ground. My GIF sits whole too, on the screen's own ground: it was shot to show the
+ * movement from head to feet, and filling the frame would cut both off. The stills fill
+ * the frame.
  */
 export function MovementMedia({
   animationPath,
+  ownAnimationPath,
   imagePath,
   imageUrl,
   ownImage = false,
@@ -46,12 +52,20 @@ export function MovementMedia({
       () => undefined,
     );
   }, [reduceMotion]);
-  const animation = useExerciseImage(animationPath);
+  const drawing = useExerciseImage(animationPath);
+  const clip = useExerciseImage(ownImage ? ownAnimationPath : null);
   const still = useExerciseImage(imagePath, imageUrl);
 
   const order = ownImage
-    ? [still && { image: still, drawing: false }, animation && { image: animation, drawing: true }]
-    : [animation && { image: animation, drawing: true }, still && { image: still, drawing: false }];
+    ? [
+        clip && { image: clip, kind: 'clip' as const },
+        still && { image: still, kind: 'still' as const },
+        drawing && { image: drawing, kind: 'drawing' as const },
+      ]
+    : [
+        drawing && { image: drawing, kind: 'drawing' as const },
+        still && { image: still, kind: 'still' as const },
+      ];
   const shown = order.find((entry) => Boolean(entry)) || null;
 
   if (!shown) {
@@ -62,18 +76,31 @@ export function MovementMedia({
     );
   }
 
+  const whole = shown.kind !== 'still';
+
   return (
     <View
-      style={{ height, backgroundColor: shown.drawing ? '#ffffff' : undefined }}
+      style={{
+        height,
+        backgroundColor:
+          shown.kind === 'drawing'
+            ? '#ffffff'
+            : shown.kind === 'clip'
+              ? colors.surfaceMuted
+              : undefined,
+      }}
       className="w-full"
     >
       <Image
         ref={image}
         source={shown.image.source}
+        // The GIF is megabytes the first time: its opening frame holds the place meanwhile.
+        placeholder={shown.kind === 'clip' && still ? still.source : undefined}
+        placeholderContentFit="contain"
         recyclingKey={shown.image.source.cacheKey ?? shown.image.source.uri}
         accessibilityLabel={label}
         style={{ width: '100%', height }}
-        contentFit={shown.drawing ? 'contain' : 'cover'}
+        contentFit={whole ? 'contain' : 'cover'}
         cachePolicy="memory-disk"
         autoplay={!reduceMotion}
         transition={160}

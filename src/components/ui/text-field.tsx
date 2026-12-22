@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { useThemeColors } from '@/theme';
+import { typeScale } from '@/theme/tokens';
 
-import { Label } from './typography';
+import { Caption, Label } from './typography';
 
 type Props = Omit<TextInputProps, 'className' | 'style'> & {
   label: string;
@@ -64,7 +65,7 @@ export function TextField({
             setFocused(false);
             input.onBlur?.(event);
           }}
-          style={{ color: colors.text }}
+          style={{ color: colors.text, fontSize: typeScale.body.size }}
           className="h-full flex-1 font-sans"
         />
 
@@ -88,10 +89,10 @@ export function TextField({
       {error ? (
         <View className="flex-row items-center gap-2">
           <MaterialCommunityIcons name="alert-circle-outline" size={15} color={colors.danger} />
-          <Text className="flex-1 font-sans text-danger">{error}</Text>
+          <Caption className="flex-1 text-danger">{error}</Caption>
         </View>
       ) : hint ? (
-        <Text className="font-sans text-text-muted">{hint}</Text>
+        <Caption>{hint}</Caption>
       ) : null}
     </View>
   );

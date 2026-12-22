@@ -66,19 +66,18 @@ describe('phaseForToday', () => {
 });
 
 describe('entryOn', () => {
-  const weekly = [
-    { ...entry('workout', 'a'), weekday: 1 },
-    { ...entry('rest'), weekday: 2 },
+  const overrides = [
+    { ...entry('workout', 'a'), on_date: '2026-11-30' },
+    { ...entry('rest'), on_date: '2026-12-02' },
   ];
 
-  it('reads the weekday', () => {
-    expect(entryOn('2026-11-30', weekly, [])?.program_workout_id).toBe('a');
+  it('reads the exception written for the date', () => {
+    expect(entryOn('2026-11-30', overrides)?.program_workout_id).toBe('a');
+    expect(entryOn('2026-12-02', overrides)?.kind).toBe('rest');
   });
 
-  it('lets an exception on the date win', () => {
-    const overrides = [{ ...entry('rest'), on_date: '2026-11-30' }];
-
-    expect(entryOn('2026-11-30', weekly, overrides)?.kind).toBe('rest');
+  it('says nothing about a date with no exception', () => {
+    expect(entryOn('2026-12-01', overrides)).toBeNull();
   });
 });
 

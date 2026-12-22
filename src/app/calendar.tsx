@@ -7,6 +7,7 @@ import { ptBR } from 'date-fns/locale';
 import { useReducer, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Back } from '@/components/ui/back';
 import { Screen } from '@/components/ui/screen';
 import { Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
@@ -14,7 +15,7 @@ import { DaySheet } from '@/features/calendar/day-sheet';
 import { MonthGrid } from '@/features/calendar/month-grid';
 import { logPastWorkout, queueHabit, queueWeight } from '@/features/calendar/persist';
 import { useDay } from '@/features/calendar/use-day';
-import { emptyMonth, useMonth } from '@/features/calendar/use-month';
+import { emptyMonth, totals, useMonth } from '@/features/calendar/use-month';
 import { unskipWorkout } from '@/features/phase/skip';
 import { offeredCodes, queueDay } from '@/features/today/queue-view';
 import { usePlan } from '@/features/today/use-today';
@@ -42,18 +43,24 @@ export default function CalendarScreen() {
   const today = useLocalDate();
   const live = plan.data ?? null;
 
-  // Ahead, a workout day shows what the queue offers it, which a missed workout moves.
+  // From today on, the day shows what the rhythm asks of it; a day off asks for nothing.
   const offered = live ? offeredCodes(live, today) : null;
   const base = month.data ?? emptyMonth(anchor);
   const shown = offered
-    ? {
-        ...base,
-        days: base.days.map((cell) =>
-          cell.date >= today && cell.outcome === 'planned' && offered.covers(cell.date)
-            ? { ...cell, code: offered.codes.get(cell.date) ?? null }
-            : cell,
-        ),
-      }
+    ? (() => {
+        const days = base.days.map((cell) => {
+          if (cell.date < today || !offered.covers(cell.date) || cell.outcome === 'done') {
+            return cell;
+          }
+
+          const code = offered.codes.get(cell.date) ?? null;
+          return code
+            ? { ...cell, code, kind: 'workout' as const, outcome: 'planned' as const }
+            : cell;
+        });
+
+        return { ...base, days, ...totals(days) };
+      })()
     : base;
 
   const [picked, setPicked] = useState<LocalDate | null>(null);
@@ -70,10 +77,9 @@ export default function CalendarScreen() {
     logPastWorkout({
       userId: session.user.id,
       programId: day.data?.programId ?? null,
-      programWorkoutId: day.data?.workout?.id ?? null,
+      // The workout the sequence was on when that day came.
+      programWorkoutId: queued?.wouldAsk?.workoutId ?? day.data?.workout?.id ?? null,
       date: picked,
-      // The workout the plan put on that day is the one it stands for in the queue.
-      occurrenceDate: day.data?.kind === 'workout' && day.data.workout ? picked : null,
     });
 
     void queries.invalidateQueries({ queryKey: ['month'] });
@@ -85,7 +91,7 @@ export default function CalendarScreen() {
   const step = (months: number) => setAnchor((current) => addMonths(current, months));
 
   return (
-    <Screen title={strings.tabs.calendar}>
+    <Screen title={strings.calendar.title} above={<Back />}>
       <View className="gap-4">
         <View className="flex-row items-center justify-between gap-3">
           <Pressable

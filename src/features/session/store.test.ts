@@ -1,3 +1,4 @@
+import { localDateToday } from '@/lib/local-date';
 import { appStorage } from '@/lib/storage';
 import { clearQueue, readQueue } from '@/lib/sync-queue';
 
@@ -90,9 +91,9 @@ function draft(): SessionDraft {
     programWorkoutId: 'workout-1',
     workoutCode: 'A',
     workoutName: 'Barra e empurrar',
-    localDate: '2026-11-23',
+    localDate: localDateToday(),
     weekNumber: 1,
-    startedAt: '2026-11-23T10:00:00.000Z',
+    startedAt: `${localDateToday()}T10:00:00.000Z`,
     exerciseIds: ['se-a', 'se-b'],
   });
 }
@@ -396,6 +397,31 @@ describe('opening the app', () => {
     expect(launched.draft?.exercises[0].sets).toHaveLength(1);
     expect(launched.queue.map((entry) => entry.table)).toEqual(
       expect.arrayContaining(['sessions', 'set_logs']),
+    );
+  });
+
+  it('closes as partial a workout left open on a day that has passed', async () => {
+    await useSessionStore.getState().completeSet(LOG);
+    const open = useSessionStore.getState().draft;
+    const saved = JSON.stringify({ ...open, localDate: '2026-11-23' });
+
+    const launched = await launch((storage) => storage.set('session.draft', saved));
+
+    expect(launched.draft).toBeNull();
+    expect(launched.stored).toBeUndefined();
+    expect(launched.queue.find((entry) => entry.table === 'sessions')?.payload.status).toBe(
+      'partial',
+    );
+  });
+
+  it('discards one left open on a day that has passed with nothing logged', async () => {
+    const saved = JSON.stringify({ ...useSessionStore.getState().draft, localDate: '2026-11-23' });
+
+    const launched = await launch((storage) => storage.set('session.draft', saved));
+
+    expect(launched.draft).toBeNull();
+    expect(launched.queue.find((entry) => entry.table === 'sessions')?.payload.status).toBe(
+      'discarded',
     );
   });
 

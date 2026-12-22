@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import RangeSlider from '@/components/ui/reacticx/molecules/range-slider';
+import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
 
@@ -12,6 +13,8 @@ type Props = {
   words: readonly string[];
   value: number | null;
   onChange: (value: number | null) => void;
+  /** The hand left the bar: the answer is settled and the screen can move on. */
+  onSettle?: () => void;
   /** The number the first word stands for. Effort starts at 1, reps in reserve at 0. */
   startsAt?: number;
 };
@@ -30,7 +33,7 @@ type Props = {
  * numbered buttons for one question and a bar for the next is two controls for one
  * kind of answer.
  */
-export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
+export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }: Props) {
   const answered = value !== null;
   const colors = useThemeColors();
 
@@ -39,7 +42,7 @@ export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
 
   return (
     <View className="gap-2.5">
-      <View className="flex-row items-baseline justify-between gap-3">
+      <View className="min-h-7 flex-row items-baseline justify-between gap-3">
         <Label>{label}</Label>
 
         {answered ? (
@@ -56,7 +59,9 @@ export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
             </Text>
             <Caption>{words[step - 1]}</Caption>
           </View>
-        ) : null}
+        ) : (
+          <Caption>{strings.common.unanswered}</Caption>
+        )}
       </View>
 
       <RangeSlider
@@ -67,11 +72,13 @@ export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
         step={1}
         showTicks
         onValueChange={(next) => onChange(next === 0 ? null : startsAt + next - 1)}
+        onRelease={onSettle}
         // Ember is the cursor, not the field: a bar filled in the accent paints a
         // third of the sheet in it and leaves a stray sliver when nothing is answered.
         trackColor={colors.surfaceMuted}
         fillColor={colors.border}
-        thumbColor={colors.accentFill}
+        // Unanswered it goes grey: in ember it reads as a zero already given.
+        thumbColor={answered ? colors.accentFill : colors.textMuted}
         tickColor={colors.textMuted}
       />
     </View>

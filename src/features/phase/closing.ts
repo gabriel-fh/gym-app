@@ -1,4 +1,3 @@
-import { entryOn } from '@/features/phase/schedule';
 import { tallyOf } from '@/features/phase/tally';
 import { buildWeeks, recordsOf, type SetReading } from '@/features/progress/model';
 import { localDateToday, type LocalDate } from '@/lib/local-date';
@@ -243,71 +242,72 @@ function fail(error: { message: string } | null): void {
 
 /** Everything the report says, read from the server. Any read that fails fails the report. */
 async function writeReport(phase: Phase, comments: string): Promise<PhaseReport> {
-  const [weekly, overrides, sessions, body, issues, items, results, program, skips] =
-    await Promise.all([
+  const [workouts, overrides, sessions, body, issues, items, results, program] = await Promise.all([
+    supabase
+      .from('program_workouts')
+      .select('id, code, position')
+      .eq('program_id', phase.id)
+      .order('position', { ascending: true }),
+    supabase
+      .from('program_schedule_overrides')
+      .select('on_date, kind, title, notes, program_workout_id')
+      .eq('program_id', phase.id),
+    readAll((from, to) =>
       supabase
-        .from('program_schedule')
-        .select('weekday, kind, title, notes, program_workout_id')
-        .eq('program_id', phase.id),
-      supabase
-        .from('program_schedule_overrides')
-        .select('on_date, kind, title, notes, program_workout_id')
-        .eq('program_id', phase.id),
-      readAll((from, to) =>
-        supabase
-          .from('sessions')
-          .select('id, local_date, program_workout_id, occurrence_date')
-          .eq('program_id', phase.id)
-          .in('status', ['completed', 'partial'])
-          .order('id', { ascending: true })
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        supabase
-          .from('body_metrics')
-          .select('id, weight_kg, local_date')
-          .gte('local_date', phase.startsOn)
-          .lte('local_date', phase.endsOn)
-          .order('local_date', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to),
-      ),
-      readAll((from, to) =>
-        supabase
-          .from('issues')
-          .select('id, type, local_date')
-          .gte('local_date', phase.startsOn)
-          .lte('local_date', phase.endsOn)
-          .order('id', { ascending: true })
-          .range(from, to),
-      ),
-      supabase
-        .from('program_assessment_items')
-        .select('key, label, unit, position')
+        .from('sessions')
+        .select('id, local_date, program_workout_id')
         .eq('program_id', phase.id)
-        .order('position', { ascending: true }),
+        .in('status', ['completed', 'partial'])
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+    readAll((from, to) =>
       supabase
-        .from('assessment_results')
-        .select('kind, item_key, value')
-        .eq('program_id', phase.id),
-      supabase.from('programs').select('queue_from').eq('id', phase.id).single(),
-      readAll((from, to) =>
-        supabase
-          .from('day_changes')
-          .select('id, local_date')
-          .eq('program_id', phase.id)
-          .eq('kind', 'skipped')
-          .is('cancelled_at', null)
-          .order('id', { ascending: true })
-          .range(from, to),
-      ),
-    ]).catch((error: unknown) => {
-      throw error instanceof ClosingError
-        ? error
-        : new ClosingError('read', error instanceof Error ? error.message : String(error));
-    });
+        .from('body_metrics')
+        .select('id, weight_kg, local_date')
+        .gte('local_date', phase.startsOn)
+        .lte('local_date', phase.endsOn)
+        .order('local_date', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      supabase
+        .from('issues')
+        .select('id, type, local_date')
+        .gte('local_date', phase.startsOn)
+        .lte('local_date', phase.endsOn)
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+    supabase
+      .from('program_assessment_items')
+      .select('key, label, unit, position')
+      .eq('program_id', phase.id)
+      .order('position', { ascending: true }),
+    supabase.from('assessment_results').select('kind, item_key, value').eq('program_id', phase.id),
+    supabase
+      .from('programs')
+      .select('queue_from, workouts_in_a_row, rest_days')
+      .eq('id', phase.id)
+      .single(),
+    readAll((from, to) =>
+      supabase
+        .from('day_changes')
+        .select('id, local_date')
+        .eq('program_id', phase.id)
+        .eq('kind', 'skipped')
+        .is('cancelled_at', null)
+        .order('id', { ascending: true })
+        .range(from, to),
+    ),
+  ]).catch((error: unknown) => {
+    throw error instanceof ClosingError
+      ? error
+      : new ClosingError('read', error instanceof Error ? error.message : String(error));
+  });
 
-  fail(weekly.error);
+  fail(workouts.error);
   fail(overrides.error);
   fail(items.error);
   fail(results.error);
@@ -385,11 +385,6 @@ async function writeReport(phase: Phase, comments: string): Promise<PhaseReport>
     final: measured.get(`final:${item.key}`) ?? null,
   }));
 
-  // The days the phase asked for, exceptions included, the same rule Hoje and the
-  // calendar read: a workout moved to a rest day still counts where it was moved to.
-  const owed = (date: LocalDate) =>
-    entryOn(date, weekly.data ?? [], overrides.data ?? [])?.kind === 'workout';
-
   const closedOn = localDateToday();
   const tally = tallyOf({
     program: {
@@ -397,18 +392,24 @@ async function writeReport(phase: Phase, comments: string): Promise<PhaseReport>
       starts_on: phase.startsOn,
       ends_on: phase.endsOn,
       queue_from: program.data?.queue_from ?? null,
+      workouts_in_a_row: program.data?.workouts_in_a_row ?? null,
+      rest_days: program.data?.rest_days ?? null,
     },
-    weekly: weekly.data ?? [],
-    overrides: overrides.data ?? [],
+    workouts: (workouts.data ?? []).map((row, position) => ({
+      id: row.id,
+      code: row.code,
+      position,
+    })),
     finished: sessions.map((row) => ({
       id: row.id,
       localDate: row.local_date,
       workoutId: row.program_workout_id,
-      occurrenceDate: row.occurrence_date,
     })),
-    skipped: skips.map((row) => row.local_date),
     today: closedOn,
   });
+
+  // The days the phase asked a workout of, the same rule Hoje and the calendar read.
+  const owed = (date: LocalDate) => tally.asks(date);
 
   const weeks = buildWeeks(
     { startsOn: phase.startsOn, endsOn: phase.endsOn, weeks: phase.weeks },
@@ -430,10 +431,6 @@ async function writeReport(phase: Phase, comments: string): Promise<PhaseReport>
       done: week.done,
       planned: week.planned,
     })),
-    queue: {
-      recovered: weeks.reduce((total, week) => total + week.recovered, 0),
-      owed: tally.queue.pending.length,
-    },
     sets,
     records: recordsOf(sets).map((record) => ({
       name: record.name,

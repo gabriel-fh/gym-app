@@ -1,8 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -14,14 +15,21 @@ import { MovementMedia } from '@/features/exercises/movement-media';
 import { MovementSkeleton } from '@/features/exercises/movement-skeleton';
 import { restShown } from '@/features/exercises/rest-shown';
 import { useMovement } from '@/features/exercises/use-movement';
+import { RECORD_UNIT } from '@/features/progress/history';
+import { outingText } from '@/features/progress/outing-text';
+import { useMovementHistory } from '@/features/progress/use-history';
 import { usePlan, workoutOn } from '@/features/today/use-today';
+import { writeDecimal } from '@/lib/decimal';
 import { formatClock } from '@/lib/duration';
-import { localDateToday } from '@/lib/local-date';
+import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
 /** The stills are portrait: a short header cuts off the head and the feet. */
 const HEADER_IMAGE_HEIGHT = 340;
+
+/** Enough to see where it is going without turning the page into a log. */
+const OUTINGS_SHOWN = 3;
 
 const CREDIT_LABEL = { animation: strings.movement.animationBy, image: strings.movement.imageBy };
 
@@ -69,6 +77,7 @@ export default function MovementScreen() {
       : null;
 
   const data = movement.data;
+  const history = useMovementHistory(userId, data?.exerciseId);
   const name = data?.name ?? planned?.name ?? '';
   // The catalog's answer is the fresher one; the plan's is there at once and offline.
   const imagePath = data ? (data.imagePath ?? null) : (planned?.imagePath ?? null);
@@ -83,6 +92,7 @@ export default function MovementScreen() {
   });
 
   const navHeight = insets.top + 52;
+  const { height: windowHeight } = useWindowDimensions();
 
   const back = (
     <Pressable
@@ -106,11 +116,11 @@ export default function MovementScreen() {
         />
       ) : null}
 
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.45 }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: 0.6 }]} />
 
       <View style={{ paddingTop: insets.top }} className="flex-1 flex-row items-center gap-3 px-5">
         {back}
-        <Body numberOfLines={1} className="text-on-ink flex-1 font-medium">
+        <Body numberOfLines={1} className="flex-1 font-medium text-on-accent">
           {name}
         </Body>
       </View>
@@ -148,6 +158,7 @@ export default function MovementScreen() {
         HeaderComponent={
           <MovementMedia
             animationPath={animationPath}
+            ownAnimationPath={data?.ownAnimationPath}
             imagePath={imagePath}
             imageUrl={imageUrl}
             ownImage={data?.ownImage}
@@ -164,7 +175,9 @@ export default function MovementScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <View className="gap-6 px-5 pt-5">
+        {/* The bar fades in with the scroll, so a short page has to scroll far enough to
+            finish it: stopped halfway, the name sits on a see-through bar. */}
+        <View style={{ minHeight: windowHeight - navHeight }} className="gap-6 px-5 pt-5">
           <ScreenTitle numberOfLines={3}>{name}</ScreenTitle>
 
           {planned || rest || equipment ? (
@@ -183,6 +196,36 @@ export default function MovementScreen() {
                   <Fact label={strings.movement.equipment} value={equipment} />
                 </View>
               ) : null}
+            </View>
+          ) : null}
+
+          {history?.best ? (
+            <View className="gap-2.5">
+              <Label>{strings.movement.history}</Label>
+              <View className="rounded-lg bg-surface px-4 py-2">
+                <View className="flex-row items-center justify-between gap-4 border-b border-border py-2">
+                  <Body>{strings.movement.best}</Body>
+                  <Body className="font-semibold" style={{ fontVariant: ['tabular-nums'] }}>
+                    {`${writeDecimal(history.best.best)} ${RECORD_UNIT[history.best.unit]}`}
+                  </Body>
+                </View>
+                {history.outings.slice(0, OUTINGS_SHOWN).map((outing) => (
+                  <View
+                    key={outing.sessionId}
+                    className="flex-row items-baseline justify-between gap-4 py-2"
+                  >
+                    <Caption style={{ fontVariant: ['tabular-nums'] }}>
+                      {format(fromLocalDate(outing.date), 'dd/MM')}
+                    </Caption>
+                    <Body
+                      className="min-w-0 flex-1 text-right"
+                      style={{ fontVariant: ['tabular-nums'] }}
+                    >
+                      {outingText(outing)}
+                    </Body>
+                  </View>
+                ))}
+              </View>
             </View>
           ) : null}
 

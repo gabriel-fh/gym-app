@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { radius, typeScale } from '@/theme/tokens';
+import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
 import type { BugItem } from './compose';
 import { BUG_TEXT_MAX, cleanBugText, isValidBugText } from './model';
@@ -118,6 +118,7 @@ function EditForm({ item, onSave, onReopen, onRetry, onClose }: Props & { item: 
             borderRadius: radius.sm,
             backgroundColor: colors.surfaceMuted,
             color: colors.text,
+            fontFamily: fontFamily.regular,
             fontSize: typeScale.body.size,
             textAlignVertical: 'top',
           }}

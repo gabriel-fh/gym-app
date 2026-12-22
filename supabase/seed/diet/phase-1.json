@@ -1,0 +1,557 @@
+{
+  "name": "Cardápio da Fase 1: Base",
+  "monthly_budget": 500,
+  "shopping_weekday": 6,
+  "notes": "Cozinhe no domingo e na quarta. Frango pronto dura até 3 dias na geladeira; congele o resto. Creatina: 3 a 5 g por dia, em qualquer refeição.",
+  "every_day": {
+    "snack": {
+      "title": "Leite com banana",
+      "items": [
+        "200 ml de leite",
+        "1 banana"
+      ],
+      "why": "Proteína do leite e energia rápida da banana. Funciona bem 1 hora antes do treino ou logo depois.",
+      "recipe": [
+        "Bata o leite com a banana ou coma separado."
+      ]
+    }
+  },
+  "days": {
+    "1": {
+      "breakfast": {
+        "title": "Mingau de aveia",
+        "items": [
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar.",
+        "recipe": [
+          "Misture a aveia com o leite e um pouco de água na panela.",
+          "Mexa em fogo baixo por 5 minutos.",
+          "Coloque a banana picada por cima."
+        ]
+      },
+      "lunch": {
+        "title": "Frango grelhado",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "cenoura e folhas"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Tempere o frango com sal e alho.",
+          "Grelhe em fogo médio até não ter parte rosada.",
+          "Sirva com arroz, feijão e o legume do dia."
+        ]
+      },
+      "dinner": {
+        "title": "Omelete com repolho",
+        "items": [
+          "3 ovos",
+          "105 g de arroz",
+          "35 g de feijão",
+          "repolho"
+        ],
+        "why": "Os ovos dão proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. O repolho tem vitamina C, que ajuda a absorver o ferro do feijão.",
+        "recipe": [
+          "Refogue o repolho por 3 minutos.",
+          "Junte os ovos batidos e deixe firmar dos dois lados.",
+          "Sirva com arroz e feijão."
+        ]
+      }
+    },
+    "2": {
+      "breakfast": {
+        "title": "Mingau de aveia",
+        "items": [
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar.",
+        "recipe": [
+          "Misture a aveia com o leite e um pouco de água na panela.",
+          "Mexa em fogo baixo por 5 minutos.",
+          "Coloque a banana picada por cima."
+        ]
+      },
+      "lunch": {
+        "title": "Frango desfiado",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "repolho refogado"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Cozinhe o frango com água, alho e sal por 20 a 25 minutos, até não ter parte rosada.",
+          "Desfie e refogue com cebola.",
+          "Refogue o legume do dia na mesma panela e sirva com arroz e feijão."
+        ]
+      },
+      "dinner": {
+        "title": "Ovos cozidos com batata-doce",
+        "items": [
+          "3 ovos",
+          "250 g de batata-doce",
+          "105 g de arroz",
+          "35 g de feijão"
+        ],
+        "why": "Os ovos dão proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. A batata-doce soma carboidrato e fibra.",
+        "recipe": [
+          "Cozinhe a batata-doce até ficar macia.",
+          "Cozinhe os ovos por 10 minutos depois de ferver.",
+          "Sirva com arroz e feijão."
+        ]
+      }
+    },
+    "3": {
+      "breakfast": {
+        "title": "Vitamina de aveia",
+        "items": [
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar.",
+        "recipe": [
+          "Bata a aveia, o leite e a banana por 1 minuto.",
+          "Se ficar grossa, junte água."
+        ]
+      },
+      "lunch": {
+        "title": "Frango acebolado",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "cenoura ralada"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Corte o frango em tiras e tempere.",
+          "Doure até não ter parte rosada e junte a cebola.",
+          "Sirva com arroz, feijão e a cenoura ralada."
+        ]
+      },
+      "dinner": {
+        "title": "Arroz com ovo mexido",
+        "items": [
+          "3 ovos",
+          "105 g de arroz",
+          "35 g de feijão",
+          "folhas"
+        ],
+        "why": "Os ovos dão proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. As folhas trazem folato e vitamina K.",
+        "recipe": [
+          "Mexa os ovos em fogo baixo até firmar.",
+          "Misture com o arroz.",
+          "Sirva com feijão e folhas."
+        ]
+      }
+    },
+    "4": {
+      "breakfast": {
+        "title": "Mingau de aveia",
+        "items": [
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar.",
+        "recipe": [
+          "Misture a aveia com o leite e um pouco de água na panela.",
+          "Mexa em fogo baixo por 5 minutos.",
+          "Coloque a banana picada por cima."
+        ]
+      },
+      "lunch": {
+        "title": "Frango grelhado",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "repolho cru"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Tempere o frango com sal e alho.",
+          "Grelhe em fogo médio até não ter parte rosada.",
+          "Sirva com arroz, feijão e o legume do dia."
+        ]
+      },
+      "dinner": {
+        "title": "Omelete com batata-doce",
+        "items": [
+          "3 ovos",
+          "250 g de batata-doce",
+          "105 g de arroz",
+          "35 g de feijão"
+        ],
+        "why": "Os ovos dão proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. A batata-doce soma carboidrato e fibra.",
+        "recipe": [
+          "Cozinhe a batata-doce em cubos até ficar macia.",
+          "Junte os ovos batidos na frigideira e deixe firmar dos dois lados.",
+          "Sirva com arroz e feijão."
+        ]
+      }
+    },
+    "5": {
+      "breakfast": {
+        "title": "Vitamina de aveia",
+        "items": [
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar.",
+        "recipe": [
+          "Bata a aveia, o leite e a banana por 1 minuto.",
+          "Se ficar grossa, junte água."
+        ]
+      },
+      "lunch": {
+        "title": "Frango desfiado",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "cenoura refogada"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Cozinhe o frango com água, alho e sal por 20 a 25 minutos, até não ter parte rosada.",
+          "Desfie e refogue com cebola.",
+          "Refogue o legume do dia na mesma panela e sirva com arroz e feijão."
+        ]
+      },
+      "dinner": {
+        "title": "Ovos mexidos com repolho",
+        "items": [
+          "3 ovos",
+          "105 g de arroz",
+          "35 g de feijão",
+          "repolho"
+        ],
+        "why": "Os ovos dão proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. O repolho tem vitamina C, que ajuda a absorver o ferro do feijão.",
+        "recipe": [
+          "Refogue o repolho com alho.",
+          "Junte os ovos e mexa até firmar.",
+          "Sirva com arroz e feijão."
+        ]
+      }
+    },
+    "6": {
+      "breakfast": {
+        "title": "Panqueca de aveia",
+        "items": [
+          "3 ovos",
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar. Os ovos deixam o café mais forte em proteína no dia da compra.",
+        "recipe": [
+          "Bata os ovos, a aveia, a banana e metade do leite.",
+          "Doure porções pequenas em fogo baixo, dos dois lados.",
+          "Beba o resto do leite junto."
+        ]
+      },
+      "lunch": {
+        "title": "Frango com legumes",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "cenoura e repolho"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Doure o frango em cubos até não ter parte rosada.",
+          "Junte a cenoura e o repolho e refogue por 5 minutos.",
+          "Sirva com arroz e feijão."
+        ]
+      },
+      "dinner": {
+        "title": "Frango com batata-doce",
+        "items": [
+          "150 g de frango",
+          "250 g de batata-doce",
+          "105 g de arroz",
+          "35 g de feijão"
+        ],
+        "why": "O frango dá proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. A batata-doce soma carboidrato e fibra.",
+        "recipe": [
+          "Cozinhe a batata-doce até ficar macia.",
+          "Grelhe o frango até não ter parte rosada.",
+          "Sirva com arroz e feijão."
+        ]
+      }
+    },
+    "7": {
+      "breakfast": {
+        "title": "Mingau de aveia",
+        "items": [
+          "70 g de aveia",
+          "200 ml de leite",
+          "1 banana"
+        ],
+        "why": "Aveia e banana dão energia pra manhã. O leite traz proteína e cálcio. Não leva açúcar.",
+        "recipe": [
+          "Misture a aveia com o leite e um pouco de água na panela.",
+          "Mexa em fogo baixo por 5 minutos.",
+          "Coloque a banana picada por cima."
+        ]
+      },
+      "lunch": {
+        "title": "Frango assado",
+        "items": [
+          "150 g de frango",
+          "105 g de arroz",
+          "35 g de feijão",
+          "folhas"
+        ],
+        "why": "O frango é a proteína principal do dia. Arroz e feijão dão energia, ferro e zinco. O legume traz vitaminas e fibra.",
+        "recipe": [
+          "Tempere o frango com alho, sal e óleo.",
+          "Asse a 200 graus por 25 a 30 minutos, até não ter parte rosada.",
+          "Sirva com arroz, feijão e folhas."
+        ]
+      },
+      "dinner": {
+        "title": "Omelete com batata-doce",
+        "items": [
+          "3 ovos",
+          "250 g de batata-doce",
+          "105 g de arroz",
+          "35 g de feijão"
+        ],
+        "why": "Os ovos dão proteína pra recuperar durante o sono. Arroz e feijão repõem a energia do treino. A batata-doce soma carboidrato e fibra.",
+        "recipe": [
+          "Cozinhe a batata-doce em cubos até ficar macia.",
+          "Junte os ovos batidos na frigideira e deixe firmar dos dois lados.",
+          "Sirva com arroz e feijão."
+        ]
+      }
+    }
+  },
+  "shopping": [
+    {
+      "name": "Peito de frango",
+      "quantity": "1,2 kg",
+      "estimated_price": 23
+    },
+    {
+      "name": "Ovos",
+      "quantity": "21 unidades",
+      "estimated_price": 25
+    },
+    {
+      "name": "Leite",
+      "quantity": "3 L",
+      "estimated_price": 16
+    },
+    {
+      "name": "Arroz",
+      "quantity": "1,5 kg",
+      "estimated_price": 8
+    },
+    {
+      "name": "Feijão",
+      "quantity": "500 g",
+      "estimated_price": 6
+    },
+    {
+      "name": "Aveia",
+      "quantity": "500 g",
+      "estimated_price": 6
+    },
+    {
+      "name": "Banana",
+      "quantity": "14 unidades",
+      "estimated_price": 10
+    },
+    {
+      "name": "Batata-doce",
+      "quantity": "1 kg",
+      "estimated_price": 6
+    },
+    {
+      "name": "Cenoura",
+      "quantity": "500 g",
+      "estimated_price": 4
+    },
+    {
+      "name": "Repolho",
+      "quantity": "1 unidade",
+      "estimated_price": 6
+    },
+    {
+      "name": "Folhas",
+      "quantity": "1 maço",
+      "estimated_price": 4
+    }
+  ],
+  "foods": [
+    {
+      "slug": "aveia",
+      "name": "Aveia",
+      "main_nutrients": [
+        "carboidrato",
+        "fibra",
+        "magnésio",
+        "vitamina B1"
+      ],
+      "why": "Energia que dura mais e fibra que segura a fome.",
+      "tip": "Compre a que só tem aveia nos ingredientes."
+    },
+    {
+      "slug": "leite",
+      "name": "Leite",
+      "main_nutrients": [
+        "proteína",
+        "cálcio",
+        "vitamina B12"
+      ],
+      "why": "Ajuda a construir músculo e a manter os ossos.",
+      "tip": "Leite puro. Achocolatado e bebida láctea costumam ter açúcar."
+    },
+    {
+      "slug": "banana",
+      "name": "Banana",
+      "main_nutrients": [
+        "carboidrato",
+        "potássio",
+        "vitamina B6"
+      ],
+      "why": "Energia rápida pro treino. O açúcar vem junto com fibra.",
+      "tip": "Já adoça o mingau, sem precisar de açúcar."
+    },
+    {
+      "slug": "ovo",
+      "name": "Ovo",
+      "main_nutrients": [
+        "proteína",
+        "gordura",
+        "vitamina B12",
+        "colina",
+        "vitamina D em pequena quantidade"
+      ],
+      "why": "Proteína completa e barata. A gordura da gema entra na conta de gorduras do dia, que o corpo usa pra produzir hormônios.",
+      "tip": "Coma com a gema."
+    },
+    {
+      "slug": "frango",
+      "name": "Peito de frango",
+      "main_nutrients": [
+        "proteína",
+        "vitamina B3",
+        "vitamina B6"
+      ],
+      "why": "A maior fonte de proteína do dia, pra recuperar e construir músculo.",
+      "tip": "Fresco ou congelado sem tempero. Nugget e empanado são ultraprocessados."
+    },
+    {
+      "slug": "arroz",
+      "name": "Arroz",
+      "main_nutrients": [
+        "carboidrato"
+      ],
+      "why": "Combustível pra treinar forte.",
+      "tip": "Com feijão, a proteína dos dois se completa."
+    },
+    {
+      "slug": "feijao",
+      "name": "Feijão",
+      "main_nutrients": [
+        "proteína",
+        "ferro",
+        "zinco",
+        "magnésio",
+        "folato",
+        "fibra"
+      ],
+      "why": "Ferro ajuda a levar oxigênio pelo corpo. Zinco participa da produção de testosterona.",
+      "tip": "Vitamina C na mesma refeição ajuda a absorver o ferro."
+    },
+    {
+      "slug": "batata-doce",
+      "name": "Batata-doce",
+      "main_nutrients": [
+        "carboidrato",
+        "fibra",
+        "potássio",
+        "vitamina C"
+      ],
+      "why": "Mais energia pra recuperar do treino.",
+      "tip": "Cozida ou assada, com casca bem lavada se quiser mais fibra."
+    },
+    {
+      "slug": "cenoura",
+      "name": "Cenoura",
+      "main_nutrients": [
+        "vitamina A",
+        "fibra"
+      ],
+      "why": "Boa pra visão, pele e imunidade.",
+      "tip": "Um pouco de óleo ajuda a absorver a vitamina A."
+    },
+    {
+      "slug": "repolho",
+      "name": "Repolho",
+      "main_nutrients": [
+        "vitamina C",
+        "vitamina K",
+        "fibra"
+      ],
+      "why": "A vitamina C ajuda a absorver o ferro do feijão.",
+      "tip": "Cru conserva mais vitamina C."
+    },
+    {
+      "slug": "folhas",
+      "name": "Folhas verdes",
+      "main_nutrients": [
+        "folato",
+        "vitamina K",
+        "fibra"
+      ],
+      "why": "Muito nutriente com pouca caloria.",
+      "tip": "Couve costuma ser barata e também tem vitamina C."
+    }
+  ],
+  "start_date": "2026-12-22",
+  "start_slot": "dinner",
+  "times": {
+    "breakfast": "06:30",
+    "lunch": "12:30",
+    "snack": "16:00",
+    "dinner": "19:30"
+  },
+  "cooked_reference": [
+    "105 g de arroz cru dão cerca de 260 a 300 g prontos",
+    "35 g de feijão cru dão cerca de 80 a 90 g prontos, sem caldo",
+    "150 g de frango cru dão cerca de 105 a 115 g prontos"
+  ],
+  "first_purchase": {
+    "date": "2026-12-22",
+    "covers": "jantar de 22/12 até sábado, 26/12",
+    "items": [
+      "750 g de peito de frango",
+      "20 ovos",
+      "2 L de leite",
+      "1 kg de arroz",
+      "500 g de feijão",
+      "500 g de aveia",
+      "8 bananas",
+      "750 g de batata-doce",
+      "500 g de cenoura",
+      "1 repolho",
+      "1 maço de folhas"
+    ],
+    "estimated_total": 90
+  }
+}

@@ -1,0 +1,306 @@
+import { act, fireEvent, render } from '@testing-library/react-native';
+
+import { queueHabit } from '@/features/calendar/persist';
+
+import { DietShopping } from './diet-shopping';
+import { DietToday } from './diet-today';
+import { DietWeek } from './diet-week';
+import { foods, plan } from './fixture';
+import { HardDay } from './hard-day';
+import { menuWeek, type ShoppingLog } from './model';
+import { markMeal, writeHardDay, writeShopping } from './persist';
+import { scheduleOf } from './routine';
+import { askIdea, patchMeal } from './idea';
+import { takeDishPhoto } from './own-photo';
+import { Recipe } from './recipe-sheet';
+import { ShoppingNotice } from './shopping-notice';
+import type { Diet } from './use-diet';
+
+jest.mock('./diet-sheet', () => ({ DietSheet: () => null }));
+jest.mock('./own-photo', () => ({ takeDishPhoto: jest.fn() }));
+jest.mock('./idea', () => ({ askIdea: jest.fn(), patchMeal: jest.fn() }));
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
+jest.mock('@/features/calendar/persist', () => ({ queueHabit: jest.fn() }));
+jest.mock('./persist', () => ({
+  markMeal: jest.fn(),
+  writeShopping: jest.fn(),
+  writeHardDay: jest.fn(),
+}));
+jest.mock('@/components/ui/reacticx/atoms/pressable', () => ({
+  Pressable: jest.requireActual('react-native').Pressable,
+}));
+jest.mock('expo-router', () => ({
+  DarkTheme: { colors: {} },
+  DefaultTheme: { colors: {} },
+  router: { push: jest.fn() },
+}));
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/storage', () => ({ appStorage: {}, readJson: () => null, writeJson: () => {} }));
+let mockNet: { isConnected: boolean } = { isConnected: false };
+jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => mockNet }));
+
+const diet: Diet = {
+  phases: [],
+  plans: [plan],
+  foods,
+  mealLogs: [],
+  shoppingLogs: [],
+  reminders: [],
+  habits: [],
+  habitLogs: [],
+  hardDays: [],
+  checkins: [],
+  readAt: 0,
+};
+
+const at = (time: string) => jest.useFakeTimers({ now: new Date(time) });
+const noop = () => {};
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.clearAllMocks();
+});
+
+const today = (date: string, over: Partial<Diet> = {}) => (
+  <DietToday
+    userId="me"
+    diet={{ ...diet, ...over }}
+    plan={plan}
+    schedule={scheduleOf(plan, [])}
+    training={{ kind: 'workout', workoutId: 'a', code: 'A', done: false }}
+    today={date}
+    onFood={noop}
+    onRecipe={noop}
+    onWorkout={noop}
+    onHardDay={noop}
+  />
+);
+
+describe('Hoje', () => {
+  it('has only the dinner on 22/12, with its why, and marks it', async () => {
+    at('2026-12-22T19:00:00');
+    const screen = await render(today('2026-12-22'));
+
+    expect(screen.getAllByText('Ver receita')).toHaveLength(1);
+    expect(screen.getByText('Ovos cozidos com batata-doce')).toBeTruthy();
+    expect(screen.getByText(plan.meals.find((meal) => meal.id === '2-dinner')!.why)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Marcar como feito'));
+    });
+    expect(markMeal).toHaveBeenCalledWith({
+      userId: 'me',
+      mealId: '2-dinner',
+      date: '2026-12-22',
+      done: true,
+    });
+  });
+
+  it('puts four meals on a whole day and only one of them forward', async () => {
+    at('2026-12-23T12:00:00');
+    const screen = await render(today('2026-12-23'));
+
+    expect(screen.getAllByText('Ver receita')).toHaveLength(4);
+    expect(screen.getAllByText('Marcar como feito')).toHaveLength(1);
+    expect(screen.getByText('Almoço, 12:30')).toBeTruthy();
+  });
+
+  it('puts the routine between the meals and marks the walk on its own habit', async () => {
+    at('2026-12-23T12:00:00');
+    const screen = await render(
+      today('2026-12-23', {
+        phases: [
+          { id: 'phase-1', starts_on: '2026-12-18', ends_on: '2027-01-28', status: 'active' },
+        ],
+        habits: [{ id: 'walk', programId: 'phase-1', name: 'Caminhada rápida', times: 1 }],
+        habitLogs: [{ habitId: 'walk', date: '2026-12-22', count: 1, version: 3 }],
+      }),
+    );
+
+    expect(screen.getByText('Treino A')).toBeTruthy();
+    expect(screen.getByText('20 minutos hoje')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Feito: Caminhada'));
+    });
+    expect(queueHabit).toHaveBeenCalledWith({
+      userId: 'me',
+      habitId: 'walk',
+      date: '2026-12-23',
+      count: 1,
+      shown: null,
+    });
+  });
+
+  it('shows a done meal as done', async () => {
+    at('2026-12-22T21:00:00');
+    const log = { mealId: '2-dinner', date: '2026-12-22', done: true };
+    const screen = await render(today('2026-12-22', { mealLogs: [log] }));
+
+    expect(screen.queryByText('Marcar como feito')).toBeNull();
+    expect(screen.getByRole('checkbox', { checked: true })).toBeTruthy();
+  });
+});
+
+it('Semana opens a day on its four meals', async () => {
+  const dates = menuWeek('2026-12-22');
+  const screen = await render(
+    <DietWeek
+      dates={dates}
+      today="2026-12-22"
+      planFor={() => plan}
+      training={
+        new Map([['2026-12-23', { kind: 'workout', workoutId: 'a', code: 'A', done: false }]])
+      }
+      hard={[]}
+      onRecipe={noop}
+    />,
+  );
+
+  expect(screen.getByText('Domingo, 20/12')).toBeTruthy();
+  expect(screen.getByText('Sábado, 26/12')).toBeTruthy();
+  expect(screen.getAllByText('O plano começa em 22/12.')).toHaveLength(2);
+  expect(screen.getByText(/^Treino A\. /)).toBeTruthy();
+
+  await act(async () => {
+    fireEvent.press(screen.getByText('Quarta, 23/12'));
+  });
+  for (const time of ['06:30', '12:30', '16:00', '19:30']) {
+    expect(screen.getByText(time)).toBeTruthy();
+  }
+});
+
+describe('Compras', () => {
+  const shopping = (date: string, logs: ShoppingLog[] = []) => (
+    <DietShopping userId="me" plan={plan} logs={logs} today={date} />
+  );
+
+  it('opens on the first purchase and marks an item with the price typed', async () => {
+    const screen = await render(shopping('2026-12-22'));
+
+    expect(screen.getByText('Primeira compra')).toBeTruthy();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(11);
+    expect(screen.getByText('R$ 90,00')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText('Preço pago: Ovos'), '23,90');
+    });
+    expect(writeShopping).toHaveBeenLastCalledWith('me', [
+      { itemId: 'Ovos', weekStart: '2026-12-19', checked: true, leftover: null, paid: 23.9 },
+    ]);
+  });
+
+  it('asks what was left before the list of a Saturday', async () => {
+    const screen = await render(shopping('2026-12-26'));
+    expect(screen.getByText('O que sobrou?')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('Feijão, Tem tudo'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Montar a lista'));
+    });
+
+    const written = (writeShopping as jest.Mock).mock.calls[0][1] as ShoppingLog[];
+    expect(written).toHaveLength(11);
+    expect(written.find((log) => log.itemId === 'Feijão')?.leftover).toBe(1);
+
+    await screen.rerender(shopping('2026-12-26', written));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10);
+  });
+
+  it('comes to R$ 114 with nothing left at home', async () => {
+    const screen = await render(shopping('2026-12-29'));
+    expect(screen.getByText('R$ 114,00')).toBeTruthy();
+  });
+
+  it('is announced on the shopping day alone', async () => {
+    const notice = (date: string) => (
+      <ShoppingNotice plan={plan} logs={[]} today={date} onPress={noop} />
+    );
+    const screen = await render(notice('2026-12-26'));
+    expect(screen.getByText('Dia de compras')).toBeTruthy();
+    await screen.rerender(notice('2026-12-27'));
+    expect(screen.toJSON()).toBeNull();
+  });
+});
+
+it('Dia difícil asks for three things, says where the workout went and can be left', async () => {
+  const day = { date: '2026-12-23', done: ['eat' as const], cancelledAt: null };
+  const screen = await render(<HardDay userId="me" day={day} today="2026-12-23" moved="A" />);
+
+  expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  expect(
+    screen.getByText(/O dia já conta como cumprido\. O treino A fica para amanhã\./),
+  ).toBeTruthy();
+  expect(screen.getByText('Ligar para o 188')).toBeTruthy();
+
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText('Tomar um banho'));
+  });
+  expect(writeHardDay).toHaveBeenLastCalledWith('me', {
+    date: '2026-12-23',
+    done: ['eat', 'shower'],
+    cancelledAt: null,
+  });
+
+  await act(async () => {
+    fireEvent.press(screen.getByText('Voltar ao plano do dia'));
+  });
+  expect(writeHardDay).toHaveBeenLastCalledWith('me', {
+    date: '2026-12-23',
+    done: ['eat'],
+    cancelledAt: expect.any(String),
+  });
+});
+
+describe('Receita', () => {
+  const meal = plan.meals.find((row) => row.id === '2-dinner')!;
+  const idea = { steps: ['Amasse a batata-doce.'], minutes: 15, at: '2026-12-22T19:00:00Z' };
+
+  it('keeps the saved recipe on screen when the idea fails', async () => {
+    (askIdea as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    mockNet = { isConnected: true };
+    const screen = await render(<Recipe userId="me" meal={meal} cooked={plan.cooked} />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Outra ideia'));
+    });
+    expect(screen.getByText(meal.recipe[0])).toBeTruthy();
+    expect(screen.getByText(/A receita salva continua valendo/)).toBeTruthy();
+    expect(patchMeal).not.toHaveBeenCalled();
+  });
+
+  it('opens without signal and asks for nothing', async () => {
+    mockNet = { isConnected: false };
+    const screen = await render(<Recipe userId="me" meal={meal} cooked={plan.cooked} />);
+
+    expect(screen.getByText(meal.recipe[0])).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Outra ideia'));
+    });
+    expect(askIdea).not.toHaveBeenCalled();
+  });
+
+  it('shows the last idea beside the recipe', async () => {
+    const screen = await render(
+      <Recipe userId="me" meal={{ ...meal, idea }} cooked={plan.cooked} />,
+    );
+    await act(async () => {
+      fireEvent.press(screen.getAllByText('Outra ideia')[0]);
+    });
+    expect(screen.getByText('Amasse a batata-doce.')).toBeTruthy();
+    expect(screen.getByText('Preparo: 15 minutos')).toBeTruthy();
+  });
+});
+
+it('turns my photo into the picture of the meal', async () => {
+  at('2026-12-22T19:00:00');
+  (takeDishPhoto as jest.Mock).mockResolvedValueOnce({ status: 'done', path: 'user-photos:me/x' });
+  const screen = await render(today('2026-12-22'));
+
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText('Tirar foto do prato'));
+  });
+  expect(patchMeal).toHaveBeenCalledWith({}, 'me', '2-dinner', { imagePath: 'user-photos:me/x' });
+});

@@ -20,7 +20,7 @@ type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
   { name: 'index', title: strings.tabs.today, icon: 'dumbbell' },
-  { name: 'calendar', title: strings.tabs.calendar, icon: 'calendar-month-outline' },
+  { name: 'diet', title: strings.tabs.diet, icon: 'silverware-fork-knife' },
   { name: 'progress', title: strings.tabs.progress, icon: 'chart-line' },
   { name: 'coach', title: strings.tabs.coach, icon: 'message-text-outline' },
   { name: 'profile', title: strings.tabs.profile, icon: 'account-outline' },

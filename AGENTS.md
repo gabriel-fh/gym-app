@@ -51,8 +51,9 @@ Docs: https://docs.expo.dev/eas/index.md
   que foi gerado por IA ou de TODO vago.
 - Conventional Commits com mensagem em pt-BR, curta, sem corpo longo. Um commit por parte
   concluída e funcionando.
-- Uma branch por etapa, no formato `etapa-N/nome`. Ao fechar a etapa, merge em `main` e apague
-  a branch.
+- Uma branch por assunto, no formato `tipo/nome`, com o tipo do Conventional Commits:
+  `feat/dieta`, `fix/fila-offline`. Nunca `etapa`, `fase` ou número no nome. Ao terminar, merge
+  em `main` e apague a branch.
 - Nunca commite segredo. Só `EXPO_PUBLIC_*` chega ao app; o bundle é baixável por qualquer um.
 
 ## Reacticx antes de componente novo
@@ -72,6 +73,17 @@ no registro. A seção de design do brief proíbe cada um por nome.
   IDs são UUID do aparelho, envio por upsert idempotente, conflito resolvido pelo `updated_at`
   mais recente.
 - O dia de treino é um `local_date` no fuso do aparelho. Nunca derive o dia de UTC.
+- Treino nunca é preso a dia da semana. A sequência da fase é a ordem dos treinos (A, B,
+  C e volta para o A) e o próximo é sempre o seguinte ao último registrado, então marcar
+  outro continua a sequência a partir dele. O descanso é contado por dias seguidos de
+  treino: `programs.workouts_in_a_row` dias de treino, depois `programs.rest_days` de
+  descanso. Dia passado sem registro é descanso e zera a contagem; hoje sem registro ainda
+  não é descanso. Descanso é sugestão, nunca bloqueio. Tudo sai do histórico de registros,
+  nunca de ponteiro salvo, para editar dia passado reordenar sozinho. Planilha chega no
+  formato do `docs/program-contract.md`, nunca com `weekday`.
+- Dieta: refeição, item, compra, dia difícil e nota da semana passam pela mesma fila offline
+  do treino. A semana do cardápio vai de domingo a sábado. O dia difícil nunca escreve em
+  sessão nem em histórico de treino. Sem calorias, nota, sequência ou cobrança.
 - zod em toda fronteira: Supabase, Edge Function, saída da IA e leitura do MMKV.
 - Cor e tipografia vêm de `src/theme/tokens.ts`. `src/global.css` espelha os tokens e
   `src/theme/tokens.test.ts` falha se os dois divergirem.

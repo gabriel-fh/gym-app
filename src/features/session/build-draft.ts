@@ -13,6 +13,8 @@ export type ExerciseRow = {
   cues: string[];
   tracking: SessionExercise['tracking'];
   per_side: boolean;
+  // Absent from a prescription an older build saved.
+  video_url?: string | null;
 };
 
 export type WorkoutExerciseRow = {
@@ -62,6 +64,11 @@ export type DraftContext = {
   exerciseIds: string[];
   /** The storage path of each movement's picture, by movement. */
   imagePaths?: Record<string, string | null>;
+  /** What moves, by movement: the catalog's drawing, my GIF, and whether the still is mine. */
+  media?: Record<
+    string,
+    { animationPath: string | null; ownAnimationPath: string | null; ownImage: boolean }
+  >;
   notes?: Record<string, string>;
 };
 
@@ -110,8 +117,12 @@ export function buildDraft(
       programWorkoutExerciseId: row.id,
       name: row.exercise.name,
       cues: row.exercise.cues,
+      videoUrl: row.exercise.video_url ?? null,
       imagePath: context.imagePaths?.[row.exercise_id] ?? null,
       imageUrl: null,
+      animationPath: context.media?.[row.exercise_id]?.animationPath ?? null,
+      ownAnimationPath: context.media?.[row.exercise_id]?.ownAnimationPath ?? null,
+      ownImage: context.media?.[row.exercise_id]?.ownImage ?? false,
       tracking: row.exercise.tracking,
       perSide: row.exercise.per_side,
       position: index,

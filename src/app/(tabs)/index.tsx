@@ -3,33 +3,28 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DayStrip, type DayCell } from '@/components/ui/day-strip';
-import { IconBadge } from '@/components/ui/icon-badge';
 import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
+import { HabitsToday } from '@/features/calendar/habits-today';
 import { weeksWord } from '@/features/phase/label';
 import { skipWorkout } from '@/features/phase/skip';
 import { useProposed } from '@/features/phase/use-proposed';
-import {
-  loadSessionDraft,
-  prefetchPrescriptions,
-  PrescriptionUnavailableError,
-} from '@/features/session/load-workout';
-import { useSessionStore } from '@/features/session/store';
-import { parseSettings } from '@/features/settings/settings';
+import { prefetchHistory } from '@/features/progress/use-history';
+import { prefetchPrescriptions } from '@/features/session/load-workout';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { ExerciseRow } from '@/features/today/exercise-row';
 import { TodaySkeleton } from '@/features/today/today-skeleton';
+import { useStartWorkout } from '@/features/today/use-start-workout';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
 import { addDays, daysBetween, fromLocalDate } from '@/lib/local-date';
@@ -43,13 +38,6 @@ const KIND_ICON = {
   rest: 'sleep',
   assessment: 'clipboard-text-outline',
 } as const;
-
-/** One entrance for the screen, each block a beat behind the one above it. */
-function enter(index: number) {
-  return FadeInDown.duration(260)
-    .delay(index * 70)
-    .reduceMotion(ReduceMotion.System);
-}
 
 /** Um dia é dia, não dias: a tela mostra esse número todo dia antes de a fase começar. */
 function countdown(days: number, started: boolean): string {
@@ -67,18 +55,49 @@ function countdown(days: number, started: boolean): string {
 function meta(minutes: number | null, count: number): string {
   return [minutes ? formatMinutes(minutes) : null, `${count} ${strings.today.exercises}`]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 }
 
-/**
- * One workout of the week, in the carousel. The day's workout wears the ember letter
- * and the others a quiet tile, so the eye finds today without reading.
- */
 function openWorkout(id: string, date: string | null) {
   router.push({ pathname: '/workout/[id]', params: date ? { id, date } : { id } });
 }
 
-function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: boolean }) {
+/** "Hoje", "Amanhã", "Em 3 dias", or nothing when the phase does not come back to it. */
+function whenOf(upcoming: string | null, today: string): string | null {
+  if (!upcoming) {
+    return null;
+  }
+
+  const days = daysBetween(today, upcoming);
+
+  if (days === null || days < 0) {
+    return null;
+  }
+
+  if (days === 0) {
+    return strings.today.todayLabel;
+  }
+
+  return days === 1
+    ? strings.today.cardTomorrow
+    : strings.today.cardInDays.replace('%s', String(days));
+}
+
+/**
+ * One workout of the week, in the strip. The one the day's card shows is never here, so
+ * the ember letter only marks the lead while the phase has not begun.
+ */
+function WorkoutCard({
+  workout,
+  isNext,
+  today,
+}: {
+  workout: WeekWorkout;
+  isNext: boolean;
+  today: string;
+}) {
+  const when = whenOf(workout.upcoming, today);
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -89,13 +108,23 @@ function WorkoutCard({ workout, isToday }: { workout: WeekWorkout; isToday: bool
       onPress={() => openWorkout(workout.id, workout.upcoming)}
       className="w-52 gap-3 rounded-lg bg-surface p-4 active:opacity-70"
     >
-      <WorkoutBadge code={workout.code} size={34} today={isToday} />
+      <View className="flex-row items-center justify-between gap-2">
+        <WorkoutBadge code={workout.code} size={34} today={isNext} />
+        {when ? (
+          <Caption numberOfLines={1} className={isNext ? 'text-text' : ''}>
+            {when}
+          </Caption>
+        ) : null}
+      </View>
 
-      <Body className="font-medium" numberOfLines={2}>
-        {workout.name}
-      </Body>
-
-      <Caption>{meta(workout.estimatedMinutes, workout.exerciseCount)}</Caption>
+      <View className="gap-0.5">
+        <Body className="font-medium" numberOfLines={2}>
+          {workout.name}
+        </Body>
+        <Caption numberOfLines={1}>
+          {isNext ? strings.today.cardNext : meta(workout.estimatedMinutes, workout.exerciseCount)}
+        </Caption>
+      </View>
     </Pressable>
   );
 }
@@ -115,22 +144,18 @@ function whenNext(date: string, today: string): string {
 }
 
 export default function TodayScreen() {
-  const { session, profile } = useSession();
+  const { session } = useSession();
 
   useNotificationPrompt();
 
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
   const proposed = useProposed(session?.user.id);
-  const draft = useSessionStore((state) => state.draft);
-  const startSession = useSessionStore((state) => state.start);
-  const sessionReady = useSessionStore((state) => state.ready);
-  const finishSession = useSessionStore((state) => state.finish);
-  const [starting, setStarting] = useState(false);
   // A skip waits in the phone's queue, which the plan is read with on every render.
   const [, refresh] = useReducer((count: number) => count + 1, 0);
 
   const data = today.data;
+  const { begin, open, busy } = useStartWorkout(data);
   const workout = data?.item?.workout ?? null;
   const net = useNetInfo();
   const offline = net.isConnected === false || net.isInternetReachable === false;
@@ -142,6 +167,7 @@ export default function TodayScreen() {
   useEffect(() => {
     if (userId && weekIds && !offline) {
       prefetchPrescriptions(userId, weekIds.split(','));
+      prefetchHistory(userId);
     }
   }, [userId, weekIds, offline]);
 
@@ -182,10 +208,6 @@ export default function TodayScreen() {
   const untilStart =
     data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
 
-  // A draft from an earlier day is not today's workout: it has to be settled first.
-  const open = draft && data ? draft.localDate === data.localDate : false;
-  const stale = draft && data ? draft.localDate !== data.localDate : false;
-
   const skip = () => {
     const occurrence = workout?.occurrence;
     if (!session || !data?.program || !workout || !occurrence) {
@@ -212,74 +234,10 @@ export default function TodayScreen() {
 
   const carried =
     workout && data && workout.occurrence.date < data.localDate ? workout.occurrence.date : null;
-  const behindAfter =
-    data && workout ? data.behind.filter((row) => row.date !== workout.occurrence.date).length : 0;
 
-  const begin = async (programWorkoutId: string) => {
-    // Until the account is confirmed, the workout saved on the phone is not loaded yet.
-    if (!session || !data?.program || !sessionReady) {
-      return;
-    }
-
-    if (stale && draft) {
-      Alert.alert(strings.today.staleTitle, strings.today.staleBody, [
-        { text: strings.common.cancel, style: 'cancel' },
-        {
-          text: strings.today.stalePartial,
-          onPress: () =>
-            void finishSession('partial', {
-              effort: null,
-              energy: null,
-              sleep: null,
-              notes: null,
-            }),
-        },
-        {
-          text: strings.today.staleDiscard,
-          style: 'destructive',
-          onPress: () => void useSessionStore.getState().discard(),
-        },
-      ]);
-      return;
-    }
-
-    if (open) {
-      router.push('/session');
-      return;
-    }
-
-    setStarting(true);
-
-    try {
-      const next = await loadSessionDraft({
-        userId: session.user.id,
-        programId: data.program.id,
-        programWorkoutId,
-        workoutCode: workout?.code ?? null,
-        workoutName: workout?.name ?? null,
-        localDate: data.localDate,
-        // A carried workout keeps the week of the day it was planned for.
-        weekNumber: workout?.occurrence.weekNumber ?? data.weekNumber,
-        occurrenceDate: workout?.occurrence.date ?? null,
-      });
-
-      // Refused when a workout turned up while this one was being built: that one is
-      // resumed instead, and nothing is written over it.
-      startSession(next, parseSettings(profile?.settings).restSound);
-      if (useSessionStore.getState().draft) {
-        router.push('/session');
-      }
-    } catch (error) {
-      Alert.alert(
-        strings.errors.title,
-        error instanceof PrescriptionUnavailableError
-          ? strings.today.startOffline
-          : strings.errors.unexpected,
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
+  // The day's card already shows this one, so the strip under it only holds the others.
+  const featured = workout?.id ?? (data?.inPhase ? data.next?.workout.id : undefined);
+  const others = data?.weekWorkouts.filter((entry) => entry.id !== featured) ?? [];
 
   const date = data ? fromLocalDate(data.localDate) : null;
   const weekday = date ? format(date, 'EEEE', { locale: ptBR }) : '';
@@ -288,6 +246,16 @@ export default function TodayScreen() {
     <Screen
       title={weekday ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : strings.tabs.today}
       subtitle={date ? format(date, "d 'de' MMMM", { locale: ptBR }) : undefined}
+      headerRight={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={strings.calendar.open}
+          onPress={() => router.push('/calendar')}
+          className="-mr-2.5 -mt-1.5 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+        >
+          <MaterialCommunityIcons name="calendar-month-outline" size={25} color={colors.text} />
+        </Pressable>
+      }
     >
       {proposed.data ? (
         <Card
@@ -297,7 +265,7 @@ export default function TodayScreen() {
           accessibilityLabel={strings.phase.proposed}
         >
           <View className="gap-1">
-            <Label className="text-accent">{strings.phase.proposed}</Label>
+            <Label>{strings.phase.proposed}</Label>
             <Headline numberOfLines={2}>{proposed.data.name}</Headline>
             <Muted>
               {strings.phase.proposedRange
@@ -320,13 +288,11 @@ export default function TodayScreen() {
         <TodaySkeleton />
       ) : !data && (offline || today.fetchStatus === 'paused') ? (
         <Card>
-          <IconBadge name="cloud-off-outline" size={52} />
           <Headline>{strings.today.offlineTitle}</Headline>
           <Muted>{strings.today.offlineBody}</Muted>
         </Card>
       ) : !data && today.isError ? (
         <Card>
-          <IconBadge name="alert-circle-outline" size={52} />
           <Headline>{strings.today.errorTitle}</Headline>
           <Muted>{strings.today.errorBody}</Muted>
           <Button
@@ -338,13 +304,12 @@ export default function TodayScreen() {
         </Card>
       ) : !data?.program ? (
         <Card>
-          <IconBadge name="calendar-blank-outline" size={52} />
           <Headline>{strings.today.noPhaseTitle}</Headline>
           <Muted>{strings.today.noPhaseBody}</Muted>
         </Card>
       ) : (
         <>
-          <Animated.View entering={enter(0)} className="gap-4">
+          <View className="gap-4">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={strings.phase.open}
@@ -364,26 +329,9 @@ export default function TodayScreen() {
             </Pressable>
 
             <DayStrip days={days} />
-          </Animated.View>
+          </View>
 
-          {data.weekWorkouts.length > 0 ? (
-            <Animated.View entering={enter(1)} className="gap-3">
-              <Label>{strings.today.weekWorkouts}</Label>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 12, paddingRight: 20 }}
-                className="-mx-5 px-5"
-              >
-                {data.weekWorkouts.map((entry) => (
-                  <WorkoutCard key={entry.id} workout={entry} isToday={entry.id === workout?.id} />
-                ))}
-              </ScrollView>
-            </Animated.View>
-          ) : null}
-
-          <Animated.View entering={enter(2)} className="gap-3">
+          <View className="gap-3">
             <Label>{strings.today.todayWorkout}</Label>
 
             <Card>
@@ -402,14 +350,6 @@ export default function TodayScreen() {
                     </View>
                   </View>
 
-                  {behindAfter > 0 ? (
-                    <Caption>
-                      {behindAfter === 1
-                        ? strings.today.behindOne
-                        : strings.today.behindMany.replace('%s', String(behindAfter))}
-                    </Caption>
-                  ) : null}
-
                   <View className="gap-4">
                     {workout.exercises.slice(0, 3).map((exercise) => (
                       <ExerciseRow
@@ -422,9 +362,24 @@ export default function TodayScreen() {
                     ))}
 
                     {workout.exercises.length > 3 ? (
-                      <Caption className="pl-[62px]">
-                        {strings.today.more.replace('%s', String(workout.exercises.length - 3))}
-                      </Caption>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={strings.today.openWorkout.replace(
+                          '%s',
+                          `${workout.code}, ${workout.name}`,
+                        )}
+                        onPress={() => openWorkout(workout.id, workout.occurrence.date)}
+                        className="min-h-11 flex-row items-center justify-between pl-[62px] active:opacity-70"
+                      >
+                        <Caption className="font-medium">
+                          {strings.today.seeAll.replace('%s', String(workout.exercises.length))}
+                        </Caption>
+                        <MaterialCommunityIcons
+                          name="chevron-right"
+                          size={20}
+                          color={colors.textMuted}
+                        />
+                      </Pressable>
                     ) : null}
                   </View>
 
@@ -432,8 +387,10 @@ export default function TodayScreen() {
                     <Button
                       label={open ? strings.today.resume : strings.today.start}
                       icon="play"
-                      loading={starting || !sessionReady}
-                      onPress={() => void begin(workout.id)}
+                      loading={busy}
+                      onPress={() =>
+                        void begin(workout, workout.occurrence.weekNumber ?? data.weekNumber)
+                      }
                     />
                     {open ? null : (
                       <Button
@@ -452,7 +409,7 @@ export default function TodayScreen() {
                   onPress={() => router.push('/phase')}
                   className="flex-row items-center gap-4 active:opacity-70"
                 >
-                  <IconBadge name="flag-outline" size={46} />
+                  <MaterialCommunityIcons name="flag-outline" size={22} color={colors.textMuted} />
                   <View className="flex-1 gap-0.5">
                     <Headline>
                       {data.started ? strings.today.phaseOverTitle : strings.today.notStartedTitle}
@@ -465,21 +422,15 @@ export default function TodayScreen() {
                             format(fromLocalDate(data.program.starts_on), 'dd/MM'),
                           )}
                     </Caption>
-                    {data.started && data.left > 0 ? (
-                      <Caption className="text-text">
-                        {data.left === 1
-                          ? strings.today.leftOne
-                          : strings.today.leftMany.replace('%s', String(data.left))}
-                      </Caption>
-                    ) : null}
                   </View>
                 </Pressable>
               ) : (
                 <>
                   <View className="flex-row items-center gap-4">
-                    <IconBadge
+                    <MaterialCommunityIcons
                       name={data.doneToday ? 'check' : KIND_ICON[data.item?.kind ?? 'rest']}
-                      size={46}
+                      size={22}
+                      color={data.doneToday ? colors.text : colors.textMuted}
                     />
                     <View className="flex-1 gap-0.5">
                       <Headline>
@@ -487,9 +438,7 @@ export default function TodayScreen() {
                           ? strings.today.doneTitle
                           : (data.item?.title ?? strings.today.restDay)}
                       </Headline>
-                      {data.doneToday ? (
-                        <Caption>{strings.today.doneBody}</Caption>
-                      ) : data.item?.notes ? (
+                      {!data.doneToday && data.item?.notes ? (
                         <Caption>{data.item.notes}</Caption>
                       ) : null}
                     </View>
@@ -503,10 +452,8 @@ export default function TodayScreen() {
                         '%s',
                         `${data.next.workout.code}, ${data.next.workout.name}`,
                       )}
-                      onPress={() =>
-                        data.next && openWorkout(data.next.workout.id, data.next.occurrenceDate)
-                      }
-                      className="gap-3 rounded-md bg-surface-muted p-4 active:opacity-70"
+                      onPress={() => data.next && openWorkout(data.next.workout.id, data.next.date)}
+                      className="gap-3 pt-1 active:opacity-70"
                     >
                       <Caption>
                         {strings.today.next.replace('%s', whenNext(data.next.date, data.localDate))}
@@ -535,35 +482,58 @@ export default function TodayScreen() {
                 </>
               )}
             </Card>
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={enter(3)}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={strings.phase.open}
-              onPress={() => router.push('/phase')}
-              className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4 active:opacity-70"
-            >
-              <View className="flex-1 flex-row items-center gap-3">
-                <MaterialCommunityIcons name="flag-outline" size={18} color={colors.textMuted} />
-                <Body className="flex-1" numberOfLines={1}>
-                  {data.program.name}
-                </Body>
-              </View>
+          {userId ? <HabitsToday userId={userId} today={data.localDate} /> : null}
 
-              <Text
-                style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.caption.size }}
-                className="font-medium text-text-muted"
+          {others.length > 0 ? (
+            <View className="gap-3">
+              <Label>{featured ? strings.today.otherWorkouts : strings.today.weekWorkouts}</Label>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 12, paddingRight: 20 }}
+                className="-mx-5 px-5"
               >
-                {countdown(
-                  data.started ? Math.max(0, data.daysLeft ?? 0) : Math.max(0, untilStart),
-                  data.started,
-                )}
-              </Text>
+                {others.map((entry, index) => (
+                  <WorkoutCard
+                    key={entry.id}
+                    workout={entry}
+                    // The strip is sorted by what comes up next, so the lead card is it.
+                    isNext={!featured && index === 0 && entry.upcoming !== null}
+                    today={data.localDate}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
 
-              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
-            </Pressable>
-          </Animated.View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.phase.open}
+            onPress={() => router.push('/phase')}
+            className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4 active:opacity-70"
+          >
+            <View className="flex-1 flex-row items-center gap-3">
+              <MaterialCommunityIcons name="flag-outline" size={18} color={colors.textMuted} />
+              <Body className="flex-1" numberOfLines={1}>
+                {data.program.name}
+              </Body>
+            </View>
+
+            <Text
+              style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.caption.size }}
+              className="font-medium text-text-muted"
+            >
+              {countdown(
+                data.started ? Math.max(0, data.daysLeft ?? 0) : Math.max(0, untilStart),
+                data.started,
+              )}
+            </Text>
+
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+          </Pressable>
         </>
       )}
     </Screen>
