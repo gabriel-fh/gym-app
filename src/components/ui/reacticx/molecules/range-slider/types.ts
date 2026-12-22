@@ -4,6 +4,8 @@ interface IRangeSlider {
   readonly value?: number;
   readonly defaultValue?: number;
   readonly onValueChange?: (value: number) => void;
+  /** The hand left the bar, so the answer it holds is the final one. */
+  readonly onRelease?: () => void;
   readonly min?: number;
   readonly max?: number;
   readonly step?: number;

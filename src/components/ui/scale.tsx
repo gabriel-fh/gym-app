@@ -12,6 +12,8 @@ type Props = {
   words: readonly string[];
   value: number | null;
   onChange: (value: number | null) => void;
+  /** The hand left the bar: the answer is settled and the screen can move on. */
+  onSettle?: () => void;
   /** The number the first word stands for. Effort starts at 1, reps in reserve at 0. */
   startsAt?: number;
 };
@@ -30,7 +32,7 @@ type Props = {
  * numbered buttons for one question and a bar for the next is two controls for one
  * kind of answer.
  */
-export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
+export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }: Props) {
   const answered = value !== null;
   const colors = useThemeColors();
 
@@ -67,6 +69,7 @@ export function Scale({ label, words, value, onChange, startsAt = 1 }: Props) {
         step={1}
         showTicks
         onValueChange={(next) => onChange(next === 0 ? null : startsAt + next - 1)}
+        onRelease={onSettle}
         // Ember is the cursor, not the field: a bar filled in the accent paints a
         // third of the sheet in it and leaves a stray sliver when nothing is answered.
         trackColor={colors.surfaceMuted}

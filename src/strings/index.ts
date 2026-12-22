@@ -268,6 +268,8 @@ export const strings = {
     rirForSet: 'RIR da série %s',
     backToSession: 'Voltar à sessão',
     rirHelp: 'Quantas ainda dariam quando você parou. Não marcou, deixe a barra parada.',
+    rirSkip: 'Agora não',
+    rirMissing: 'RIR?',
     // One word per step, and none of them repeats the number beside it.
     rirWords: ['fui à falha', 'no limite', 'quase lá', 'com folga', 'tranquilo', 'bem longe'],
     laterSections: 'A evolução de carga chega com o histórico.',

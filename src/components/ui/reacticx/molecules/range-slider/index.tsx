@@ -28,6 +28,7 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
       value,
       defaultValue = 0,
       onValueChange,
+      onRelease,
       min = 0,
       max = 100,
       step = 1,
@@ -96,8 +97,11 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
             })
             .onFinalize(() => {
               scaleY.value = withSpring(1, SPRING_BOUNCY);
+              if (onRelease) {
+                scheduleOnRN(onRelease);
+              }
             }),
-        [disabled, updateFromX, scaleY],
+        [disabled, updateFromX, scaleY, onRelease],
       );
 
       const onLayout = useCallback(

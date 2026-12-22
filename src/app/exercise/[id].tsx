@@ -523,6 +523,12 @@ export default function ExerciseScreen() {
                       {set.rir !== null ? ` · ${strings.session.rirShort} ${set.rir}` : ''}
                     </Body>
 
+                    {/* A set left unrated says so on its own line, which is also where
+                        it gets rated later. */}
+                    {set.rir === null ? (
+                      <Caption>{strings.session.rirMissing}</Caption>
+                    ) : null}
+
                     <Caption style={{ fontVariant: ['tabular-nums'] }}>
                       {new Date(set.completedAt).toLocaleTimeString('pt-BR', {
                         hour: '2-digit',
@@ -637,11 +643,13 @@ export default function ExerciseScreen() {
           shadowOffset: { width: 0, height: -4 },
         }}
       >
-        {/* The set that just went in, rated where it was finished and while the hands
-            remember it. It leaves the moment it is answered, and the set's own line in
-            the list carries the number from then on. */}
+        {/* The set that just went in holds the footer alone, rated while the hands
+            remember it. The rest is already counting behind it and takes the footer
+            back the moment the bar is let go, so the screen never asks a question over
+            a running clock. The set's own line in the list carries the number from
+            then on, and an unanswered set can be filled there. */}
         {scored ? (
-          <View className="gap-1.5 border-b border-border pb-3">
+          <View className="gap-2.5">
             <Scale
               label={strings.session.rirForSet
                 .replace('%s', String(scored.setNumber))
@@ -653,13 +661,18 @@ export default function ExerciseScreen() {
               words={strings.session.rirWords}
               value={scored.rir}
               onChange={(next) => store.edit(exercise.id, scored.id, { rir: next })}
+              onSettle={() => setRated(false)}
               startsAt={0}
             />
             {scored.rir === null ? <Caption>{strings.session.rirHelp}</Caption> : null}
+            <Button
+              label={strings.session.rirSkip}
+              variant="ghost"
+              size="md"
+              onPress={() => setRated(false)}
+            />
           </View>
-        ) : null}
-
-        {exercise.status === 'skipped' ? (
+        ) : exercise.status === 'skipped' ? (
           <Button
             label={strings.session.resume}
             variant="secondary"
