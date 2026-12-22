@@ -4,6 +4,10 @@ module.exports = {
   presets: [require('nativewind/preset')],
   darkMode: 'class',
   theme: {
+    // Each weight of Archivo is its own font file. Tailwind's own `font-bold` also sets
+    // `fontWeight: 700`, and Android then looks for a bold cut of the bold file, finds none
+    // and falls back to Roboto. Without this scale a weight class only picks the family.
+    fontWeight: {},
     extend: {
       colors: {
         background: 'rgb(var(--color-background) / <alpha-value>)',
