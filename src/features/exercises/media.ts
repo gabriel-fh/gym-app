@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabase';
 
-export const EXERCISE_BUCKET = 'exercise-media';
+import { EXERCISE_BUCKET, locate } from './media-path';
+
+export { EXERCISE_BUCKET };
 
 /** What a screen that refetches needs. */
 const SIGNED_URL_SECONDS = 60 * 60;
@@ -44,23 +46,31 @@ export async function signExerciseImages(
     return {};
   }
 
-  const { data, error } = await supabase.storage
-    .from(EXERCISE_BUCKET)
-    .createSignedUrls(wanted, expiresIn);
+  const buckets = Array.from(new Set(wanted.map((path) => locate(path).bucket)));
 
-  if (error || !data) {
-    return {};
-  }
+  const pairs = await Promise.all(
+    buckets.map(async (bucket): Promise<[string, string][]> => {
+      const files = new Map(
+        wanted
+          .filter((path) => locate(path).bucket === bucket)
+          .map((path) => [locate(path).file, path]),
+      );
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .createSignedUrls(Array.from(files.keys()), expiresIn);
 
-  const pairs: [string, string][] = [];
+      if (error || !data) {
+        return [];
+      }
 
-  for (const entry of data) {
-    if (entry.path && entry.signedUrl) {
-      pairs.push([entry.path, entry.signedUrl]);
-    }
-  }
+      return data.flatMap((entry): [string, string][] => {
+        const path = entry.path ? files.get(entry.path) : undefined;
+        return path && entry.signedUrl ? [[path, entry.signedUrl]] : [];
+      });
+    }),
+  );
 
-  return Object.fromEntries(pairs);
+  return Object.fromEntries(pairs.flat());
 }
 
 /**

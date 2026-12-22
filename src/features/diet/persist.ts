@@ -1,0 +1,39 @@
+import type { LocalDate } from '@/lib/local-date';
+import { enqueue, enqueueMany } from '@/lib/sync-queue';
+
+import type { ShoppingLog } from './model';
+
+/**
+ * What is marked on the menu goes to the same queue a set does. Every row is written
+ * whole, because rows of one table are sent together and have to carry the same columns.
+ */
+export function markMeal(input: {
+  userId: string;
+  mealId: string;
+  date: LocalDate;
+  done: boolean;
+}): void {
+  enqueue('meal_logs', `${input.mealId}:${input.date}`, {
+    user_id: input.userId,
+    meal_id: input.mealId,
+    local_date: input.date,
+    done: input.done,
+  });
+}
+
+export function writeShopping(userId: string, logs: readonly ShoppingLog[]): void {
+  enqueueMany(
+    logs.map((log) => ({
+      table: 'shopping_logs',
+      rowId: `${log.itemId}:${log.weekStart}`,
+      payload: {
+        user_id: userId,
+        shopping_item_id: log.itemId,
+        week_start: log.weekStart,
+        checked: log.checked,
+        leftover: log.leftover,
+        paid_price: log.paid,
+      },
+    })),
+  );
+}

@@ -294,8 +294,7 @@ const WALK_MIN = 30;
 
 /** The walk is shorter over the first seven whole days of the plan. */
 export function walkMinutes(plan: MealPlan, date: LocalDate): number {
-  const firstWhole =
-    plan.startSlot === MEAL_SLOTS[0] ? plan.startDate : addDays(plan.startDate, 1);
+  const firstWhole = plan.startSlot === MEAL_SLOTS[0] ? plan.startDate : addDays(plan.startDate, 1);
   const elapsed = daysBetween(firstWhole, date);
   return elapsed >= 0 && elapsed < 7 ? EASY_WALK_MIN : WALK_MIN;
 }

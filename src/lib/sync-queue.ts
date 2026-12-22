@@ -36,6 +36,11 @@ export const syncTableSchema = z.enum([
   'exercise_notes',
   'exercise_images',
   'day_changes',
+  'meal_logs',
+  'shopping_logs',
+  'meal_reminders',
+  'hard_days',
+  'weekly_checkins',
   'profiles',
 ]);
 
@@ -461,8 +466,16 @@ export function acknowledge(
   writeQueue(queue.filter((queued) => !accepted.has(revisionKey(queued))));
 }
 
-/** The writes a saved read of the schedule has to be told about until it is read again. */
-const LANDED_TABLES: readonly SyncTable[] = ['sessions', 'day_changes'];
+/** The writes a saved read has to be told about until it is read again: the schedule's and the menu's. */
+const LANDED_TABLES: readonly SyncTable[] = [
+  'sessions',
+  'day_changes',
+  'meal_logs',
+  'shopping_logs',
+  'meal_reminders',
+  'hard_days',
+  'weekly_checkins',
+];
 /**
  * As long as a saved read can live (the screens' cache keeps one 30 days) and a day more,
  * so a write is never dropped before every read that could miss it is gone.

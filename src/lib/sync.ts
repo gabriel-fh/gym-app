@@ -97,6 +97,12 @@ const CONFLICT_TARGET: Record<SyncTable, string> = {
   exercise_images: 'user_id,exercise_id',
   // One change per occurrence, so a skip from two phones lands on one row.
   day_changes: 'user_id,program_id,local_date',
+  // The menu is marked by day or by week, so none of its rows carries an id either.
+  meal_logs: 'user_id,meal_id,local_date',
+  shopping_logs: 'user_id,shopping_item_id,week_start',
+  meal_reminders: 'user_id,slot',
+  hard_days: 'user_id,local_date',
+  weekly_checkins: 'user_id,week_start',
   profiles: 'id',
 };
 
