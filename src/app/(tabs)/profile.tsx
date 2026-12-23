@@ -103,6 +103,16 @@ export default function ProfileScreen() {
               </List.Item.Content>
               <List.Item.Chevron />
             </List.Item>
+            <List.Item onPress={() => router.push('/change-password')}>
+              <List.Item.Icon>
+                <RowIcon name="lock-outline" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>{strings.auth.changePassword}</List.Item.Title>
+                <List.Item.Subtitle>{strings.auth.changePasswordHint}</List.Item.Subtitle>
+              </List.Item.Content>
+              <List.Item.Chevron />
+            </List.Item>
           </List.Section.Content>
         </List.Section>
 

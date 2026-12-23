@@ -32,7 +32,16 @@ export const forgotPasswordSchema = z.object({ email: emailSchema });
 
 export const newPasswordSchema = z.object({ password: passwordSchema });
 
+/** The current one follows no rule: it may be older than the rules. */
+export const changePasswordSchema = z
+  .object({ current: z.string().min(1, strings.auth.requiredField), password: passwordSchema })
+  .refine((values) => values.password !== values.current, {
+    path: ['password'],
+    message: strings.auth.samePassword,
+  });
+
 export type SignInValues = z.infer<typeof signInSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 export type NewPasswordValues = z.infer<typeof newPasswordSchema>;

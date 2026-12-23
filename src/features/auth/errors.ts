@@ -21,6 +21,10 @@ export function authErrorMessage(error: AuthError | null): string | null {
       return strings.auth.emailTaken;
     case 'weak_password':
       return strings.auth.weakPassword;
+    case 'same_password':
+      return strings.auth.samePassword;
+    case 'current_password_mismatch':
+      return strings.auth.currentPasswordWrong;
     case 'validation_failed':
       return strings.auth.invalidEmail;
     case 'over_request_rate_limit':
