@@ -55,7 +55,7 @@ type Props = {
 
 function RowIcon({ name }: { name: IconName }) {
   const colors = useThemeColors();
-  return <MaterialCommunityIcons name={name} size={19} color={colors.textMuted} />;
+  return <MaterialCommunityIcons name={name} size={22} color={colors.textMuted} />;
 }
 
 /**

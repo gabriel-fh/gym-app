@@ -7,10 +7,10 @@ import { Back } from '@/components/ui/back';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/reacticx/primitives/switch';
 import { Screen } from '@/components/ui/screen';
-import { TimeStepper } from '@/components/ui/time-stepper';
 import { Body, Caption, Headline, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { DietSheet } from '@/features/diet/diet-sheet';
+import { RemindersSkeleton } from '@/features/diet/diet-skeleton';
 import { planOn } from '@/features/diet/model';
 import { writeReminder } from '@/features/diet/persist';
 import {
@@ -26,10 +26,11 @@ import { fill } from '@/features/diet/words';
 import { saveSettings } from '@/features/settings/persist';
 import { isQuiet } from '@/features/settings/reminders';
 import { parseSettings, type UserSettings } from '@/features/settings/settings';
+import { Stepper } from '@/features/settings/stepper';
 import { getNotificationPermission, requestNotificationPermission } from '@/lib/notifications';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
-import { useScheme, useThemeColors } from '@/theme';
+import { useScheme } from '@/theme';
 
 const DAY: readonly DaySlot[] = [
   'wake',
@@ -46,6 +47,12 @@ function nameOf(slot: DaySlot): string {
   return isMealSlot(slot) ? strings.diet.slots[slot] : strings.diet.lines[slot];
 }
 
+const MINUTE_STEP = 15;
+
+function pad(value: number): string {
+  return value.toString().padStart(2, '0');
+}
+
 function partsOf(time: string) {
   const [hour, minute] = time.split(':').map(Number);
   return { hour, minute };
@@ -55,9 +62,8 @@ export default function DietRemindersScreen() {
   const { session, profile, refreshProfile } = useSession();
   const userId = session?.user.id;
   const today = useLocalDate();
-  const { diet } = useDiet(userId);
+  const { diet, isLoading, refetch } = useDiet(userId);
   const scheme = useScheme();
-  const colors = useThemeColors();
   const plan = diet ? planOn(diet.phases, diet.plans, today) : null;
 
   const [settings, setSettings] = useState(() => parseSettings(profile?.settings));
@@ -86,7 +92,22 @@ export default function DietRemindersScreen() {
   if (!diet || !plan || !userId) {
     return (
       <Screen title={strings.diet.reminders} above={<Back />}>
-        <Muted>{strings.diet.emptyBody}</Muted>
+        {isLoading ? (
+          <RemindersSkeleton />
+        ) : diet ? (
+          <Muted>{strings.diet.emptyBody}</Muted>
+        ) : (
+          <View className="gap-4">
+            <Muted>{strings.diet.loadFailed}</Muted>
+            <Button
+              label={strings.common.tryAgain}
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              onPress={() => void refetch()}
+            />
+          </View>
+        )}
       </Screen>
     );
   }
@@ -169,11 +190,9 @@ export default function DietRemindersScreen() {
             setEditing({ slot, ...partsOf(time) });
             sheet.current?.present();
           }}
-          className="h-11 justify-center rounded-md px-2 active:opacity-60"
+          className="min-h-11 min-w-[64px] items-center justify-center rounded-sm bg-background px-2 active:opacity-60"
         >
-          <Body className="font-medium" style={{ fontVariant: ['tabular-nums'] }}>
-            {time}
-          </Body>
+          <Body style={{ fontVariant: ['tabular-nums'] }}>{time}</Body>
         </Pressable>
         {on ? (
           <View accessibilityLabel={fill(strings.diet.remindersToggle, name)}>
@@ -182,7 +201,6 @@ export default function DietRemindersScreen() {
               checked={enabled}
               onCheckedChange={(checked) => write(slot, { enabled: checked })}
               theme={scheme}
-              trackColor={colors.accentFill}
             />
           </View>
         ) : null}
@@ -210,7 +228,6 @@ export default function DietRemindersScreen() {
               checked={on}
               onCheckedChange={(checked) => void turn(checked)}
               theme={scheme}
-              trackColor={colors.accentFill}
             />
           </View>
         </View>
@@ -226,6 +243,7 @@ export default function DietRemindersScreen() {
               label={strings.diet.remindersOpenSettings}
               variant="secondary"
               size="md"
+              fullWidth={false}
               onPress={() => void Linking.openSettings()}
             />
           </View>
@@ -245,12 +263,31 @@ export default function DietRemindersScreen() {
       <DietSheet ref={sheet}>
         <View className="gap-6 px-5 pt-3">
           <Headline>{nameOf(editing.slot)}</Headline>
-          <TimeStepper
-            hour={editing.hour}
-            minute={editing.minute}
-            label={nameOf(editing.slot)}
-            onChange={(next) => setEditing((now) => ({ ...now, ...next }))}
-          />
+          <View className="flex-row items-center gap-2">
+            <Stepper
+              size="lg"
+              value={pad(editing.hour)}
+              lessLabel={`${nameOf(editing.slot)}: ${strings.settings.hourLess}`}
+              moreLabel={`${nameOf(editing.slot)}: ${strings.settings.hourMore}`}
+              onLess={() => setEditing((now) => ({ ...now, hour: (now.hour + 23) % 24 }))}
+              onMore={() => setEditing((now) => ({ ...now, hour: (now.hour + 1) % 24 }))}
+            />
+            <Headline importantForAccessibility="no" className="text-text-muted">
+              :
+            </Headline>
+            <Stepper
+              size="lg"
+              value={pad(editing.minute)}
+              lessLabel={`${nameOf(editing.slot)}: ${strings.settings.minuteLess}`}
+              moreLabel={`${nameOf(editing.slot)}: ${strings.settings.minuteMore}`}
+              onLess={() =>
+                setEditing((now) => ({ ...now, minute: (now.minute + 60 - MINUTE_STEP) % 60 }))
+              }
+              onMore={() =>
+                setEditing((now) => ({ ...now, minute: (now.minute + MINUTE_STEP) % 60 }))
+              }
+            />
+          </View>
           <Button
             label={strings.diet.saveTime}
             onPress={() => {

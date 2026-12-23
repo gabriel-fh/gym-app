@@ -66,6 +66,9 @@ function Routes() {
         if (tables.includes('habit_logs')) {
           void queryClient.invalidateQueries({ queryKey: ['day'] });
         }
+        if (tables.includes('sessions') || tables.includes('set_logs')) {
+          void queryClient.invalidateQueries({ queryKey: ['history'] });
+        }
         if (tables.includes('sessions') || tables.includes('day_changes')) {
           for (const key of ['today', 'month', 'day', 'progress']) {
             void queryClient.invalidateQueries({ queryKey: [key] });

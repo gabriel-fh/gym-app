@@ -19,6 +19,8 @@ type Props = {
   /** The still is mine, which goes before anything of the catalog's. */
   ownImage?: boolean;
   height: number;
+  /** A header too short for a portrait photo shows the still whole, not cut to fill. */
+  wholeStill?: boolean;
   label: string;
 };
 
@@ -40,6 +42,7 @@ export function MovementMedia({
   imageUrl,
   ownImage = false,
   height,
+  wholeStill = false,
   label,
 }: Props) {
   const colors = useThemeColors();
@@ -76,18 +79,14 @@ export function MovementMedia({
     );
   }
 
-  const whole = shown.kind !== 'still';
+  const whole = wholeStill || shown.kind !== 'still';
 
   return (
     <View
       style={{
         height,
         backgroundColor:
-          shown.kind === 'drawing'
-            ? '#ffffff'
-            : shown.kind === 'clip'
-              ? colors.surfaceMuted
-              : undefined,
+          shown.kind === 'drawing' ? '#ffffff' : whole ? colors.surfaceMuted : undefined,
       }}
       className="w-full"
     >
@@ -104,6 +103,7 @@ export function MovementMedia({
         cachePolicy="memory-disk"
         autoplay={!reduceMotion}
         transition={160}
+        onLoad={shown.image.onLoad}
         onError={shown.image.onError}
       />
     </View>

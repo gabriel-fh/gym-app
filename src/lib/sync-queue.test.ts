@@ -8,6 +8,7 @@ import {
   merge,
   readQueue,
   type SyncOperation,
+  writesOf,
 } from './sync-queue';
 
 function operation(
@@ -144,6 +145,64 @@ describe('acknowledging a flush', () => {
     const left = readQueue();
     expect(left).toHaveLength(1);
     expect(left[0].payload.status).toBe('completed');
+  });
+});
+
+describe('the cost of a write', () => {
+  const tick = (item: string, checked: boolean) => {
+    enqueue('shopping_logs', item, { shopping_item_id: item, checked });
+    const [sent] = readQueue();
+    acknowledge([{ table: 'shopping_logs', rowId: item, revision: sent.revision }]);
+  };
+
+  beforeEach(() => {
+    clearQueue();
+    appStorage.remove('sync.landed');
+  });
+
+  it('keeps one landed copy of a row ticked many times, the last', () => {
+    const before = Date.now() - 1;
+    tick('rice', true);
+    tick('beans', true);
+    tick('rice', false);
+
+    expect(landedSince(before).map((entry) => [entry.rowId, entry.payload.checked])).toEqual([
+      ['beans', true],
+      ['rice', false],
+    ]);
+  });
+
+  it('keeps an earlier write that says more than the later one', () => {
+    const before = Date.now() - 1;
+    for (const payload of [{ status: 'completed', effort: 7 }, { deleted_at: 'x' }]) {
+      enqueue('sessions', 'a', payload);
+      const [sent] = readQueue();
+      acknowledge([{ table: 'sessions', rowId: 'a', revision: sent.revision }]);
+    }
+
+    expect(landedSince(before)).toHaveLength(2);
+  });
+
+  it('does not parse the queue again until its text changes', () => {
+    enqueue('sessions', 'a', { status: 'in_progress' });
+    const first = readQueue();
+    expect(readQueue()).toBe(first);
+
+    appStorage.remove('sync.queue');
+    expect(readQueue()).toEqual([]);
+  });
+
+  it('wakes only who reads the table written', () => {
+    const schedule = writesOf(['sessions', 'day_changes']);
+    const menu = writesOf(['shopping_logs']);
+    enqueue('sessions', 'a', { status: 'completed' });
+    const [scheduleBefore, menuBefore] = [schedule(), menu()];
+
+    enqueue('shopping_logs', 'rice', { checked: true });
+
+    expect(schedule()).toBe(scheduleBefore);
+    expect(menu()).not.toBe(menuBefore);
+    expect(menu().queue).toHaveLength(1);
   });
 });
 

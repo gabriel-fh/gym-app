@@ -11,6 +11,7 @@ import { View } from 'react-native';
 
 import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { TextAction } from '@/components/ui/text-action';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { strings } from '@/strings';
@@ -20,6 +21,7 @@ import { fontFamily, radius, typeScale } from '@/theme/tokens';
 import { clearBugDraft, readBugDraft, saveBugNote, useBugSheet, writeBugDraft } from './draft';
 import { flushBugs } from './flush';
 import { BUG_TEXT_MAX, cleanBugText, isValidBugText } from './model';
+import { screenName } from './screen-name';
 
 type FormProps = {
   userId: string;
@@ -78,7 +80,7 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
 
       <View className="gap-1.5">
         <Label>{strings.bugs.screen}</Label>
-        <Body numberOfLines={1}>{draft.route}</Body>
+        <Body numberOfLines={1}>{screenName(draft.route)}</Body>
       </View>
 
       <View className="gap-2">
@@ -93,8 +95,8 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
           autoFocus
           style={{
             minHeight: 112,
-            padding: 14,
-            borderRadius: radius.sm,
+            padding: 16,
+            borderRadius: radius.md,
             backgroundColor: colors.surfaceMuted,
             color: colors.text,
             fontFamily: fontFamily.regular,
@@ -107,16 +109,14 @@ function NoteForm({ userId, requestedRoute, onDone }: FormProps) {
         ) : null}
       </View>
 
-      <View className="flex-row items-center gap-3">
-        <Button label={strings.bugs.discard} variant="ghost" fullWidth={false} onPress={discard} />
-        <View className="flex-1">
-          <Button
-            label={strings.bugs.save}
-            icon="bug-outline"
-            disabled={!isValidBugText(draft.text)}
-            onPress={save}
-          />
-        </View>
+      <View className="flex-row items-center justify-between gap-4">
+        <TextAction label={strings.bugs.discard} tone="muted" onPress={discard} />
+        <Button
+          label={strings.bugs.save}
+          fullWidth={false}
+          disabled={!isValidBugText(draft.text)}
+          onPress={save}
+        />
       </View>
     </View>
   );

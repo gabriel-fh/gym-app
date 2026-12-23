@@ -5,11 +5,12 @@ import { router } from 'expo-router';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useReducer, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
 import { Screen } from '@/components/ui/screen';
-import { Headline } from '@/components/ui/typography';
+import { TextAction } from '@/components/ui/text-action';
+import { Caption, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { DaySheet } from '@/features/calendar/day-sheet';
 import { MonthGrid } from '@/features/calendar/month-grid';
@@ -19,6 +20,7 @@ import { emptyMonth, totals, useMonth } from '@/features/calendar/use-month';
 import { unskipWorkout } from '@/features/phase/skip';
 import { offeredCodes, queueDay } from '@/features/today/queue-view';
 import { usePlan } from '@/features/today/use-today';
+import { isWaiting } from '@/lib/is-waiting';
 import { useLocalDate } from '@/lib/use-local-date';
 import {
   addMonths,
@@ -29,7 +31,6 @@ import {
 } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
 
 export default function CalendarScreen() {
   const { session } = useSession();
@@ -88,51 +89,64 @@ export default function CalendarScreen() {
   };
   const title = format(fromLocalDate(anchor), "MMMM 'de' yyyy", { locale: ptBR });
 
+  // The dates are the phone's own; only what came of each one is waited for. From today on
+  // that also takes the plan, which says what the rhythm asks for.
+  const monthWaiting = isWaiting(month);
+  const planWaiting = isWaiting(plan);
+  const cellWaiting = (date: LocalDate) => monthWaiting || (planWaiting && date >= today);
+  const counted = !monthWaiting && !planWaiting && shown.planned > 0;
+  const outcome = shown.days.find((cell) => cell.date === picked)?.outcome;
+
   const step = (months: number) => setAnchor((current) => addMonths(current, months));
 
   return (
-    <Screen title={strings.calendar.title} above={<Back />}>
-      <View className="gap-4">
-        <View className="flex-row items-center justify-between gap-3">
+    <Screen
+      title={title.charAt(0).toUpperCase() + title.slice(1)}
+      // The line is there with nothing to say too, so the grid never moves between months.
+      subtitle={
+        counted
+          ? strings.calendar.monthCount
+              .replace('%s', String(shown.done))
+              .replace('%s', String(shown.planned))
+          : ' '
+      }
+      above={
+        <View className="flex-row items-center gap-1">
+          <Back />
+          <Muted>{strings.calendar.title}</Muted>
+        </View>
+      }
+      headerRight={
+        <View className="-mx-3 -my-1.5 flex-row">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.calendar.previous}
             onPress={() => step(-1)}
-            className="-ml-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+            className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
           >
             <MaterialCommunityIcons name="chevron-left" size={26} color={colors.text} />
           </Pressable>
-
-          <View className="flex-1 items-center gap-0.5">
-            <Headline numberOfLines={1}>{title.charAt(0).toUpperCase() + title.slice(1)}</Headline>
-            {shown.planned > 0 ? (
-              <Text
-                style={{ fontSize: typeScale.caption.size, fontVariant: ['tabular-nums'] }}
-                className="font-sans text-text-muted"
-              >
-                {strings.calendar.monthCount
-                  .replace('%s', String(shown.done))
-                  .replace('%s', String(shown.planned))}
-              </Text>
-            ) : null}
-          </View>
-
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={strings.calendar.next}
             onPress={() => step(1)}
-            className="-mr-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+            className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
           >
             <MaterialCommunityIcons name="chevron-right" size={26} color={colors.text} />
           </Pressable>
         </View>
-
-        {/*
-          A month with no phase still prints its month. The grid is the calendar, not a
-          view of the phase: hiding it behind an empty state leaves the dates nowhere.
-        */}
+      }
+    >
+      {/*
+        A month with no phase still prints its month. The grid is the calendar, not a
+        view of the phase: hiding it behind an empty state leaves the dates nowhere.
+      */}
+      <View className="-mt-2">
         <MonthGrid
           days={shown.days}
+          today={today}
+          open={picked}
+          isWaiting={cellWaiting}
           onPick={(day) => {
             setPicked(day.date);
             sheet.current?.present();
@@ -140,10 +154,20 @@ export default function CalendarScreen() {
         />
       </View>
 
+      {!month.data && !monthWaiting ? (
+        <View className="items-start">
+          <Caption>{strings.calendar.monthFailed}</Caption>
+          <TextAction label={strings.common.tryAgain} onPress={() => void month.refetch()} />
+        </View>
+      ) : null}
+
       <DaySheet
         ref={sheet}
         date={picked}
         day={day.data}
+        waiting={picked !== null && (isWaiting(day) || planWaiting)}
+        trained={outcome === 'done' || outcome === 'partial'}
+        onRetry={() => void day.refetch()}
         queue={queued}
         onMarkDone={markDone}
         onUndoSkip={() => {

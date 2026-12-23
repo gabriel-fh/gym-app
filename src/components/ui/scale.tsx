@@ -1,11 +1,10 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import RangeSlider from '@/components/ui/reacticx/molecules/range-slider';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
 
-import { Caption, Label } from './typography';
+import { Body, Caption } from './typography';
 
 type Props = {
   label: string;
@@ -18,6 +17,20 @@ type Props = {
   /** The number the first word stands for. Effort starts at 1, reps in reserve at 0. */
   startsAt?: number;
 };
+
+/**
+ * The numbers written on the bar: both ends and every five between them. All of them would
+ * be a ruler to read, and none leaves the hand guessing where the scale starts.
+ */
+function numbersOn(count: number, startsAt: number): Record<number, string> {
+  const last = startsAt + count - 1;
+
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, index) => startsAt + index)
+      .filter((value) => value === startsAt || value === last || value % 5 === 0)
+      .map((value) => [value - startsAt + 1, String(value)]),
+  );
+}
 
 /**
  * One rated question: the name, the answer, and the bar that sets it.
@@ -39,25 +52,19 @@ export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }:
 
   // The bar at rest is the question still unanswered, so the steps start one along.
   const step = answered ? value - startsAt + 1 : 0;
+  const word = answered ? words[step - 1] : '';
 
   return (
-    <View className="gap-2.5">
-      <View className="min-h-7 flex-row items-baseline justify-between gap-3">
-        <Label>{label}</Label>
+    <View className="gap-2">
+      <View className="flex-row items-baseline justify-between gap-3">
+        <Body className="shrink">{label}</Body>
 
         {answered ? (
-          <View className="flex-row items-baseline gap-2">
-            <Text
-              style={{
-                fontSize: typeScale.headline.size,
-                letterSpacing: typeScale.headline.tracking,
-                fontVariant: ['tabular-nums'],
-              }}
-              className="font-bold text-text"
-            >
+          <View className="shrink flex-row items-baseline gap-2">
+            <Body style={{ fontVariant: ['tabular-nums'] }} className="font-semibold">
               {value}
-            </Text>
-            <Caption>{words[step - 1]}</Caption>
+            </Body>
+            {word ? <Caption className="shrink">{word}</Caption> : null}
           </View>
         ) : (
           <Caption>{strings.common.unanswered}</Caption>
@@ -66,17 +73,21 @@ export function Scale({ label, words, value, onChange, onSettle, startsAt = 1 }:
 
       <RangeSlider
         accessibilityLabel={label}
+        valueText={
+          answered
+            ? [value, word].filter((part) => part !== '').join(', ')
+            : strings.common.unanswered
+        }
         value={step}
         min={0}
         max={words.length}
         step={1}
         showTicks
+        blankStart
+        labels={numbersOn(words.length, startsAt)}
         onValueChange={(next) => onChange(next === 0 ? null : startsAt + next - 1)}
         onRelease={onSettle}
-        // Ember is the cursor, not the field: a bar filled in the accent paints a
-        // third of the sheet in it and leaves a stray sliver when nothing is answered.
         trackColor={colors.surfaceMuted}
-        fillColor={colors.border}
         // Unanswered it goes grey: in ember it reads as a zero already given.
         thumbColor={answered ? colors.accentFill : colors.textMuted}
         tickColor={colors.textMuted}

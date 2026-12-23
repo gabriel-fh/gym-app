@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { ownImagePaths } from '@/features/exercises/media';
 import { weekInForce } from '@/features/phase/model';
@@ -15,7 +16,7 @@ import { calendarWeek, daysBetween, phaseWeek, type LocalDate } from '@/lib/loca
 import { supabase } from '@/lib/supabase';
 import { currentWrites, writesSince, type SyncOperation, type Writes } from '@/lib/sync-queue';
 import { useLocalDate } from '@/lib/use-local-date';
-import { useWrites } from '@/lib/use-writes';
+import { useScheduleWrites } from '@/lib/use-writes';
 import type { Enums, Tables } from '@/types/database';
 
 type Program = Pick<
@@ -716,13 +717,13 @@ export function livePlan(plan: TodayPlan, from: Writes = currentWrites()): Today
 
 /** The plan itself, for a screen that reads a day other than today from it. */
 export function usePlan(userId: string | undefined) {
-  const writes = useWrites();
+  const writes = useScheduleWrites();
 
   return useQuery<TodayPlan>({
     queryKey: ['today', userId],
     enabled: Boolean(userId),
     queryFn: fetchPlan,
-    select: (plan) => livePlan(plan, writes),
+    select: useCallback((plan: TodayPlan) => livePlan(plan, writes), [writes]),
   });
 }
 
@@ -732,12 +733,15 @@ export function usePlan(userId: string | undefined) {
  */
 export function useToday(userId: string | undefined) {
   const localDate = useLocalDate();
-  const writes = useWrites();
+  const writes = useScheduleWrites();
 
   return useQuery<TodayPlan, Error, Today>({
     queryKey: ['today', userId],
     enabled: Boolean(userId),
     queryFn: fetchPlan,
-    select: (plan) => buildToday(livePlan(plan, writes), localDate),
+    select: useCallback(
+      (plan: TodayPlan) => buildToday(livePlan(plan, writes), localDate),
+      [writes, localDate],
+    ),
   });
 }

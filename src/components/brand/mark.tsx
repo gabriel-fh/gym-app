@@ -1,9 +1,12 @@
 import Svg, { Polygon } from 'react-native-svg';
 
-import { MARK_BARS, MARK_STROKE, MARK_VIEW_BOX } from './mark-geometry';
+import { MARK_BARS, MARK_CROP, MARK_STROKE } from './mark-geometry';
+
+const VIEW_BOX = `${MARK_CROP.x} ${MARK_CROP.y} ${MARK_CROP.width} ${MARK_CROP.height}`;
 
 type MarkProps = {
-  size: number;
+  /** The height follows from it: the drawing is wider than it is tall. */
+  width: number;
   /** Color of the four tally bars. */
   bars: string;
   /** Color of the fifth stroke that crosses them. */
@@ -11,12 +14,12 @@ type MarkProps = {
   label?: string;
 };
 
-export function Mark({ size, bars, stroke, label }: MarkProps) {
+export function Mark({ width, bars, stroke, label }: MarkProps) {
   return (
     <Svg
-      width={size}
-      height={size}
-      viewBox={MARK_VIEW_BOX}
+      width={width}
+      height={(width * MARK_CROP.height) / MARK_CROP.width}
+      viewBox={VIEW_BOX}
       accessibilityRole={label ? 'image' : undefined}
       accessibilityLabel={label}
       aria-hidden={label ? undefined : true}

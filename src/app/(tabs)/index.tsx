@@ -3,34 +3,33 @@ import { useNetInfo } from '@react-native-community/netinfo';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DayStrip, type DayCell } from '@/components/ui/day-strip';
 import { Screen } from '@/components/ui/screen';
+import { TextAction } from '@/components/ui/text-action';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
 import { weeksWord } from '@/features/phase/label';
 import { skipWorkout } from '@/features/phase/skip';
 import { useProposed } from '@/features/phase/use-proposed';
-import {
-  loadSessionDraft,
-  prefetchPrescriptions,
-  PrescriptionUnavailableError,
-} from '@/features/session/load-workout';
-import { useSessionStore } from '@/features/session/store';
-import { parseSettings } from '@/features/settings/settings';
+import { prefetchHistory } from '@/features/progress/use-history';
+import { prefetchPrescriptions } from '@/features/session/load-workout';
 import { useNotificationPrompt } from '@/features/settings/use-notification-prompt';
 import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { ExerciseRow } from '@/features/today/exercise-row';
 import { TodaySkeleton } from '@/features/today/today-skeleton';
+import { useStartWorkout } from '@/features/today/use-start-workout';
 import { useToday, type WeekWorkout } from '@/features/today/use-today';
 import { formatMinutes } from '@/lib/duration';
+import { isWaiting } from '@/lib/is-waiting';
 import { addDays, daysBetween, fromLocalDate } from '@/lib/local-date';
+import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { typeScale } from '@/theme/tokens';
@@ -109,10 +108,11 @@ function WorkoutCard({
         `${workout.code}, ${workout.name}`,
       )}
       onPress={() => openWorkout(workout.id, workout.upcoming)}
-      className="w-52 gap-3 rounded-lg bg-surface p-4 active:opacity-70"
+      style={{ width: 184 }}
+      className="gap-3 rounded-lg bg-surface p-4 active:opacity-70"
     >
       <View className="flex-row items-center justify-between gap-2">
-        <WorkoutBadge code={workout.code} size={34} today={isNext} />
+        <WorkoutBadge code={workout.code} size={36} today={isNext} />
         {when ? (
           <Caption numberOfLines={1} className={isNext ? 'text-text' : ''}>
             {when}
@@ -121,9 +121,7 @@ function WorkoutCard({
       </View>
 
       <View className="gap-0.5">
-        <Body className="font-medium" numberOfLines={2}>
-          {workout.name}
-        </Body>
+        <Body numberOfLines={2}>{workout.name}</Body>
         <Caption numberOfLines={1}>
           {isNext ? strings.today.cardNext : meta(workout.estimatedMinutes, workout.exerciseCount)}
         </Caption>
@@ -147,22 +145,18 @@ function whenNext(date: string, today: string): string {
 }
 
 export default function TodayScreen() {
-  const { session, profile } = useSession();
+  const { session } = useSession();
 
   useNotificationPrompt();
 
   const colors = useThemeColors();
   const today = useToday(session?.user.id);
   const proposed = useProposed(session?.user.id);
-  const draft = useSessionStore((state) => state.draft);
-  const startSession = useSessionStore((state) => state.start);
-  const sessionReady = useSessionStore((state) => state.ready);
-  const finishSession = useSessionStore((state) => state.finish);
-  const [starting, setStarting] = useState(false);
   // A skip waits in the phone's queue, which the plan is read with on every render.
   const [, refresh] = useReducer((count: number) => count + 1, 0);
 
   const data = today.data;
+  const { begin, open, busy } = useStartWorkout(data);
   const workout = data?.item?.workout ?? null;
   const net = useNetInfo();
   const offline = net.isConnected === false || net.isInternetReachable === false;
@@ -174,6 +168,7 @@ export default function TodayScreen() {
   useEffect(() => {
     if (userId && weekIds && !offline) {
       prefetchPrescriptions(userId, weekIds.split(','));
+      prefetchHistory(userId);
     }
   }, [userId, weekIds, offline]);
 
@@ -214,10 +209,6 @@ export default function TodayScreen() {
   const untilStart =
     data?.program && !data.started ? daysBetween(data.localDate, data.program.starts_on) : 0;
 
-  // A draft from an earlier day is not today's workout: it has to be settled first.
-  const open = draft && data ? draft.localDate === data.localDate : false;
-  const stale = draft && data ? draft.localDate !== data.localDate : false;
-
   const skip = () => {
     const occurrence = workout?.occurrence;
     if (!session || !data?.program || !workout || !occurrence) {
@@ -249,78 +240,14 @@ export default function TodayScreen() {
   const featured = workout?.id ?? (data?.inPhase ? data.next?.workout.id : undefined);
   const others = data?.weekWorkouts.filter((entry) => entry.id !== featured) ?? [];
 
-  const begin = async () => {
-    // Until the account is confirmed, the workout saved on the phone is not loaded yet.
-    if (!session || !data?.program || !workout || !sessionReady) {
-      return;
-    }
-
-    if (stale && draft) {
-      Alert.alert(strings.today.staleTitle, strings.today.staleBody, [
-        { text: strings.common.cancel, style: 'cancel' },
-        {
-          text: strings.today.stalePartial,
-          onPress: () =>
-            void finishSession('partial', {
-              effort: null,
-              energy: null,
-              sleep: null,
-              notes: null,
-            }),
-        },
-        {
-          text: strings.today.staleDiscard,
-          style: 'destructive',
-          onPress: () => void useSessionStore.getState().discard(),
-        },
-      ]);
-      return;
-    }
-
-    if (open) {
-      router.push('/session');
-      return;
-    }
-
-    setStarting(true);
-
-    try {
-      const next = await loadSessionDraft({
-        userId: session.user.id,
-        programId: data.program.id,
-        programWorkoutId: workout.id,
-        workoutCode: workout.code,
-        workoutName: workout.name,
-        localDate: data.localDate,
-        weekNumber: workout.occurrence.weekNumber ?? data.weekNumber,
-        occurrenceDate: null,
-      });
-
-      // Refused when a workout turned up while this one was being built: that one is
-      // resumed instead, and nothing is written over it.
-      startSession(next, parseSettings(profile?.settings).restSound);
-      if (useSessionStore.getState().draft) {
-        router.push('/session');
-      }
-    } catch (error) {
-      Alert.alert(
-        strings.errors.title,
-        error instanceof PrescriptionUnavailableError
-          ? strings.today.startOffline
-          : strings.errors.unexpected,
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const date = data ? fromLocalDate(data.localDate) : null;
-  const weekday = date ? format(date, 'EEEE', { locale: ptBR }) : '';
+  // From the phone's own calendar, so the header is already right while the plan loads.
+  const date = fromLocalDate(useLocalDate());
+  const weekday = format(date, 'EEEE', { locale: ptBR });
 
   return (
     <Screen
-      title={weekday ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : strings.tabs.today}
-      subtitle={date ? format(date, "d 'de' MMMM", { locale: ptBR }) : undefined}
+      title={weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+      subtitle={format(date, "d 'de' MMMM", { locale: ptBR })}
       headerRight={
         <Pressable
           accessibilityRole="button"
@@ -359,7 +286,7 @@ export default function TodayScreen() {
         </Caption>
       ) : null}
 
-      {today.isLoading ? (
+      {isWaiting(today) ? (
         <TodaySkeleton />
       ) : !data && (offline || today.fetchStatus === 'paused') ? (
         <Card>
@@ -372,8 +299,9 @@ export default function TodayScreen() {
           <Muted>{strings.today.errorBody}</Muted>
           <Button
             label={strings.today.retry}
-            icon="refresh"
             variant="secondary"
+            size="md"
+            fullWidth={false}
             onPress={() => void today.refetch()}
           />
         </Card>
@@ -384,12 +312,12 @@ export default function TodayScreen() {
         </Card>
       ) : (
         <>
-          <View className="gap-4">
+          <View className="-mt-3 gap-1">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={strings.phase.open}
               onPress={() => router.push('/phase')}
-              className="flex-row items-baseline justify-between active:opacity-70"
+              className="min-h-11 flex-row items-center justify-between gap-4 active:opacity-70"
             >
               <Label className="text-text">
                 {strings.today.weekOf
@@ -412,8 +340,8 @@ export default function TodayScreen() {
             <Card>
               {workout ? (
                 <>
-                  <View className="flex-row items-center gap-4">
-                    <WorkoutBadge code={workout.code} size={46} today />
+                  <View className="flex-row items-center gap-3.5">
+                    <WorkoutBadge code={workout.code} size={48} today />
                     <View className="flex-1 gap-0.5">
                       <Headline numberOfLines={2}>{workout.name}</Headline>
                       <Caption>{meta(workout.estimatedMinutes, workout.exercises.length)}</Caption>
@@ -425,7 +353,7 @@ export default function TodayScreen() {
                     </View>
                   </View>
 
-                  <View className="gap-4">
+                  <View className="gap-3.5">
                     {workout.exercises.slice(0, 3).map((exercise) => (
                       <ExerciseRow
                         key={exercise.id}
@@ -437,28 +365,41 @@ export default function TodayScreen() {
                     ))}
 
                     {workout.exercises.length > 3 ? (
-                      <Caption className="pl-[62px]">
-                        {strings.today.more.replace('%s', String(workout.exercises.length - 3))}
-                      </Caption>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={strings.today.openWorkout.replace(
+                          '%s',
+                          `${workout.code}, ${workout.name}`,
+                        )}
+                        onPress={() => openWorkout(workout.id, workout.occurrence.date)}
+                        className="min-h-11 flex-row items-center justify-between pl-[62px] active:opacity-70"
+                      >
+                        <Body>
+                          {strings.today.seeAll.replace('%s', String(workout.exercises.length))}
+                        </Body>
+                        <MaterialCommunityIcons
+                          name="chevron-right"
+                          size={20}
+                          color={colors.textMuted}
+                        />
+                      </Pressable>
                     ) : null}
                   </View>
 
-                  <View className="pt-1">
+                  <View
+                    className={`flex-row items-center gap-4 ${open ? 'justify-end' : 'justify-between'}`}
+                  >
+                    {open ? null : (
+                      <TextAction label={strings.today.skip} tone="muted" onPress={skip} />
+                    )}
                     <Button
                       label={open ? strings.today.resume : strings.today.start}
-                      icon="play"
-                      loading={starting || !sessionReady}
-                      onPress={() => void begin()}
+                      fullWidth={false}
+                      loading={busy}
+                      onPress={() =>
+                        void begin(workout, workout.occurrence.weekNumber ?? data.weekNumber)
+                      }
                     />
-                    {open ? null : (
-                      <Button
-                        label={strings.today.skip}
-                        variant="ghost"
-                        size="md"
-                        fullWidth
-                        onPress={skip}
-                      />
-                    )}
                   </View>
                 </>
               ) : !data.inPhase ? (
@@ -519,9 +460,7 @@ export default function TodayScreen() {
                       <View className="flex-row items-center gap-3.5">
                         <WorkoutBadge code={data.next.workout.code} size={38} />
                         <View className="flex-1 gap-0.5">
-                          <Body className="font-medium" numberOfLines={2}>
-                            {data.next.workout.name}
-                          </Body>
+                          <Body numberOfLines={2}>{data.next.workout.name}</Body>
                           <Caption>
                             {meta(
                               data.next.workout.estimatedMinutes,
@@ -569,7 +508,7 @@ export default function TodayScreen() {
             accessibilityRole="button"
             accessibilityLabel={strings.phase.open}
             onPress={() => router.push('/phase')}
-            className="flex-row items-center justify-between gap-4 rounded-lg bg-surface px-5 py-4 active:opacity-70"
+            className="flex-row items-center justify-between gap-4 rounded-lg bg-surface p-4 active:opacity-70"
           >
             <View className="flex-1 flex-row items-center gap-3">
               <MaterialCommunityIcons name="flag-outline" size={18} color={colors.textMuted} />

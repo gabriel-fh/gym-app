@@ -26,13 +26,17 @@ export function usePhases(userId: string | undefined) {
     queryKey: ['phases', userId],
     enabled: Boolean(userId),
     queryFn: async () => {
-      const { data: programs } = await supabase
+      const { data: programs, error } = await supabase
         .from('programs')
         .select('id, phase_number, name, goal, starts_on, ends_on, status')
         .not('status', 'in', '(proposed,archived)')
         .order('phase_number', { ascending: false });
 
-      const rows = programs ?? [];
+      if (error) {
+        throw error;
+      }
+
+      const rows = programs;
 
       if (rows.length === 0) {
         return [];

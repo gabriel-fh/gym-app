@@ -3,93 +3,108 @@ import { Pressable, View } from 'react-native';
 
 import { ExerciseThumb } from '@/components/ui/exercise-thumb';
 import { Tally } from '@/components/ui/tally';
-import { Body, Caption } from '@/components/ui/typography';
+import { Body, Caption, Headline } from '@/components/ui/typography';
+import { formatClock } from '@/lib/duration';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
-import { plannedLog } from './actions';
+import { listAction, plannedLog } from './actions';
+import { ExerciseCheck } from './exercise-check';
 import { prescriptionOf, setsDone, type SessionExercise } from './model';
-import { RestRow } from './rest-row';
-import type { RestState } from './rest-timer';
 
 type Props = {
   exercise: SessionExercise;
-  rest: RestState;
   onOpen: () => void;
   onToggle: () => void;
-  onStartRest: () => void;
-  onStopRest: () => void;
+  /** Logs the set the phase asks for and starts its rest, or only the rest. */
+  onLog: () => void;
 };
 
-/**
- * The mark of an exercise being settled, by hand. It closes the exercise whatever its
- * sets say, because a day where the bar was slippery and four sets was the honest
- * answer is still a day that was done.
- */
-function Check({ done, onPress, label }: { done: boolean; onPress: () => void; label: string }) {
-  const colors = useThemeColors();
+/** The name, what was asked and how much of it is in, heard in one go. */
+export function exerciseLabel(exercise: SessionExercise): string {
+  const { sets } = exercise.target;
+  const progress = sets
+    ? strings.session.setsProgress
+        .replace('%s', String(setsDone(exercise)))
+        .replace('%s', String(sets))
+    : null;
 
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: done }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={10}
-      style={{ width: 28, height: 28, borderWidth: done ? 0 : 2, borderColor: colors.border }}
-      className={`items-center justify-center rounded-sm ${
-        done ? 'bg-accent-fill' : 'bg-transparent'
-      } active:opacity-70`}
-    >
-      {done ? <MaterialCommunityIcons name="check" size={19} color={colors.onAccent} /> : null}
-    </Pressable>
-  );
+  return [exercise.name, prescriptionOf(exercise), progress].filter(Boolean).join(', ');
 }
 
-/**
- * One exercise of the day, as a block you work through rather than a step you are put
- * in. The whole workout is on the screen at once: what is coming, what is in, and how
- * long the rest after each one is. Tapping the block opens it; the rest row logs the set
- * the phase asks for and starts its clock, without opening anything.
- */
-const LOG_LABEL = {
+const SPOKEN = {
   set: strings.session.logAndRest,
   left: strings.session.logLeft,
   right: strings.session.logRightAndRest,
-  none: null,
 } as const;
 
-export function ExerciseBlock({
-  exercise,
-  rest,
-  onOpen,
-  onToggle,
-  onStartRest,
-  onStopRest,
-}: Props) {
-  const colors = useThemeColors();
-  const done = setsDone(exercise);
-  const skipped = exercise.status === 'skipped';
-  const restSeconds = exercise.target.restSeconds ?? 0;
+const SPOKEN_WITHOUT_REST = {
+  set: strings.session.log,
+  left: strings.session.logLeft,
+  right: strings.session.logRight,
+} as const;
 
-  const settled = exercise.status !== 'pending';
+/** What the button does, with the exercise it does it to: the screen holds several. */
+function actionLabel(exercise: SessionExercise): string {
+  const action = listAction(exercise);
+  const seconds = exercise.target.restSeconds ?? 0;
+
+  if (action === 'open') {
+    return `${strings.session.openExercise}: ${exercise.name}`;
+  }
+
+  const words =
+    action === 'rest'
+      ? strings.session.restStart
+      : (seconds > 0 ? SPOKEN : SPOKEN_WITHOUT_REST)[plannedLog(exercise) ?? 'set'];
+
+  return [exercise.name, words, seconds > 0 ? formatClock(seconds) : null]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** The second line of the large button: which side, and the rest that follows. */
+function logDetail(exercise: SessionExercise): string | null {
+  if (listAction(exercise) === 'open') {
+    return exercise.tracking === 'max_reps'
+      ? strings.session.openForReps
+      : strings.session.openForTime;
+  }
+
+  const seconds = exercise.target.restSeconds ?? 0;
+  const planned = plannedLog(exercise);
+  // The first side of a set is followed by the other side, not by a rest.
+  const rest =
+    seconds > 0 && planned !== 'left'
+      ? strings.session.thenRest.replace('%s', formatClock(seconds))
+      : null;
+  const side =
+    planned === 'left'
+      ? strings.session.sideLeft
+      : planned === 'right'
+        ? strings.session.sideRight
+        : null;
+
+  return [side, rest].filter(Boolean).join(' ') || null;
+}
+
+/**
+ * The exercise in hand, the large card: its picture, how many sets are in, read from a
+ * metre away, and the one ember action of the list.
+ */
+export function CurrentExercise({ exercise, onOpen, onToggle, onLog }: Props) {
+  const colors = useThemeColors();
+  const opens = listAction(exercise) === 'open';
+  const detail = logDetail(exercise);
 
   return (
-    <View
-      // Done or dropped, it steps back: the list is what is still owed.
-      style={{ opacity: settled ? 0.55 : 1 }}
-      className="overflow-hidden rounded-lg bg-surface"
-    >
-      <View className="flex-row items-center gap-3.5 p-4">
-        <Check
-          done={exercise.status === 'done'}
-          onPress={onToggle}
-          label={`${exercise.name}, concluído`}
-        />
+    <View className="gap-3.5 rounded-lg bg-surface p-4">
+      <View className="flex-row items-center">
+        <ExerciseCheck done={false} name={exercise.name} onPress={onToggle} />
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={exercise.name}
+          accessibilityLabel={exerciseLabel(exercise)}
           onPress={onOpen}
           className="min-w-0 flex-1 flex-row items-center gap-3.5 active:opacity-70"
         >
@@ -97,37 +112,112 @@ export function ExerciseBlock({
             path={exercise.imagePath}
             uri={exercise.imageUrl}
             label={exercise.name}
-            size={58}
+            size={96}
           />
 
-          <View className="min-w-0 flex-1 gap-1.5">
-            <Body numberOfLines={2} className={skipped ? 'text-text-muted' : ''}>
-              {exercise.name}
-            </Body>
-
-            <Caption>
-              {skipped
-                ? (exercise.skipReason ?? strings.session.skipped)
-                : prescriptionOf(exercise)}
-            </Caption>
-
-            {skipped ? null : <Tally total={exercise.target.sets ?? 0} done={done} />}
+          <View className="min-w-0 flex-1">
+            <Headline>{exercise.name}</Headline>
+            <Body>{prescriptionOf(exercise)}</Body>
           </View>
 
-          <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+          <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
         </Pressable>
       </View>
 
-      {restSeconds > 0 && !skipped ? (
-        <RestRow
-          plannedSeconds={restSeconds}
-          rest={rest}
-          exerciseId={exercise.id}
-          onStart={onStartRest}
-          onStop={onStopRest}
-          logs={LOG_LABEL[plannedLog(exercise) ?? 'none']}
-          inset
+      <View className="flex-row flex-wrap items-center justify-between gap-3">
+        <View>
+          <Tally total={exercise.target.sets ?? 0} done={setsDone(exercise)} size={36} />
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel(exercise)}
+          onPress={opens ? onOpen : onLog}
+          className="min-h-[64px] shrink flex-row items-center gap-3 rounded-md bg-accent-fill py-2 pl-4 pr-5 active:opacity-85"
+        >
+          <MaterialCommunityIcons
+            name={!opens ? 'plus' : exercise.tracking === 'max_reps' ? 'pencil' : 'timer-outline'}
+            size={24}
+            color={colors.onAccent}
+          />
+          <View className="shrink">
+            <Headline className="text-on-accent">
+              {opens ? strings.session.openExercise : strings.session.log}
+            </Headline>
+            {detail ? (
+              <Caption className="text-on-accent" style={{ fontVariant: ['tabular-nums'] }}>
+                {detail}
+              </Caption>
+            ) : null}
+          </View>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * An exercise still to come, in one line. Its button does what the large one does, so the
+ * order of the phase is a suggestion: a busy bar is no reason to go looking for a set.
+ */
+export function NextExercise({ exercise, onOpen, onToggle, onLog }: Props) {
+  const action = listAction(exercise);
+  const seconds = exercise.target.restSeconds ?? 0;
+  const planned = plannedLog(exercise);
+
+  return (
+    <View className="flex-row items-center rounded-lg bg-surface py-3 pl-3.5 pr-3">
+      <ExerciseCheck done={false} name={exercise.name} onPress={onToggle} />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={exerciseLabel(exercise)}
+        onPress={onOpen}
+        className="-ml-1 min-h-[56px] min-w-0 flex-1 flex-row items-center gap-3 active:opacity-70"
+      >
+        <ExerciseThumb
+          path={exercise.imagePath}
+          uri={exercise.imageUrl}
+          label={exercise.name}
+          size={48}
         />
+
+        <View className="min-w-0 flex-1">
+          <Body numberOfLines={2}>{exercise.name}</Body>
+          <Caption>{prescriptionOf(exercise)}</Caption>
+          <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
+            <View>
+              <Tally total={exercise.target.sets ?? 0} done={setsDone(exercise)} size={16} />
+            </View>
+            {planned === 'left' || planned === 'right' ? (
+              <Caption>
+                {planned === 'left' ? strings.session.sideLeft : strings.session.sideRight}
+              </Caption>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+
+      {action ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel(exercise)}
+          onPress={action === 'open' ? onOpen : onLog}
+          className="ml-1.5 min-h-[60px] min-w-[76px] items-center justify-center gap-px rounded-md bg-surface-muted px-2 active:opacity-70"
+        >
+          <Caption className="font-semibold text-text">
+            {action === 'open'
+              ? strings.session.openShort
+              : action === 'rest'
+                ? strings.session.restShort
+                : strings.session.logShort}
+          </Caption>
+          {action !== 'open' && seconds > 0 ? (
+            <Caption className="font-semibold" style={{ fontVariant: ['tabular-nums'] }}>
+              {formatClock(seconds)}
+            </Caption>
+          ) : null}
+        </Pressable>
       ) : null}
     </View>
   );

@@ -10,8 +10,9 @@ type TSwitchContext =
 interface ISwitchPalette {
   trackOff: string;
   trackOn: string;
-  border: string;
-  thumb: string;
+  borderOff: string;
+  thumbOff: string;
+  thumbOn: string;
   label: string;
   description: string;
 }

@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { haptics } from '@/lib/haptics';
 import { useThemeColors } from '@/theme';
 import { radius, typeScale } from '@/theme/tokens';
 
@@ -39,7 +40,13 @@ export function Segments<Value extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={option.label}
-            onPress={() => onSelect(option.value)}
+            onPress={() => {
+              if (!active) {
+                haptics.select();
+              }
+              onSelect(option.value);
+            }}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={{
               height: HEIGHT,
               borderRadius: radius.sm + 2,

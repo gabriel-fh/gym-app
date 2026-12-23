@@ -19,7 +19,7 @@ export default function ReminderScreen() {
       headerRight={<Steps current={3} total={6} />}
       footer={<Button label={strings.common.continue} onPress={() => router.push('/theme')} />}
     >
-      <View className="rounded-md border border-border bg-surface px-5 py-7">
+      <View className="rounded-lg bg-surface px-5 py-7">
         <TimeStepper
           label={strings.onboarding.reminderTime}
           hour={reminderHour}

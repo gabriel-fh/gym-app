@@ -3,10 +3,11 @@ import { useMemo } from 'react';
 import { z } from 'zod';
 
 import type { PhaseSpan } from '@/features/phase/schedule';
+import { isWaiting } from '@/lib/is-waiting';
 import { addDays, localDateToday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
-import { writesSince, type SyncOperation, type SyncTable } from '@/lib/sync-queue';
-import { useWrites } from '@/lib/use-writes';
+import { writesSince, type SyncOperation, type SyncTable, type Writes } from '@/lib/sync-queue';
+import { useMenuWrites } from '@/lib/use-writes';
 
 import type { Food, MealPlan, ShoppingLog } from './model';
 import { USER_PHOTOS } from './photo-bucket';
@@ -22,7 +23,15 @@ import {
 } from './schema';
 
 /** A habit of a phase, kept with the menu so the routine of the day opens without signal. */
-export type Habit = { id: string; programId: string; name: string; times: number };
+export type Habit = {
+  id: string;
+  programId: string;
+  name: string;
+  times: number;
+  /** Absent, with the minutes, from a menu saved before the Treino tab showed habits. */
+  min?: number;
+  minutes?: number | null;
+};
 
 export type HabitLog = {
   habitId: string;
@@ -182,7 +191,7 @@ async function fetchDiet(): Promise<Diet> {
     supabase.from('meal_reminders').select('slot, time, enabled').then(rows),
     supabase
       .from('habits')
-      .select('id, program_id, name, times_per_day_max')
+      .select('id, program_id, name, times_per_day_min, times_per_day_max, minutes')
       .order('position')
       .then(rows),
     // Every column, so the version comes along when the server has one.
@@ -253,6 +262,8 @@ async function fetchDiet(): Promise<Diet> {
       programId: row.program_id,
       name: row.name,
       times: row.times_per_day_max,
+      min: row.times_per_day_min,
+      minutes: row.minutes,
     })),
     habitLogs: habitLogs.map((row) => habitLogRow.parse(row)),
     hardDays: hardDays.map((row) => hardDayRow.parse(row)),
@@ -264,6 +275,17 @@ async function fetchDiet(): Promise<Diet> {
 /** The dates marked as hard and not taken back. */
 export function hardDates(diet: Diet): LocalDate[] {
   return diet.hardDays.filter((day) => !day.cancelledAt).map((day) => day.date);
+}
+
+const parsedRows = new WeakMap<object, unknown>();
+
+/** A write is checked once: its payload never changes, and every new write lays them all again. */
+function rowOf<T>(payload: SyncOperation['payload'], schema: z.ZodType<T>): T | null {
+  if (!parsedRows.has(payload)) {
+    const parsed = schema.safeParse(payload);
+    parsedRows.set(payload, parsed.success ? parsed.data : null);
+  }
+  return parsedRows.get(payload) as T | null;
 }
 
 /** The rows of a read with what the phone wrote since laid over them, the last write winning. */
@@ -278,10 +300,10 @@ function lay<T>(
   const all = new Map(saved.map((row) => [key(row), row]));
 
   for (const write of writes) {
-    const parsed = write.table === table ? schema.safeParse(write.payload) : null;
-    if (parsed?.success) {
-      const at = key(parsed.data);
-      all.set(at, over(parsed.data, all.get(at)));
+    const row = write.table === table ? rowOf(write.payload, schema) : null;
+    if (row) {
+      const at = key(row);
+      all.set(at, over(row, all.get(at)));
     }
   }
 
@@ -320,9 +342,19 @@ export function liveDiet(diet: Diet, writes: readonly SyncOperation[]): Diet {
   };
 }
 
+let laid: { saved: Diet; writes: Writes; diet: Diet } | null = null;
+
+/** Four places read the menu at once; the work of laying the writes is done for the first. */
+function dietWith(saved: Diet, writes: Writes): Diet {
+  if (laid?.saved !== saved || laid.writes !== writes) {
+    laid = { saved, writes, diet: liveDiet(saved, writesSince(saved.readAt, writes)) };
+  }
+  return laid.diet;
+}
+
 /** The menu, live: a mark made without signal shows at once and is still there on reopening. */
 export function useDiet(userId: string | undefined) {
-  const writes = useWrites();
+  const writes = useMenuWrites();
   const query = useQuery({
     queryKey: ['diet', userId],
     enabled: Boolean(userId),
@@ -330,10 +362,7 @@ export function useDiet(userId: string | undefined) {
   });
 
   const saved = query.data;
-  const diet = useMemo(
-    () => (saved ? liveDiet(saved, writesSince(saved.readAt, writes)) : null),
-    [saved, writes],
-  );
+  const diet = useMemo(() => (saved ? dietWith(saved, writes) : null), [saved, writes]);
 
-  return { diet, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch };
+  return { diet, isLoading: isWaiting(query), isError: query.isError, refetch: query.refetch };
 }

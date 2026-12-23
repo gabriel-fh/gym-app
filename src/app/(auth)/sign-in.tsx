@@ -8,6 +8,7 @@ import { BrandLockup } from '@/components/brand/lockup';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Screen } from '@/components/ui/screen';
+import { TextAction } from '@/components/ui/text-action';
 import { TextField } from '@/components/ui/text-field';
 import { signInSchema, type SignInValues } from '@/features/auth/credentials';
 import { authErrorMessage } from '@/features/auth/errors';
@@ -38,7 +39,7 @@ export default function SignInScreen() {
 
   return (
     <Screen title={strings.auth.signInTitle} above={<BrandLockup name={strings.app.name} />}>
-      <View className="gap-5">
+      <View className="gap-[18px]">
         <Controller
           control={form.control}
           name="email"
@@ -50,7 +51,7 @@ export default function SignInScreen() {
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
-              placeholder="voce@email.com"
+              placeholder={strings.auth.emailPlaceholder}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -83,31 +84,25 @@ export default function SignInScreen() {
         />
       </View>
 
-      <View className="-mt-4 flex-row">
-        <Button
-          label={strings.auth.forgotPassword}
-          variant="ghost"
-          size="md"
-          fullWidth={false}
-          onPress={() => router.push('/forgot-password')}
-        />
-      </View>
-
       <FormError message={failure} />
 
-      <View className="gap-2">
-        <Button
-          label={strings.auth.signIn}
-          onPress={submit}
-          loading={form.formState.isSubmitting}
-          testID="sign-in-submit"
-        />
-        <Button
-          label={strings.auth.noAccount}
-          variant="ghost"
-          size="md"
-          onPress={() => router.push('/sign-up')}
-        />
+      <View className="gap-3">
+        <View className="flex-row items-center justify-between gap-4">
+          <TextAction
+            label={strings.auth.forgotPassword}
+            onPress={() => router.push('/forgot-password')}
+          />
+          <Button
+            label={strings.auth.signIn}
+            fullWidth={false}
+            onPress={submit}
+            loading={form.formState.isSubmitting}
+            testID="sign-in-submit"
+          />
+        </View>
+        <View className="flex-row">
+          <TextAction label={strings.auth.noAccount} onPress={() => router.push('/sign-up')} />
+        </View>
       </View>
     </Screen>
   );

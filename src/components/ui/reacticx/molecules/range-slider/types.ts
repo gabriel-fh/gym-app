@@ -10,13 +10,18 @@ interface IRangeSlider {
   readonly max?: number;
   readonly step?: number;
   readonly showTicks?: boolean;
+  /** Written in place of the tick of that value. */
+  readonly labels?: Readonly<Record<number, string>>;
+  /** The first step is the bar at rest, so nothing is drawn where it sits. */
+  readonly blankStart?: boolean;
   readonly disabled?: boolean;
   readonly trackColor?: string;
-  readonly fillColor?: string;
   readonly thumbColor?: string;
   readonly tickColor?: string;
   readonly style?: StyleProp<ViewStyle>;
   readonly accessibilityLabel?: string;
+  /** What the value means, read in place of the bare number. */
+  readonly valueText?: string;
 }
 
 export type { IRangeSlider };

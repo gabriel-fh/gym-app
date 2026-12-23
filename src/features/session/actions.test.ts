@@ -5,9 +5,12 @@ import {
   isSessionComplete,
   logSet,
   closesExercise,
+  exerciseInHand,
+  listAction,
   nextSet,
   plannedLog,
   progress,
+  sectionsOf,
   setLoadOn,
   skipExercise,
   undoLastSet,
@@ -172,6 +175,59 @@ describe('plannedLog', () => {
 
   it('records nothing once every set asked for is in', () => {
     expect(plannedLog(find(press(draftOf([row('a', 1)]), 'se-a', 3), 'se-a'))).toBeNull();
+  });
+});
+
+describe('listAction', () => {
+  it('logs a set of reps, and one owed to a target in reserve', () => {
+    const reserve = { reps_min: null, reps_max: null, rir_target: 2 };
+
+    expect(listAction(find(draftOf([row('a', 1)]), 'se-a'))).toBe('log');
+    expect(listAction(find(draftOf([row('a', 1, reserve)]), 'se-a'))).toBe('log');
+  });
+
+  it('opens the exercise when only its own screen can measure the set', () => {
+    for (const tracking of ['time', 'max_time', 'max_reps'] as const) {
+      expect(listAction(find(draftOf([row('a', 1, {}, { tracking })]), 'se-a'))).toBe('open');
+    }
+  });
+
+  it('only rests once every set is in, and does nothing without a rest', () => {
+    expect(listAction(find(press(draftOf([row('a', 1)]), 'se-a', 3), 'se-a'))).toBe('rest');
+
+    const restless = draftOf([row('a', 1, { rest_seconds: null })]);
+    expect(listAction(find(press(restless, 'se-a', 3), 'se-a'))).toBeNull();
+  });
+});
+
+describe('the parts of the list', () => {
+  const day = () => draftOf([row('a', 1), row('b', 2), row('c', 3)]);
+  const ids = (list: SessionExercise[]) => list.map((entry) => entry.id);
+
+  it('puts the first pending exercise in front', () => {
+    const parts = sectionsOf(day());
+
+    expect(parts.current?.id).toBe('se-a');
+    expect(ids(parts.next)).toEqual(['se-b', 'se-c']);
+    expect(parts.settled).toEqual([]);
+  });
+
+  it('keeps in front the exercise the last set went to, out of order', () => {
+    const parts = sectionsOf(press(day(), 'se-c', 1));
+
+    expect(parts.current?.id).toBe('se-c');
+    expect(ids(parts.next)).toEqual(['se-a', 'se-b']);
+  });
+
+  it('goes back to the first pending once that one is finished', () => {
+    expect(exerciseInHand(press(day(), 'se-c', 3))?.id).toBe('se-a');
+  });
+
+  it('keeps what is settled in the order of the phase, whatever the order it was done', () => {
+    const parts = sectionsOf(skipExercise(press(day(), 'se-c', 3), 'se-a', null));
+
+    expect(ids(parts.settled)).toEqual(['se-a', 'se-c']);
+    expect(parts.current?.id).toBe('se-b');
   });
 });
 

@@ -30,6 +30,16 @@ function tone(fallback: string, className: string): string {
   return PALETTE.test(className) ? className : `${fallback} ${className}`;
 }
 
+const WEIGHT = /(^|\s)font-(sans|medium|semibold|bold)(\s|$)/;
+
+/**
+ * The same rule for the weight: `font-sans` lands after `font-medium` and `font-bold`, so
+ * the component's own weight is dropped when the caller names one.
+ */
+function face(weight: string, fallback: string, className: string): string {
+  return `${WEIGHT.test(className) ? '' : `${weight} `}${tone(fallback, className)}`;
+}
+
 /**
  * The one count a screen is built around: the rest clock, the week's tally. One per
  * screen, never two, and always a number.
@@ -38,7 +48,7 @@ export function Display({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('display'), TABULAR, style]}
-      className={`font-bold ${tone('text-text', className)}`}
+      className={face('font-bold', 'text-text', className)}
       {...rest}
     />
   );
@@ -49,7 +59,7 @@ export function ScreenTitle({ className = '', style, ...rest }: Props) {
     <Text
       accessibilityRole="header"
       style={[step('title'), style]}
-      className={`font-bold ${tone('text-text', className)}`}
+      className={face('font-bold', 'text-text', className)}
       {...rest}
     />
   );
@@ -60,7 +70,7 @@ export function Headline({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('headline'), style]}
-      className={`font-semibold ${tone('text-text', className)}`}
+      className={face('font-semibold', 'text-text', className)}
       {...rest}
     />
   );
@@ -74,7 +84,7 @@ export function Label({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('caption'), style]}
-      className={`font-medium ${tone('text-text-muted', className)}`}
+      className={face('font-medium', 'text-text-muted', className)}
       {...rest}
     />
   );
@@ -84,7 +94,7 @@ export function Body({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('body'), style]}
-      className={`font-sans ${tone('text-text', className)}`}
+      className={face('font-sans', 'text-text', className)}
       {...rest}
     />
   );
@@ -94,7 +104,7 @@ export function Muted({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('body'), style]}
-      className={`font-sans ${tone('text-text-muted', className)}`}
+      className={face('font-sans', 'text-text-muted', className)}
       {...rest}
     />
   );
@@ -104,7 +114,7 @@ export function Caption({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[step('caption'), style]}
-      className={`font-sans ${tone('text-text-muted', className)}`}
+      className={face('font-sans', 'text-text-muted', className)}
       {...rest}
     />
   );
@@ -115,7 +125,7 @@ export function Numeral({ className = '', style, ...rest }: Props) {
   return (
     <Text
       style={[TABULAR, style]}
-      className={`font-bold ${tone('text-text', className)}`}
+      className={face('font-bold', 'text-text', className)}
       {...rest}
     />
   );

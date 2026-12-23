@@ -2,12 +2,14 @@
 // of the week and the shopping list. Running it again rewrites the same rows by their
 // natural keys, so what was logged against them stays, and nothing of training is touched.
 // Run: npm run db:seed:diet -- <program id> [supabase/seed/diet/phase-N.json]
+//      npm run db:seed:diet -- --photos    (only the pictures of the foods, no menu)
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 
 import { createClient } from '@supabase/supabase-js';
+import sharp from 'sharp';
 
 import { SUPABASE_URL, serviceRoleKey } from './supabase-admin.mjs';
 
@@ -15,8 +17,9 @@ const SEED = path.join(process.cwd(), 'supabase', 'seed', 'diet');
 const BUCKET = 'food-media';
 const SLOTS = ['breakfast', 'lunch', 'snack', 'dinner'];
 
+const photosOnly = process.argv[2] === '--photos';
 const programId = process.argv[2];
-const file = process.argv[3] ?? path.join(SEED, 'phase-1.json');
+const file = (photosOnly ? undefined : process.argv[3]) ?? path.join(SEED, 'phase-1.json');
 
 if (!programId) {
   process.stderr.write('Usage: npm run db:seed:diet -- <program id> [menu file]\n');
@@ -109,18 +112,43 @@ async function run(what, request) {
   return data;
 }
 
-await run('phase', admin.from('programs').select('id').eq('id', programId).single());
+if (!photosOnly) {
+  await run('phase', admin.from('programs').select('id').eq('id', programId).single());
+}
+
+// Drawn at most as wide as the phone, so the 960 px original goes up as a 640 px WebP: less
+// than half the bytes. The name carries the size, and a new name is a new cache entry.
+const pictureOf = (slug) => `${slug}-640.webp`;
 
 for (const slug of slugs) {
+  const original = await readFile(path.join(SEED, 'photos', `${slug}.jpg`));
+  const body = await sharp(original)
+    .resize({ width: 640, withoutEnlargement: true })
+    .webp({ quality: 75 })
+    .toBuffer();
+
   await run(
     `picture of ${slug}`,
     admin.storage
       .from(BUCKET)
-      .upload(`${slug}.jpg`, await readFile(path.join(SEED, 'photos', `${slug}.jpg`)), {
-        contentType: 'image/jpeg',
-        upsert: true,
-      }),
+      .upload(pictureOf(slug), body, { contentType: 'image/webp', upsert: true }),
   );
+}
+
+if (photosOnly) {
+  for (const slug of slugs) {
+    await run(
+      `path of ${slug}`,
+      admin
+        .from('foods')
+        .update({ image_path: pictureOf(slug) })
+        .eq('slug', slug)
+        .select('slug')
+        .single(),
+    );
+  }
+  process.stdout.write(`${slugs.size} pictures updated\n`);
+  process.exit(0);
 }
 
 const foods = await run(
@@ -130,7 +158,7 @@ const foods = await run(
     .upsert(
       menu.foods.map((food) => ({
         ...food,
-        image_path: `${food.slug}.jpg`,
+        image_path: pictureOf(food.slug),
         image_credit: `${credits[food.slug].author}, ${credits[food.slug].license}`,
         image_source_url: credits[food.slug].source,
       })),

@@ -2,30 +2,30 @@ import { format } from 'date-fns';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import LineChart from '@/components/ui/reacticx/charts/line-chart';
 import { AnimatedProgressBar } from '@/components/ui/reacticx/organisms/progress';
 import { BlockHeader } from '@/components/ui/block-header';
+import { DayStrip } from '@/components/ui/day-strip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { Segments } from '@/components/ui/segments';
-import { Body, Caption, Headline } from '@/components/ui/typography';
+import { Body } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { BodyPhotos } from '@/features/focus/body-photos';
 import { EnergyFocus } from '@/features/focus/energy-focus';
 import { BarReps } from '@/features/progress/bar-reps';
 import { HeadroomList } from '@/features/progress/headroom-list';
 import { LadderBlocks } from '@/features/progress/ladder-blocks';
-import { PhaseWeek } from '@/features/progress/phase-week';
+import { LoadFailed } from '@/features/progress/load-failed';
 import { ProgressSkeleton } from '@/features/progress/progress-skeleton';
 import { shortLabels } from '@/features/progress/model';
 import { useProgress } from '@/features/progress/use-progress';
-import { writeDecimal } from '@/lib/decimal';
+import { WeightChart } from '@/features/progress/weight-chart';
+import { isWaiting } from '@/lib/is-waiting';
 import { fromLocalDate, localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
 
 const UNIT = {
   reps: strings.assessment.unitReps,
@@ -37,48 +37,6 @@ function ladderName(itemKey: string, label: string): string {
   return strings.progress.axisNames[itemKey] ?? shortLabels([label])[0];
 }
 
-/**
- * A rung of the ladder: done, the one being climbed, or still ahead. The state is
- * carried by the dot and by the weight, never by the ember alone, because small text
- * in ember does not hold up in the light theme.
- */
-function Rung({ label, state }: { label: string; state: 'done' | 'next' | 'ahead' }) {
-  const colors = useThemeColors();
-
-  return (
-    <View className="flex-row items-center gap-2">
-      <View
-        className="size-2 rounded-full border"
-        style={{
-          backgroundColor: state === 'done' ? colors.accentFill : 'transparent',
-          borderColor: state === 'ahead' ? colors.border : colors.accentFill,
-        }}
-      />
-      <Caption className={state === 'ahead' ? undefined : 'font-bold text-text'}>{label}</Caption>
-    </View>
-  );
-}
-
-/** One measurement, which is the whole series so far. A plot of one point is a dot. */
-function Reading({ value, unit, at }: { value: string; unit: string; at: string }) {
-  return (
-    <View className="flex-row items-baseline gap-2">
-      <Text
-        style={{
-          fontSize: typeScale.title.size,
-          letterSpacing: typeScale.title.tracking,
-          fontVariant: ['tabular-nums'],
-        }}
-        className="font-bold text-text"
-      >
-        {value}
-      </Text>
-      <Body className="text-text-muted">{unit}</Body>
-      <Caption>{at}</Caption>
-    </View>
-  );
-}
-
 /** A block that moved to a screen of its own, and the way back into it. */
 function Link({ title, hint, onPress }: { title: string; hint: string; onPress: () => void }) {
   const colors = useThemeColors();
@@ -88,8 +46,7 @@ function Link({ title, hint, onPress }: { title: string; hint: string; onPress: 
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${hint}`}
       onPress={onPress}
-      style={{ height: 50 }}
-      className="flex-row items-center gap-3 active:opacity-70"
+      className="min-h-[50px] flex-row items-center gap-3 px-4 active:opacity-70"
     >
       <Body className="min-w-0 flex-1">{title}</Body>
 
@@ -98,7 +55,7 @@ function Link({ title, hint, onPress }: { title: string; hint: string; onPress: 
   );
 }
 
-/** Workouts, reps and load, as they were before the screen was split in two. */
+/** Where the phase stands, where to go up next, and what the numbers have done so far. */
 function BodyFocus() {
   const { session } = useSession();
   const colors = useThemeColors();
@@ -108,23 +65,22 @@ function BodyFocus() {
 
   const data = progress.data;
 
-  if (!progress.isLoading && !data?.phase) {
+  if (!data) {
+    return isWaiting(progress) ? (
+      <ProgressSkeleton />
+    ) : (
+      <LoadFailed message={strings.progress.loadFailed} onRetry={() => void progress.refetch()} />
+    );
+  }
+
+  if (!data.phase) {
     return (
       <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} items={[]} />
     );
   }
 
-  if (progress.isLoading && !data) {
-    return <ProgressSkeleton />;
-  }
-
-  const standing = data?.standing ?? { asked: 0, done: 0, behind: 0 };
-  const ladder = data?.ladder ?? null;
-  const weights = data?.weights ?? [];
-  const bars = data?.bars ?? [];
-  const headroom = data?.headroom ?? [];
-  const planned = data?.planned ?? 0;
-  const notStarted = Boolean(data?.phase && localDateToday() < data.phase.startsOn);
+  const { phase, standing, ladder, weights, bars, headroom, planned, done } = data;
+  const notStarted = localDateToday() < phase.startsOn;
 
   const status =
     standing.behind === 0
@@ -135,153 +91,90 @@ function BodyFocus() {
 
   return (
     <>
-      <View className="gap-4">
-        <View className="gap-0.5">
-          <Headline>{status}</Headline>
-          <Caption>
-            {notStarted && data?.phase
-              ? strings.progress.phaseStarts.replace(
-                  '%s',
-                  format(fromLocalDate(data.phase.startsOn), 'dd/MM'),
-                )
-              : strings.progress.statusHint}
-          </Caption>
-        </View>
-
-        <PhaseWeek days={data?.days ?? []} />
-      </View>
-
-      <View className="gap-1.5">
-        <AnimatedProgressBar
-          progress={planned > 0 ? Math.min(1, (data?.done ?? 0) / planned) : 0}
-          height={8}
-          borderRadius={4}
-          progressColor={colors.accentFill}
-          trackColor={colors.surfaceMuted}
-        />
-        <Caption style={{ fontVariant: ['tabular-nums'] }}>
-          {data?.phase
-            ? strings.progress.phaseResult
-                .replace('%s', data.phase.name)
-                .replace('%s', String(data.done))
-                .replace('%s', String(planned))
-            : strings.progress.weekResult
-                .replace('%s', String(data?.done ?? 0))
-                .replace('%s', String(planned))}
-        </Caption>
-      </View>
-
-      {ladder ? (
-        <View className="gap-3 rounded-lg bg-surface p-4">
-          <BlockHeader
-            title={ladderName(ladder.itemKey, ladder.label)}
-            hint={`${(ladder.fromTest
-              ? strings.progress.ladderFromTest
-              : strings.progress.ladderBest
-            )
-              .replace('%s', String(ladder.current))
-              .replace('%s', UNIT[ladder.unit])}${
-              ladder.next === null
-                ? ` ${strings.progress.ladderDone}`
-                : ` ${strings.progress.ladderStep
-                    .replace('%s', String(ladder.next - ladder.current))
-                    .replace('%s', String(ladder.next))}`
-            }`}
-          />
-
-          <LadderBlocks
-            total={ladder.next ?? ladder.rungs[ladder.rungs.length - 1]}
-            done={ladder.current}
-          />
-
-          <View className="flex-row justify-between">
-            {ladder.rungs.map((rung) => (
-              <Rung
-                key={rung}
-                label={String(rung)}
-                state={ladder.current >= rung ? 'done' : rung === ladder.next ? 'next' : 'ahead'}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      <View className="gap-3 rounded-lg bg-surface p-4">
-        <BlockHeader
-          title={strings.progress.barReps}
-          hint={bars.length > 0 ? strings.progress.barRepsHint : strings.progress.barRepsEmpty}
-        />
-
-        {bars.length > 0 ? <BarReps sessions={bars} /> : null}
-      </View>
-
       <View className="gap-3">
         <BlockHeader
-          title={strings.progress.headroom}
+          title={status}
           hint={
-            headroom.length > 0 ? strings.progress.headroomHint : strings.progress.headroomEmpty
+            notStarted
+              ? strings.progress.phaseStarts.replace(
+                  '%s',
+                  format(fromLocalDate(phase.startsOn), 'dd/MM'),
+                )
+              : strings.progress.statusHint
           }
         />
 
-        {headroom.length > 0 ? (
-          <HeadroomList workouts={headroom} selected={workout} onSelect={setWorkout} />
+        <DayStrip days={data.days} />
+
+        <View className="gap-2.5 pt-1.5">
+          <View className="flex-row items-baseline justify-between gap-3">
+            <Body className="min-w-0 flex-1 font-medium">{phase.name}</Body>
+            <Body style={{ fontVariant: ['tabular-nums'] }} className="text-text-muted">
+              {strings.progress.weekResult
+                .replace('%s', String(done))
+                .replace('%s', String(planned))}
+            </Body>
+          </View>
+
+          <AnimatedProgressBar
+            progress={planned > 0 ? Math.min(1, done / planned) : 0}
+            height={8}
+            borderRadius={4}
+            progressColor={colors.text}
+            trackColor={colors.surfaceMuted}
+          />
+        </View>
+      </View>
+
+      <HeadroomList workouts={headroom} selected={workout} onSelect={setWorkout} />
+
+      <View className="gap-7 rounded-lg bg-surface p-4">
+        {ladder ? (
+          <View className="gap-3">
+            <BlockHeader
+              title={ladderName(ladder.itemKey, ladder.label)}
+              hint={`${(ladder.fromTest
+                ? strings.progress.ladderFromTest
+                : strings.progress.ladderBest
+              )
+                .replace('%s', String(ladder.current))
+                .replace('%s', UNIT[ladder.unit])}${
+                ladder.next === null
+                  ? ` ${strings.progress.ladderDone}`
+                  : ` ${strings.progress.ladderStep
+                      .replace('%s', String(ladder.next - ladder.current))
+                      .replace('%s', String(ladder.next))}`
+              }`}
+            />
+
+            <LadderBlocks rungs={ladder.rungs} done={ladder.current} next={ladder.next} />
+          </View>
         ) : null}
+
+        <View className="gap-5">
+          <BlockHeader
+            title={strings.progress.barReps}
+            hint={bars.length > 0 ? strings.progress.barRepsHint : strings.progress.barRepsEmpty}
+          />
+
+          {bars.length > 0 ? <BarReps sessions={bars} /> : null}
+        </View>
       </View>
 
       {weights.length > 0 ? (
         <View className="gap-3 rounded-lg bg-surface p-4">
           <BlockHeader
             title={strings.progress.weight}
-            hint={
-              weights.length < 2
-                ? strings.progress.weightNeedTwo
-                : strings.progress.weightHint
-                    .replace('%s', writeDecimal(weights[weights.length - 1].value))
-                    .replace('%s', format(fromLocalDate(weights[weights.length - 1].date), 'dd/MM'))
-            }
+            hint={weights.length < 2 ? strings.progress.weightNeedTwo : strings.progress.weightHint}
           />
 
-          {weights.length === 1 ? (
-            <Reading
-              value={writeDecimal(weights[0].value)}
-              unit={strings.calendar.weightUnit}
-              at={format(fromLocalDate(weights[0].date), 'dd/MM')}
-            />
-          ) : (
-            <LineChart.Root
-              data={weights.map((point, index) => ({ x: index, y: point.value }))}
-              curve="linear"
-              horizontalPadding={14}
-              verticalPadding={14}
-              enablePan
-              panDelay={220}
-              style={{ height: 140 }}
-            >
-              <LineChart.Grid count={3} color={colors.border} thickness={1} />
-              <LineChart.Line color={colors.text} thickness={2} />
-              <LineChart.Indicator color={colors.text} radius={5} borderColor={colors.surface} />
-              <LineChart.Cursor
-                color={colors.text}
-                radius={5}
-                borderColor={colors.surface}
-                showCrosshair
-                crosshairColor={colors.border}
-              />
-              <LineChart.Tooltip
-                format={(point) =>
-                  `${writeDecimal(point.y)} ${strings.calendar.weightUnit} em ${
-                    weights[point.x] ? format(fromLocalDate(weights[point.x].date), 'dd/MM') : ''
-                  }`
-                }
-              />
-            </LineChart.Root>
-          )}
+          <WeightChart weights={weights} />
         </View>
       ) : null}
 
       {session ? <BodyPhotos userId={session.user.id} /> : null}
 
-      <View className="rounded-lg bg-surface px-4 py-1">
+      <View className="-mt-2">
         <Link
           title={strings.progress.records}
           hint={strings.progress.recordsHint}

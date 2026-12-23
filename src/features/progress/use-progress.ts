@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { type SkipDecision } from '@/features/phase/skip';
 import { tallyOf } from '@/features/phase/tally';
 import { decisionsOf, pendingFinished, type FinishedRow } from '@/features/today/use-today';
-import { type LocalDate } from '@/lib/local-date';
+import { daysBetween, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { writesSince, type SyncOperation } from '@/lib/sync-queue';
 import { useLocalDate } from '@/lib/use-local-date';
-import { useWrites } from '@/lib/use-writes';
+import { useScheduleWrites } from '@/lib/use-writes';
 
 import {
   barSessionsOf,
@@ -61,6 +62,11 @@ export type Progress = {
   bars: BarSession[];
   /** The last session of each workout, exercise by exercise. */
   headroom: Headroom[];
+  /** The line of the plan each movement is done on, which its page opens by. */
+  lineOf: Record<string, string>;
+  /** The words the phase put on this week and the next, such as "leve". */
+  weekLabel: string | null;
+  nextWeekLabel: string | null;
   /** Days of the phase trained, and days it asks a workout of. */
   done: number;
   planned: number;
@@ -91,6 +97,7 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
   );
 
   const codes = new Map(basis.workouts.map((workout) => [workout.id, workout.code]));
+  const asked = new Map(tally.queue.ahead.map((day) => [day.date, day.workoutId]));
   const phase = {
     startsOn: program.starts_on,
     endsOn: program.ends_on,
@@ -109,6 +116,7 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
         const row = [...finished].reverse().find((entry) => entry.localDate === date);
         return row?.workoutId ? (codes.get(row.workoutId) ?? null) : null;
       },
+      askedOn: (date) => codes.get(asked.get(date) ?? '') ?? null,
     }),
     done: weeks.reduce((total, week) => total + week.done, 0),
     planned: weeks.reduce((total, week) => total + week.planned, 0),
@@ -124,6 +132,9 @@ const EMPTY: Progress = {
   ladder: null,
   bars: [],
   headroom: [],
+  lineOf: {},
+  weekLabel: null,
+  nextWeekLabel: null,
   done: 0,
   planned: 0,
 };
@@ -135,14 +146,14 @@ const EMPTY: Progress = {
  */
 export function useProgress(userId: string | undefined) {
   const today = useLocalDate();
-  const writes = useWrites();
+  const writes = useScheduleWrites();
 
   return useQuery<Progress>({
     queryKey: ['progress', userId, today],
     enabled: Boolean(userId),
     queryFn: async () => {
       const readAt = Date.now();
-      const { data: program } = await supabase
+      const { data: program, error } = await supabase
         .from('programs')
         .select(
           'id, name, starts_on, ends_on, weeks, goals, queue_from, workouts_in_a_row, rest_days',
@@ -151,6 +162,11 @@ export function useProgress(userId: string | undefined) {
         .order('starts_on', { ascending: false })
         .limit(1)
         .maybeSingle();
+
+      // A read that failed is not a phase that does not exist.
+      if (error) {
+        throw error;
+      }
 
       if (!program) {
         return EMPTY;
@@ -221,7 +237,7 @@ export function useProgress(userId: string | undefined) {
         ? await supabase
             .from('program_week_overrides')
             .select(
-              'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max',
+              'program_workout_exercise_id, week_number, sets, reps_min, reps_max, seconds_min, seconds_max, label',
             )
             .in(
               'program_workout_exercise_id',
@@ -323,6 +339,10 @@ export function useProgress(userId: string | undefined) {
 
       const schedule_ = scheduleOf(basis, today, []);
       const records = recordsOf(sets);
+      const week = Math.floor(daysBetween(program.starts_on, today) / 7) + 1;
+      const labelOf = (number: number) =>
+        (overrideRows.data ?? []).find((row) => row.week_number === number && row.label)?.label ??
+        null;
 
       return {
         phase: {
@@ -334,6 +354,9 @@ export function useProgress(userId: string | undefined) {
         ...schedule_,
         basis,
         records,
+        lineOf: Object.fromEntries(prescriptions.map((row) => [row.exerciseId, row.id])),
+        weekLabel: labelOf(week),
+        nextWeekLabel: labelOf(week + 1),
         bars: barSessionsOf({
           sessions: sessionRows,
           prescriptions,
@@ -381,12 +404,15 @@ export function useProgress(userId: string | undefined) {
         ),
       };
     },
-    select: (progress) =>
-      progress.basis
-        ? {
-            ...progress,
-            ...scheduleOf(progress.basis, today, writesSince(progress.basis.readAt, writes)),
-          }
-        : progress,
+    select: useCallback(
+      (progress: Progress) =>
+        progress.basis
+          ? {
+              ...progress,
+              ...scheduleOf(progress.basis, today, writesSince(progress.basis.readAt, writes)),
+            }
+          : progress,
+      [today, writes],
+    ),
   });
 }

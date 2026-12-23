@@ -27,7 +27,6 @@ Ordem de trabalho:
 | `parallax-header` | `templates/parallax-header` | a tela do exercício: a foto encolhe e vira navbar |
 | `range-slider` | `molecules/range-slider` | toda nota: esforço, energia, sono, intensidade da dor, repetições em reserva |
 | `squircle-view` | `base/squircle-view` | superfície com canto contínuo |
-| `animated-theme-toggle` | `micro-interactions/animated-theme-toggle` | preferências de tema |
 | `Shimmer` | `molecules/Shimmer` | esqueleto de carregamento |
 | `Toast` | `molecules/Toast` | avisos (provider, emitter, store, swipe) |
 | `check-box` | `organisms/check-box` | checklist de aquecimento |
@@ -141,7 +140,7 @@ mapear para os tokens.
 
 | Componente | O que é | API | Uso no Gym App |
 | --- | --- | --- | --- |
-| `animated-theme-toggle` | Botão de tema com transição |  | **Instalado.** |
+| `animated-theme-toggle` | Botão de tema com transição |  | Saiu: o Perfil escolhe entre sistema, claro e escuro num trilho só |
 | `circular-status-bar-iphone-duo` | Barra de status do iPhone desenhada em arco, animada | `size`, `color`, `speed`, `loop`, `progress` | Nenhum |
 | `elastic-slider` | Slider que estica ao passar dos limites, com acessórios nas pontas | `Root`, `Track`, `Fill`, `Leading`, `Trailing`, `Value`. `min`, `max`, `step`, `isStepped` | Testado e descartado para o check-in. Esticar além do limite não significa nada numa escala de 1 a 10, ele não tem tique por passo, e o `Root` põe os dois rótulos das pontas e a trilha numa linha de larguras intrínsecas, que uma palavra longa joga para fora da tela |
 | `expandable-view` | Bloco que cresce de um tamanho a outro ao toque, com raio animado | `Root`, slots, `Close`. `collapsedWidth/Height`, `expandedWidth/Height` | **Candidato.** Cartão do exercício abrindo para o histórico da última vez |

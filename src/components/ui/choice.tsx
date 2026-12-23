@@ -32,8 +32,8 @@ type Props<Value extends string> = {
 };
 
 /**
- * Large tappable options. Selection is marked by a thicker border, by weight and
- * by a check, never by color alone, and it never borrows the fill of the primary
+ * Large tappable options. Selection is marked by a border in the text's colour, by weight
+ * and by a check, never by tone alone, and it never borrows the ember of the primary
  * action.
  */
 export function Choice<Value extends string>({
@@ -63,8 +63,8 @@ export function Choice<Value extends string>({
         className={`flex-row items-center px-4 ${
           chip
             ? 'gap-2 rounded-full bg-surface-muted'
-            : `gap-3 rounded-sm bg-surface ${columns === 1 ? 'w-full' : 'grow basis-[45%]'}`
-        } ${isSelected ? 'border-[1.5px] border-accent' : 'border border-border'}`}
+            : `gap-3 rounded-md bg-surface py-2 ${columns === 1 ? 'w-full' : 'grow basis-[45%]'}`
+        } border-[1.5px] ${isSelected ? 'border-text' : 'border-border'}`}
       >
         {option.icon ? (
           <MaterialCommunityIcons
@@ -75,7 +75,10 @@ export function Choice<Value extends string>({
         ) : null}
 
         <Text
-          style={{ fontSize: chip ? typeScale.caption.size : typeScale.body.size }}
+          style={{
+            fontSize: chip ? typeScale.caption.size : typeScale.body.size,
+            letterSpacing: chip ? typeScale.caption.tracking : typeScale.body.tracking,
+          }}
           className={`text-text ${chip ? '' : 'flex-1'} ${
             isSelected ? 'font-bold' : 'font-medium'
           }`}
@@ -84,7 +87,7 @@ export function Choice<Value extends string>({
         </Text>
 
         {isSelected && !chip ? (
-          <MaterialCommunityIcons name="check" size={18} color={colors.accent} />
+          <MaterialCommunityIcons name="check" size={20} color={colors.text} />
         ) : null}
       </Pressable>
     );

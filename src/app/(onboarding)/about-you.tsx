@@ -19,7 +19,7 @@ export default function AboutYouScreen() {
       headerRight={<Steps current={1} total={6} />}
       footer={<Button label={strings.common.continue} onPress={() => router.push('/equipment')} />}
     >
-      <View className="gap-5">
+      <View className="gap-[18px]">
         <TextField
           label={strings.onboarding.displayName}
           icon="account-outline"

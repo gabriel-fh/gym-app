@@ -1,5 +1,7 @@
 import { View } from 'react-native';
 
+import { strings } from '@/strings';
+
 import { StepButton } from './step-button';
 import { Display } from './typography';
 
@@ -24,13 +26,13 @@ export function TimeStepper({ hour, minute, onChange, label }: Props) {
         <View className="items-center gap-3">
           <StepButton
             icon="plus"
-            label="Mais uma hora"
+            label={`${label}: ${strings.settings.hourMore}`}
             onPress={() => onChange({ hour: (hour + 1) % 24, minute })}
           />
           <Display>{pad(hour)}</Display>
           <StepButton
             icon="minus"
-            label="Menos uma hora"
+            label={`${label}: ${strings.settings.hourLess}`}
             onPress={() => onChange({ hour: (hour + 23) % 24, minute })}
           />
         </View>
@@ -40,13 +42,13 @@ export function TimeStepper({ hour, minute, onChange, label }: Props) {
         <View className="items-center gap-3">
           <StepButton
             icon="plus"
-            label="Mais quinze minutos"
+            label={`${label}: ${strings.settings.minuteMore}`}
             onPress={() => onChange({ hour, minute: (minute + MINUTE_STEP) % 60 })}
           />
           <Display>{pad(minute)}</Display>
           <StepButton
             icon="minus"
-            label="Menos quinze minutos"
+            label={`${label}: ${strings.settings.minuteLess}`}
             onPress={() => onChange({ hour, minute: (minute + 60 - MINUTE_STEP) % 60 })}
           />
         </View>

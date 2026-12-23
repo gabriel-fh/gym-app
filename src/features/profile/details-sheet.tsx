@@ -10,9 +10,11 @@ import { forwardRef, useCallback } from 'react';
 import { View } from 'react-native';
 
 import { Sheet } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Body, Caption, Headline, ScreenTitle } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { writeDecimal } from '@/lib/decimal';
+import { isWaiting } from '@/lib/is-waiting';
 import { fromLocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -20,7 +22,34 @@ import { radius } from '@/theme/tokens';
 
 import { useBodyMetrics } from './use-body-metrics';
 
-function Row({ label, value, note }: { label: string; value: string; note?: string }) {
+function Row({
+  label,
+  value,
+  note,
+  waiting = false,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  waiting?: boolean;
+}) {
+  if (waiting) {
+    return (
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={`${label}: ${strings.common.loading}`}
+        className="flex-1 gap-1"
+      >
+        <Caption>{label}</Caption>
+        <Skeleton width={88} height={32} tone="muted" />
+        <View className="h-[18px] justify-center">
+          <Skeleton width={56} height={12} tone="muted" />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View className="flex-1 gap-1">
       <Caption>{label}</Caption>
@@ -51,6 +80,13 @@ export const ProfileDetailsSheet = forwardRef<BottomSheetModal>(
       ? format(fromLocalDate(metrics.data.local_date), "d 'de' MMM", { locale: ptBR })
       : undefined;
 
+    // A weight that could not be read is not a weight that was never taken.
+    const unread = metrics.isPending
+      ? strings.common.offline
+      : metrics.isError && !metrics.data
+        ? strings.profile.weightFailed
+        : undefined;
+
     return (
       <Sheet
         ref={ref}
@@ -73,7 +109,8 @@ export const ProfileDetailsSheet = forwardRef<BottomSheetModal>(
               <Row
                 label={strings.profile.weight}
                 value={metrics.data?.weight_kg ? `${writeDecimal(metrics.data.weight_kg)} kg` : '-'}
-                note={weighedOn}
+                note={weighedOn ?? unread}
+                waiting={isWaiting(metrics)}
               />
             </View>
 

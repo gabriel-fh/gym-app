@@ -2,10 +2,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
+import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
+import { fontFamily, typeScale } from '@/theme/tokens';
 
-import { Caption, Label } from './typography';
+import { Body, Caption } from './typography';
 
 type Props = Omit<TextInputProps, 'className' | 'style'> & {
   label: string;
@@ -29,26 +30,23 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
 
-  // The field is a filled surface at rest. A ring appears only to show focus or to
-  // name an error, both of which have to be visible.
-  const ring = error
-    ? 'border-[1.5px] border-danger'
-    : focused
-      ? 'border-[1.5px] border-accent'
-      : 'border-[1.5px] border-transparent';
+  // A field stands on the page, where the step in tone alone was too faint to find in the
+  // light theme, so it keeps an outline. The same line names the focus and the error.
+  const ring = error ? 'border-danger' : focused ? 'border-accent' : 'border-border';
 
   return (
     <View className="w-full gap-2">
-      <Label>{label}</Label>
+      <Body className="font-medium">{label}</Body>
 
       <View
-        className={`h-[58px] flex-row items-center gap-3 rounded-md bg-surface-muted px-4 ${ring}`}
+        className={`min-h-[56px] flex-row items-center rounded-md border-[1.5px] bg-surface pl-4 ${ring}`}
       >
         {icon ? (
           <MaterialCommunityIcons
             name={icon}
             size={20}
             color={focused ? colors.text : colors.textMuted}
+            style={{ marginRight: 12 }}
           />
         ) : null}
 
@@ -65,21 +63,24 @@ export function TextField({
             setFocused(false);
             input.onBlur?.(event);
           }}
-          style={{ color: colors.text, fontSize: typeScale.body.size }}
-          className="h-full flex-1 font-sans"
+          style={{
+            color: colors.text,
+            fontFamily: fontFamily.regular,
+            fontSize: typeScale.body.size,
+          }}
+          className={`min-h-[53px] min-w-0 flex-1 ${revealable ? '' : 'pr-4'}`}
         />
 
         {revealable ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={revealed ? 'Esconder a senha' : 'Mostrar a senha'}
+            accessibilityLabel={revealed ? strings.auth.hidePassword : strings.auth.showPassword}
             onPress={() => setRevealed((value) => !value)}
-            hitSlop={12}
-            className="active:opacity-60"
+            className="min-h-[53px] w-[52px] items-center justify-center active:opacity-60"
           >
             <MaterialCommunityIcons
               name={revealed ? 'eye-off-outline' : 'eye-outline'}
-              size={20}
+              size={22}
               color={colors.textMuted}
             />
           </Pressable>
@@ -87,8 +88,13 @@ export function TextField({
       </View>
 
       {error ? (
-        <View className="flex-row items-center gap-2">
-          <MaterialCommunityIcons name="alert-circle-outline" size={15} color={colors.danger} />
+        <View accessibilityLiveRegion="polite" className="flex-row items-start gap-2">
+          <MaterialCommunityIcons
+            name="alert-circle-outline"
+            size={16}
+            color={colors.danger}
+            style={{ marginTop: 1 }}
+          />
           <Caption className="flex-1 text-danger">{error}</Caption>
         </View>
       ) : hint ? (

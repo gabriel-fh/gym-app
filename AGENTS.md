@@ -51,8 +51,9 @@ Docs: https://docs.expo.dev/eas/index.md
   que foi gerado por IA ou de TODO vago.
 - Conventional Commits com mensagem em pt-BR, curta, sem corpo longo. Um commit por parte
   concluída e funcionando.
-- Uma branch por etapa, no formato `etapa-N/nome`. Ao fechar a etapa, merge em `main` e apague
-  a branch.
+- Uma branch por assunto, no formato `tipo/nome`, com o tipo do Conventional Commits:
+  `feat/dieta`, `fix/fila-offline`. Nunca `etapa`, `fase` ou número no nome. Ao terminar, merge
+  em `main` e apague a branch.
 - Nunca commite segredo. Só `EXPO_PUBLIC_*` chega ao app; o bundle é baixável por qualquer um.
 
 ## Reacticx antes de componente novo

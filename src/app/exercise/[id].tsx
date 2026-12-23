@@ -10,7 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { AnimatedScrollView } from '@/components/ui/reacticx/templates/parallax-header';
 import { Tally } from '@/components/ui/tally';
-import { Body, Caption, Label, ScreenTitle } from '@/components/ui/typography';
+import { TextAction } from '@/components/ui/text-action';
+import { Body, Caption, Label, Muted, ScreenTitle } from '@/components/ui/typography';
 import { Scale } from '@/components/ui/scale';
 import { ValueStepper } from '@/components/ui/value-stepper';
 import { useExerciseImage } from '@/features/exercises/exercise-image';
@@ -30,56 +31,28 @@ import { queueIssue } from '@/features/issues/persist';
 import { DOUBLE_TAP_GUARD_MS, nextSet } from '@/features/session/actions';
 import type { SetLog } from '@/features/session/model';
 import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/features/session/model';
+import { Fact, ListAction, LooseAction } from '@/features/session/exercise-actions';
 import { HoldClock } from '@/features/session/hold-clock';
 import { readHold } from '@/features/session/hold-timer';
 import { RestPanel } from '@/features/session/rest-panel';
-import { RestRow } from '@/features/session/rest-row';
+import { sideText } from '@/features/session/set-rows';
 import { SetSheet } from '@/features/session/set-sheet';
+import { SetTable } from '@/features/session/set-table';
+import { useHistoryWaiting, useMovementHistory } from '@/features/progress/use-history';
 import { useSessionStore } from '@/features/session/store';
 import { REST_EXTEND_SECONDS } from '@/lib/notifications';
 import { writeDecimal } from '@/lib/decimal';
+import { formatClock } from '@/lib/duration';
+import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
+import { fontFamily, typeScale } from '@/theme/tokens';
 
 /**
- * The stills are portrait, so a short header cuts the head and the feet off the
- * movement, which is the one thing the picture is there to show.
+ * Low enough for the sets to share the first screen with the movement. The picture sits
+ * whole in it, because the head and the feet are what it is there to show.
  */
-const HEADER_IMAGE_HEIGHT = 340;
-
-/** A fact about the exercise, in a block of its own, the way a gym app prints it. */
-function Fact({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) {
-  const colors = useThemeColors();
-  const body = (
-    <View className="flex-1 gap-1 rounded-md bg-surface-muted p-3.5">
-      <View className="flex-row items-center justify-between gap-2">
-        <Caption numberOfLines={1} className="flex-1">
-          {label}
-        </Caption>
-        {onPress ? (
-          <MaterialCommunityIcons name="pencil-outline" size={16} color={colors.textMuted} />
-        ) : null}
-      </View>
-      <Body numberOfLines={1} className="font-medium" style={{ fontVariant: ['tabular-nums'] }}>
-        {value}
-      </Body>
-    </View>
-  );
-
-  return onPress ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      className="flex-1 active:opacity-70"
-    >
-      {body}
-    </Pressable>
-  ) : (
-    body
-  );
-}
+const HEADER_IMAGE_HEIGHT = 232;
 
 /**
  * One exercise, open. The list screen is the plan; this is where the work is recorded,
@@ -105,6 +78,8 @@ export default function ExerciseScreen() {
   // A set held for time, counting since this instant. Null while no hold is running.
   const [holdStartedAt, setHoldStartedAt] = useState<number | null>(null);
   const [editingLoad, setEditingLoad] = useState(false);
+  // The plan is done and one more set was asked for, so the count is back in the footer.
+  const [extra, setExtra] = useState(false);
   const [lastPress, setLastPress] = useState(0);
   const [note, setNote] = useState(() => exercise?.note ?? '');
   const [editing, setEditing] = useState<SetLog | null>(null);
@@ -157,6 +132,9 @@ export default function ExerciseScreen() {
     setValue(exercise ? defaultValue(exercise) : 0);
   }
 
+  const last = useMovementHistory(draft?.userId, exercise?.exerciseId)?.outings[0] ?? null;
+  const waiting = useHistoryWaiting(draft?.userId);
+
   const blur = useExerciseImage(exercise?.imagePath, exercise?.imageUrl);
 
   if (!draft || !exercise) {
@@ -167,11 +145,12 @@ export default function ExerciseScreen() {
   const unit = byTime ? strings.session.seconds : strings.session.reps;
   const upcoming = nextSet(exercise);
   const rest = exercise.target.restSeconds ?? 0;
-  // While this exercise rests, the panel at the foot holds the count; the row above goes
-  // back to what the phase asks for, so the screen never shows the number twice.
+  // While this exercise rests, the panel at the foot holds the count; the block above keeps
+  // saying what the phase asks for, so the screen never shows the number twice.
   const resting = draft.rest.status === 'running' && draft.rest.exerciseId === exercise.id;
   // Every set asked for is in: one more is still allowed, but as an extra, said plainly.
   const planDone = exercise.target.sets !== null && setsDone(exercise) >= exercise.target.sets;
+  const addingExtra = planDone && extra;
   // The set logged on this visit, the one the footer offers to rate.
   // It stays through the answer, so the number and the word can be read and corrected;
   // the next set logged takes its place, and leaving the screen closes it.
@@ -181,11 +160,12 @@ export default function ExerciseScreen() {
   const staleLoad = exercise.sets.filter(
     (set) => (set.addedLoadKg ?? 0) !== (load > 0 ? load : 0),
   ).length;
-  const setLabel = exercise.target.sets
-    ? strings.session.setOf
-        .replace('%s', String(upcoming.setNumber))
-        .replace('%s', String(exercise.target.sets))
-    : strings.session.setOpen.replace('%s', String(upcoming.setNumber));
+  const setLabel =
+    exercise.target.sets && !planDone
+      ? strings.session.setOf
+          .replace('%s', String(upcoming.setNumber))
+          .replace('%s', String(exercise.target.sets))
+      : strings.session.setOpen.replace('%s', String(upcoming.setNumber));
 
   const log = (seconds?: number) => {
     const now = Date.now();
@@ -194,6 +174,7 @@ export default function ExerciseScreen() {
     }
     setLastPress(now);
 
+    haptics.confirm();
     void store.completeSet({
       exerciseId: exercise.id,
       // A hold is worth what it really lasted, not what was asked for.
@@ -202,6 +183,7 @@ export default function ExerciseScreen() {
     });
 
     setRated(true);
+    setExtra(false);
     setHoldStartedAt(null);
   };
 
@@ -368,16 +350,17 @@ export default function ExerciseScreen() {
     ]);
   };
 
-  const navHeight = insets.top + 52;
+  const navHeight = insets.top + 60;
 
   const back = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={strings.common.back}
       onPress={() => router.back()}
-      className="h-11 w-11 items-center justify-center rounded-full bg-surface active:opacity-70"
+      hitSlop={4}
+      className="h-12 w-12 items-center justify-center rounded-md bg-surface-muted active:opacity-70"
     >
-      <MaterialCommunityIcons name="chevron-left" size={26} color={colors.text} />
+      <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
     </Pressable>
   );
 
@@ -409,6 +392,50 @@ export default function ExerciseScreen() {
     </View>
   );
 
+  const extraLabel = !exercise.perSide
+    ? strings.session.extraSet
+    : upcoming.side === 'right'
+      ? strings.session.extraSetRight
+      : strings.session.extraSetLeft;
+  const holding = byTime && holdStartedAt !== null;
+
+  const backToSession = () => router.dismissTo('/session');
+
+  const asked = (
+    <Caption className="text-center" style={{ fontVariant: ['tabular-nums'] }}>
+      {setLabel}
+      {upcoming.side ? `, ${sideText(upcoming.side)}` : ''}
+      {`: ${describeTarget(exercise)}`}
+    </Caption>
+  );
+
+  const logButton = (
+    <Button
+      label={
+        holding
+          ? strings.session.holdFinish
+          : byTime
+            ? strings.session.holdStart
+            : strings.session.logSet
+      }
+      fullWidth={!addingExtra}
+      onPress={() => {
+        if (!byTime) {
+          log();
+          return;
+        }
+
+        if (holdStartedAt === null) {
+          setHoldStartedAt(Date.now());
+          return;
+        }
+
+        log(Math.max(1, readHold(holdStartedAt, Date.now(), null).seconds));
+      }}
+      testID="log-set"
+    />
+  );
+
   return (
     <View className="flex-1 bg-background">
       <AnimatedScrollView
@@ -422,6 +449,7 @@ export default function ExerciseScreen() {
             imageUrl={exercise.imageUrl}
             ownImage={exercise.ownImage || own}
             height={HEADER_IMAGE_HEIGHT}
+            wholeStill
             label={exercise.name}
           />
         }
@@ -434,32 +462,40 @@ export default function ExerciseScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
-        <View className="gap-6 px-5 pt-5">
-          <View className="gap-1">
-            <ScreenTitle numberOfLines={3}>{exercise.name}</ScreenTitle>
-            <Caption>{prescriptionOf(exercise)}</Caption>
+        <View className="px-5 pt-3.5">
+          <View className="flex-row items-center justify-between gap-4">
+            <View className="min-w-0 flex-1">
+              <ScreenTitle>{exercise.name}</ScreenTitle>
+              <Muted>{prescriptionOf(exercise)}</Muted>
+              {exercise.target.notes ? <Caption>{exercise.target.notes}</Caption> : null}
+            </View>
+            <View>
+              <Tally total={exercise.target.sets ?? 0} done={setsDone(exercise)} size={28} />
+            </View>
           </View>
 
-          <View className="flex-row gap-3">
+          <View className="flex-row gap-2 py-3">
             <Fact
-              label={`${strings.session.load} (kg)`}
-              value={String(load)}
+              value={`${writeDecimal(load)} kg`}
+              label={strings.session.load}
+              icon="pencil-outline"
+              accessibilityLabel={`${strings.session.load}, ${writeDecimal(load)} kg`}
+              expanded={editingLoad}
               onPress={() => setEditingLoad((open) => !open)}
             />
             {rest > 0 ? (
-              <RestRow
-                plannedSeconds={rest}
-                rest={resting ? { status: 'idle' } : draft.rest}
-                exerciseId={exercise.id}
-                onStart={() => void store.restFor(exercise.id)}
-                onStop={() => void store.stopRest()}
-                compact
+              <Fact
+                value={formatClock(rest)}
+                label={strings.session.rest}
+                icon="play"
+                accessibilityLabel={`${strings.session.restStart}, ${formatClock(rest)}`}
+                onPress={() => void store.restFor(exercise.id)}
               />
             ) : null}
           </View>
 
           {editingLoad ? (
-            <View className="gap-3">
+            <View className="gap-3 pb-4 pt-1">
               <ValueStepper
                 value={load}
                 onChange={setLoad}
@@ -473,174 +509,114 @@ export default function ExerciseScreen() {
               {/* The load is remembered after the fact as often as before, so the sets
                   already in can take it without going through each one. */}
               {load > 0 && staleLoad > 0 ? (
-                <Button
-                  label={(staleLoad === 1
-                    ? strings.session.loadApplyOne
-                    : strings.session.loadApply
-                  ).replace('%s', String(load))}
-                  variant="secondary"
-                  size="md"
-                  icon="content-save-outline"
-                  onPress={() => store.changeLoad(exercise.id, load > 0 ? load : null)}
-                />
+                <View className="flex-row justify-end">
+                  <Button
+                    label={(staleLoad === 1
+                      ? strings.session.loadApplyOne
+                      : strings.session.loadApply
+                    ).replace('%s', writeDecimal(load))}
+                    variant="secondary"
+                    fullWidth={false}
+                    onPress={() => store.changeLoad(exercise.id, load > 0 ? load : null)}
+                  />
+                </View>
               ) : null}
             </View>
           ) : null}
 
-          <View className="gap-3">
-            <View className="flex-row items-center justify-between gap-4">
-              <Label>{strings.session.todaySets}</Label>
-              <Tally total={exercise.target.sets ?? 0} done={setsDone(exercise)} />
+          <SetTable
+            exercise={exercise}
+            last={last}
+            waiting={waiting}
+            logging={exercise.status !== 'skipped' && (!planDone || addingExtra)}
+            onEdit={(set) => {
+              if (editing) {
+                return;
+              }
+              setEditing(set);
+              setSheet.current?.present();
+            }}
+          />
+
+          {exercise.status === 'skipped' ? null : (
+            <View className="flex-row items-center justify-between gap-4 pt-1">
+              <LooseAction
+                icon="undo"
+                label={strings.session.undo}
+                disabled={exercise.sets.length === 0}
+                onPress={() => void store.undo(exercise.id)}
+              />
+              <LooseAction
+                icon="debug-step-over"
+                label={strings.session.skip}
+                quiet
+                onPress={askSkip}
+              />
             </View>
+          )}
 
-            {exercise.sets.length === 0 ? (
-              <Caption>{strings.session.noSets}</Caption>
-            ) : (
-              <View className="gap-2.5 rounded-lg bg-surface p-4">
-                {exercise.sets.map((set) => (
-                  <Pressable
-                    key={set.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${strings.session.editSet} ${set.setNumber}`}
-                    onPress={() => {
-                      if (editing) {
-                        return;
-                      }
-                      setEditing(set);
-                      setSheet.current?.present();
-                    }}
-                    className="flex-row items-center gap-3 py-1 active:opacity-60"
-                  >
-                    <Caption style={{ fontVariant: ['tabular-nums'] }} className="w-6">
-                      {set.setNumber}
-                    </Caption>
-
-                    <Body className="flex-1" style={{ fontVariant: ['tabular-nums'] }}>
-                      {`${set.reps ?? set.seconds ?? 0} ${set.reps !== null ? strings.session.reps : strings.session.seconds}`}
-                      {set.side
-                        ? `, ${(set.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
-                        : ''}
-                      {set.addedLoadKg ? `, ${writeDecimal(set.addedLoadKg)} kg` : ''}
-                      {set.rir !== null ? `, ${strings.session.rirShort} ${set.rir}` : ''}
-                    </Body>
-
-                    {/* A set left unrated says so on its own line, which is also where
-                        it gets rated later. */}
-                    {set.rir === null ? <Caption>{strings.session.rirMissing}</Caption> : null}
-
-                    <Caption style={{ fontVariant: ['tabular-nums'] }}>
-                      {new Date(set.completedAt).toLocaleTimeString('pt-BR', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </Caption>
-
-                    <MaterialCommunityIcons
-                      name="pencil-outline"
-                      size={15}
-                      color={colors.textMuted}
-                    />
-                  </Pressable>
-                ))}
+          <View className="gap-6 pt-5">
+            {exercise.cues.length > 0 ? (
+              <View className="gap-2.5">
+                <Label>{strings.session.cues}</Label>
+                <View className="gap-2 rounded-lg bg-surface p-4">
+                  {exercise.cues.map((cue) => (
+                    <Body key={cue}>{cue}</Body>
+                  ))}
+                </View>
               </View>
-            )}
+            ) : null}
 
-            {exercise.status === 'skipped' ? null : (
-              <View className="flex-row items-center justify-between">
-                <Button
-                  label={strings.session.undo}
-                  variant="ghost"
-                  size="md"
-                  fullWidth={false}
-                  icon="undo"
-                  onPress={() => void store.undo(exercise.id)}
-                />
-                <Button
-                  label={strings.session.skip}
-                  variant="ghost"
-                  size="md"
-                  fullWidth={false}
-                  icon="debug-step-over"
-                  onPress={askSkip}
-                />
-              </View>
-            )}
-          </View>
-
-          {exercise.cues.length > 0 ? (
             <View className="gap-2.5">
-              <Label>{strings.session.cues}</Label>
-              <View className="gap-2.5 rounded-lg bg-surface p-4">
-                {exercise.cues.map((cue) => (
-                  <Body key={cue}>{cue}</Body>
-                ))}
-              </View>
+              <Label>{strings.session.note}</Label>
+              <TextInput
+                accessibilityLabel={strings.session.note}
+                value={note}
+                onChangeText={setNote}
+                onBlur={() => store.saveNote(exercise.id, note.trim())}
+                placeholder={strings.session.notePlaceholder}
+                placeholderTextColor={colors.textMuted}
+                multiline
+                style={{
+                  minHeight: 88,
+                  fontFamily: fontFamily.regular,
+                  fontSize: typeScale.body.size,
+                  color: colors.text,
+                  textAlignVertical: 'top',
+                }}
+                className="rounded-md bg-surface px-4 py-3.5"
+              />
             </View>
-          ) : null}
 
-          {/* Doubt about the movement comes while it is being done, so the clip is
-              one tap from the set, not only from the day read beforehand. It sits
-              under the cues, where the doubt about the movement is read. */}
-          {exercise.videoUrl ? (
-            <Button
-              label={strings.movement.video}
-              variant="secondary"
-              size="md"
-              icon="play-circle-outline"
-              onPress={() => void WebBrowser.openBrowserAsync(exercise.videoUrl as string)}
-            />
-          ) : null}
-
-          {exercise.target.notes ? <Caption>{exercise.target.notes}</Caption> : null}
-
-          <View className="gap-2.5">
-            <Label>{strings.session.note}</Label>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              onBlur={() => store.saveNote(exercise.id, note.trim())}
-              placeholder={strings.session.notePlaceholder}
-              placeholderTextColor={colors.textMuted}
-              multiline
-              style={{ minHeight: 88, fontSize: typeScale.body.size, color: colors.text }}
-              className="rounded-md bg-surface p-4 font-sans"
-            />
-          </View>
-
-          <View className="flex-row items-center justify-between">
-            <Button
-              label={strings.issues.title}
-              variant="ghost"
-              size="md"
-              fullWidth={false}
-              icon="flag-outline"
-              onPress={() => issueSheet.current?.present()}
-            />
-
-            <Button
-              label={strings.session.replaceImage}
-              variant="ghost"
-              size="md"
-              fullWidth={false}
-              icon="image-outline"
-              loading={swapping}
-              onPress={() => mediaSheet.current?.present()}
-            />
+            <View className="rounded-lg bg-surface px-4">
+              {exercise.videoUrl ? (
+                <ListAction
+                  icon="play-circle-outline"
+                  label={strings.movement.video}
+                  first
+                  onPress={() => void WebBrowser.openBrowserAsync(exercise.videoUrl as string)}
+                />
+              ) : null}
+              <ListAction
+                icon="image-outline"
+                label={strings.session.replaceImage}
+                first={!exercise.videoUrl}
+                busy={swapping}
+                onPress={() => mediaSheet.current?.present()}
+              />
+              <ListAction
+                icon="flag-outline"
+                label={strings.issues.title}
+                onPress={() => issueSheet.current?.present()}
+              />
+            </View>
           </View>
         </View>
       </AnimatedScrollView>
 
       <View
-        className="gap-3 rounded-t-lg bg-surface px-5 pt-4"
-        style={{
-          paddingBottom: insets.bottom + 14,
-          // The one lifted thing on the screen, so it is allowed a shadow.
-          elevation: 12,
-          shadowColor: '#000',
-          shadowOpacity: 0.1,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: -4 },
-        }}
+        className="gap-2.5 rounded-t-lg bg-surface px-5 pt-3"
+        style={{ paddingBottom: insets.bottom + 14 }}
       >
         {/* The set that just went in holds the footer alone, rated while the hands
             remember it. The rest is already counting behind it and takes the footer
@@ -664,121 +640,102 @@ export default function ExerciseScreen() {
               startsAt={0}
             />
             {scored.rir === null ? <Caption>{strings.session.rirHelp}</Caption> : null}
-            <Button
-              label={strings.session.rirSkip}
-              variant="ghost"
-              size="md"
-              onPress={() => setRated(false)}
-            />
+            <View className="flex-row items-center justify-between gap-4">
+              <TextAction
+                label={strings.session.rirSkip}
+                tone="muted"
+                onPress={() => setRated(false)}
+              />
+              {/* The last set used to throw the screen away with it, before its own rating
+                  could be answered. Leaving is a tap now, and it waits however long. */}
+              {planDone ? (
+                <Button
+                  label={strings.session.backToSession}
+                  fullWidth={false}
+                  onPress={backToSession}
+                />
+              ) : null}
+            </View>
           </View>
         ) : exercise.status === 'skipped' ? (
           <Button
             label={strings.session.resume}
             variant="secondary"
-            icon="undo"
             onPress={() => store.resume(exercise.id)}
           />
         ) : resting ? (
-          <RestPanel
-            rest={draft.rest}
-            next={exercise.status === 'done' ? null : setLabel}
-            onExtend={() => void store.extend(REST_EXTEND_SECONDS, exercise.id)}
-            onSkip={() => void store.stopRest()}
-          />
+          <>
+            <RestPanel
+              rest={draft.rest}
+              next={exercise.status === 'done' ? null : setLabel}
+              onExtend={() => void store.extend(REST_EXTEND_SECONDS, exercise.id)}
+              onSkip={() => void store.stopRest()}
+              quiet={planDone}
+            />
+            {planDone ? (
+              <Button label={strings.session.backToSession} onPress={backToSession} />
+            ) : null}
+          </>
+        ) : planDone && !addingExtra ? (
+          <>
+            <Body className="pt-1">
+              {strings.session.planDone.replace('%s', String(exercise.target.sets))}
+            </Body>
+            <View className="flex-row items-center justify-between gap-4">
+              <TextAction label={extraLabel} onPress={() => setExtra(true)} />
+              <Button
+                label={strings.session.backToSession}
+                fullWidth={false}
+                onPress={backToSession}
+              />
+            </View>
+          </>
         ) : (
           <>
-            {planDone ? (
-              <Body className="text-center">
-                {strings.session.planDone.replace('%s', String(exercise.target.sets))}
-              </Body>
-            ) : (
-              <Caption className="text-center">
-                {setLabel}
-                {exercise.perSide
-                  ? `, ${(upcoming.side === 'left' ? strings.session.left : strings.session.right).toLowerCase()}`
-                  : ''}
-                {`: ${describeTarget(exercise)}`}
-              </Caption>
-            )}
-
             {byTime && holdStartedAt !== null ? (
-              <HoldClock
-                startedAt={holdStartedAt}
-                // A hold to failure has no mark to pass, so nothing buzzes at the default.
-                targetSeconds={exercise.tracking === 'max_time' || value <= 0 ? null : value}
-              />
+              <>
+                {asked}
+                <HoldClock
+                  startedAt={holdStartedAt}
+                  // A hold to failure has no mark to pass, so nothing buzzes at the default.
+                  targetSeconds={exercise.tracking === 'max_time' || value <= 0 ? null : value}
+                />
+              </>
             ) : (
               <ValueStepper
                 value={value}
                 onChange={setValue}
                 unit={unit}
                 label={unit}
-                size="inline"
+                caption={asked}
               />
             )}
 
-            <Button
-              label={
-                byTime && holdStartedAt !== null
-                  ? strings.session.holdFinish
-                  : byTime
-                    ? strings.session.holdStart
-                    : !planDone
-                      ? strings.session.logSet
-                      : !exercise.perSide
-                        ? strings.session.extraSet
-                        : upcoming.side === 'right'
-                          ? strings.session.extraSetRight
-                          : strings.session.extraSetLeft
-              }
-              icon={
-                byTime && holdStartedAt === null
-                  ? 'play'
-                  : planDone && !byTime
-                    ? 'plus'
-                    : 'check-bold'
-              }
-              variant={planDone && !byTime ? 'secondary' : undefined}
-              onPress={() => {
-                if (!byTime) {
-                  log();
-                  return;
-                }
-
-                if (holdStartedAt === null) {
-                  setHoldStartedAt(Date.now());
-                  return;
-                }
-
-                log(Math.max(1, readHold(holdStartedAt, Date.now(), null).seconds));
-              }}
-              testID="log-set"
-            />
+            {addingExtra ? (
+              <View className="flex-row items-center justify-between gap-4">
+                <TextAction
+                  label={strings.session.backToSession}
+                  tone="muted"
+                  onPress={backToSession}
+                />
+                {logButton}
+              </View>
+            ) : (
+              logButton
+            )}
 
             {/* The clock is the way in; marking by hand stays for a hold already counted
                 on a watch, and for giving up one that went wrong. */}
             {byTime ? (
               <Button
-                label={
-                  holdStartedAt === null ? strings.session.holdManual : strings.session.holdCancel
-                }
+                label={holding ? strings.session.holdCancel : strings.session.holdManual}
                 variant="ghost"
                 size="md"
-                onPress={() => (holdStartedAt === null ? log() : setHoldStartedAt(null))}
+                onPress={() => (holding ? setHoldStartedAt(null) : log())}
               />
             ) : null}
           </>
         )}
-
-        {/* The last set used to throw the screen away with it, before its own rating could
-            be answered. Leaving is a tap now, and it waits however long that takes. */}
-        {planDone && exercise.status !== 'skipped' ? (
-          <Button
-            label={strings.session.backToSession}
-            icon="check-bold"
-            onPress={() => router.dismissTo('/session')}
-          />
-        ) : null}
       </View>
 
       <SetSheet

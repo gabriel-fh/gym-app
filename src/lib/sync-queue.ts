@@ -147,8 +147,31 @@ function withKnownOwners(queue: SyncOperation[]): SyncOperation[] {
   return resolved;
 }
 
+/**
+ * A stored list, parsed once per text it holds. Parsing and validating it again on every
+ * read is what made a tap slow: one write reads the queue five times. Comparing the text
+ * keeps the storage as the truth, whoever wrote or cleared it.
+ */
+function remembered<T>(key: string, parse: () => T): () => T {
+  let last: { raw: string | undefined; value: T } | null = null;
+
+  return () => {
+    const raw = appStorage.getString(key);
+    if (!last || last.raw !== raw) {
+      const value = parse();
+      // A value that did not fit was dropped on the way, so the text is read again.
+      last = { raw: appStorage.getString(key), value };
+    }
+    return last.value;
+  };
+}
+
+const parsedQueue = remembered(QUEUE_KEY, () =>
+  withKnownOwners(readJson(appStorage, QUEUE_KEY, queueSchema) ?? []),
+);
+
 export function readQueue(): SyncOperation[] {
-  return withKnownOwners(readJson(appStorage, QUEUE_KEY, queueSchema) ?? []);
+  return parsedQueue();
 }
 
 let owner: string | null = null;
@@ -491,8 +514,39 @@ const landedSchema = z.array(z.unknown()).transform((entries) =>
   }),
 );
 
-function readLanded() {
-  return readJson(appStorage, LANDED_KEY, landedSchema) ?? [];
+type LandedOperation = SyncOperation & { landedAt: number };
+
+const readLanded = remembered<LandedOperation[]>(
+  LANDED_KEY,
+  () => readJson(appStorage, LANDED_KEY, landedSchema) ?? [],
+);
+
+/**
+ * Only the last write of each row, when it says everything the earlier ones said: laid
+ * over a read, the later one wins anyway. A list ticked every week kept a copy per tick
+ * for a month, and every write of the app went through all of them.
+ */
+function latestPerRow(entries: readonly LandedOperation[]): LandedOperation[] {
+  const later = new Map<string, LandedOperation[]>();
+  const kept: LandedOperation[] = [];
+
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    const key = `${entry.table}:${entry.rowId}`;
+    const after = later.get(key) ?? [];
+    const said = after.some(
+      (next) =>
+        next.owner === entry.owner &&
+        Object.keys(entry.payload).every((column) => column in next.payload),
+    );
+
+    if (!said) {
+      kept.push(entry);
+      later.set(key, [...after, entry]);
+    }
+  }
+
+  return kept.reverse();
 }
 
 function keepLanded(accepted: readonly SyncOperation[]): void {
@@ -508,16 +562,17 @@ function keepLanded(accepted: readonly SyncOperation[]): void {
   writeJson(
     appStorage,
     LANDED_KEY,
-    [...readLanded().filter((entry) => now - entry.landedAt < LANDED_KEEP_MS), ...fresh].slice(
-      -LANDED_MAX,
-    ),
+    latestPerRow([
+      ...readLanded().filter((entry) => now - entry.landedAt < LANDED_KEEP_MS),
+      ...fresh,
+    ]).slice(-LANDED_MAX),
   );
   changed();
 }
 
 /** What the phone wrote that a saved read may not hold: what landed, and what still waits. */
 export type Writes = {
-  landed: readonly (SyncOperation & { landedAt: number })[];
+  landed: readonly LandedOperation[];
   queue: readonly SyncOperation[];
 };
 
@@ -543,6 +598,50 @@ export function onWritesChange(listener: Listener): () => void {
 export function currentWrites(): Writes {
   writes ??= { landed: readLanded(), queue: readQueue() };
   return writes;
+}
+
+function sameEntries(a: readonly SyncOperation[], b: readonly SyncOperation[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((entry, index) => {
+      const other = b[index];
+      return (
+        entry === other ||
+        (entry.rowId === other.rowId &&
+          entry.table === other.table &&
+          entry.owner === other.owner &&
+          entry.revision === other.revision &&
+          Boolean(entry.failed) === Boolean(other.failed) &&
+          (entry as Partial<LandedOperation>).landedAt ===
+            (other as Partial<LandedOperation>).landedAt &&
+          same(entry.payload, other.payload))
+      );
+    })
+  );
+}
+
+/**
+ * The writes of some tables only, the same object until one of them changes. A screen
+ * that reads the schedule has no reason to work again because a shopping item was ticked.
+ */
+export function writesOf(tables: readonly SyncTable[]): () => Writes {
+  let from: Writes | null = null;
+  let own: Writes = { landed: [], queue: [] };
+
+  return () => {
+    const all = currentWrites();
+    if (all !== from) {
+      from = all;
+      const next = {
+        landed: all.landed.filter((entry) => tables.includes(entry.table)),
+        queue: all.queue.filter((entry) => tables.includes(entry.table)),
+      };
+      if (!sameEntries(own.landed, next.landed) || !sameEntries(own.queue, next.queue)) {
+        own = next;
+      }
+    }
+    return own;
+  };
 }
 
 /**

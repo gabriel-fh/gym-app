@@ -1,23 +1,20 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
-import { BlockHeader } from '@/components/ui/block-header';
-import { Button } from '@/components/ui/button';
-import { Choice } from '@/components/ui/choice';
 import { List } from '@/components/ui/reacticx/primitives/list';
 import { Switch } from '@/components/ui/reacticx/primitives/switch';
 import { Screen } from '@/components/ui/screen';
-import { StepButton } from '@/components/ui/step-button';
+import { Segments } from '@/components/ui/segments';
 import { Body, Caption, Headline } from '@/components/ui/typography';
-import { TimeStepper } from '@/components/ui/time-stepper';
 import { useSession } from '@/features/auth/session-provider';
 import { exportData, shareExport } from '@/features/settings/export';
 import { saveSettings } from '@/features/settings/persist';
-import { useSessionStore } from '@/features/session/store';
 import { parseSettings, type UserSettings } from '@/features/settings/settings';
+import { Stepper } from '@/features/settings/stepper';
 import { applyUpdate, checkForUpdate } from '@/features/settings/updates';
+import { useSessionStore } from '@/features/session/store';
 import {
   getNotificationPermission,
   hasExactAlarmPermission,
@@ -27,15 +24,79 @@ import {
 import { strings } from '@/strings';
 import { useScheme, useThemeColors } from '@/theme';
 
-type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
+const MINUTE_STEP = 15;
 
-function RowIcon({ name }: { name: IconName }) {
-  const colors = useThemeColors();
-  return <MaterialCommunityIcons name={name} size={19} color={colors.textMuted} />;
-}
+const SOUNDS = [
+  { value: 'twoBeeps', label: strings.settings.restSoundTwoBeeps },
+  { value: 'soft', label: strings.settings.restSoundSoft },
+] as const satisfies readonly { value: UserSettings['restSound']; label: string }[];
 
 function pad(value: number): string {
   return value.toString().padStart(2, '0');
+}
+
+/** The whole line is the switch: a wide target, and one thing to a screen reader. */
+function SwitchRow({
+  title,
+  hint,
+  checked,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const scheme = useScheme();
+
+  return (
+    <List.Item
+      accessibilityRole="switch"
+      accessibilityState={{ checked }}
+      onPress={() => onChange(!checked)}
+    >
+      <List.Item.Content>
+        <List.Item.Title>{title}</List.Item.Title>
+        <List.Item.Subtitle>{hint}</List.Item.Subtitle>
+      </List.Item.Content>
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <Switch size="sm" checked={checked} theme={scheme} />
+      </View>
+    </List.Item>
+  );
+}
+
+/** A permission already given is settled, so it goes quiet; one missing is a line to tap. */
+function PermissionRow({
+  granted,
+  on,
+  off,
+  ask,
+  onAsk,
+}: {
+  granted: boolean;
+  on: string;
+  off: string;
+  ask: string;
+  onAsk: () => void;
+}) {
+  const colors = useThemeColors();
+
+  return (
+    <List.Item onPress={granted ? undefined : onAsk}>
+      <List.Item.Content>
+        <List.Item.Title style={granted ? { color: colors.textMuted } : undefined}>
+          {granted ? on : off}
+        </List.Item.Title>
+        {granted ? null : <List.Item.Subtitle>{ask}</List.Item.Subtitle>}
+      </List.Item.Content>
+      {granted ? (
+        <MaterialCommunityIcons name="check" size={20} color={colors.textMuted} />
+      ) : (
+        <List.Item.Chevron />
+      )}
+    </List.Item>
+  );
 }
 
 /** The quiet window, set in whole hours: minutes of silence are nobody's decision. */
@@ -49,26 +110,30 @@ function QuietRow({
   onChange: (next: number) => void;
 }) {
   return (
-    <View className="flex-row items-center justify-between gap-4 py-2">
+    <View className="mt-2 flex-row items-center justify-between gap-4">
       <Body className="flex-1">{label}</Body>
+      <Stepper
+        value={`${pad(hour)}:00`}
+        lessLabel={`${label}: ${strings.settings.hourLess}`}
+        moreLabel={`${label}: ${strings.settings.hourMore}`}
+        onLess={() => onChange((hour + 23) % 24)}
+        onMore={() => onChange((hour + 1) % 24)}
+      />
+    </View>
+  );
+}
 
-      <View className="flex-row items-center gap-3">
-        <StepButton
-          icon="minus"
-          box={48}
-          label={`${label}: ${strings.settings.hourLess}`}
-          onPress={() => onChange((hour + 23) % 24)}
-        />
-        <Body className="w-12 text-center" style={{ fontVariant: ['tabular-nums'] }}>
-          {`${pad(hour)}:00`}
-        </Body>
-        <StepButton
-          icon="plus"
-          box={48}
-          label={`${label}: ${strings.settings.hourMore}`}
-          onPress={() => onChange((hour + 1) % 24)}
-        />
-      </View>
+/** What the row does when tapped, or that it is doing it. */
+function RowAction({ name, busy }: { name: 'export' | 'refresh'; busy: boolean }) {
+  const colors = useThemeColors();
+
+  return (
+    <View className="h-5 w-5 items-center justify-center">
+      {busy ? (
+        <ActivityIndicator size="small" color={colors.textMuted} />
+      ) : (
+        <MaterialCommunityIcons name={name} size={20} color={colors.textMuted} />
+      )}
     </View>
   );
 }
@@ -76,7 +141,6 @@ function QuietRow({
 export default function SettingsScreen() {
   const { session, profile, refreshProfile } = useSession();
   const scheme = useScheme();
-  const colors = useThemeColors();
 
   const [settings, setSettings] = useState<UserSettings>(() => parseSettings(profile?.settings));
   const [notifications, setNotifications] = useState(false);
@@ -151,220 +215,166 @@ export default function SettingsScreen() {
     );
   };
 
+  const hour = settings.reminderHour;
+  const minute = settings.reminderMinute;
+
   return (
     <Screen title={strings.settings.title} above={<Back />}>
-      {saveFailed ? <Caption className="text-danger">{strings.settings.saveFailed}</Caption> : null}
+      {saveFailed ? (
+        <Caption accessibilityLiveRegion="polite" className="text-danger">
+          {strings.settings.saveFailed}
+        </Caption>
+      ) : null}
 
       <List theme={scheme}>
         <List.Section>
           <List.Section.Title>{strings.settings.reminder}</List.Section.Title>
           <List.Section.Content>
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="bell-outline" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.settings.reminderOn}</List.Item.Title>
-                <List.Item.Subtitle numberOfLines={2}>
-                  {strings.settings.reminderHint}
-                </List.Item.Subtitle>
-              </List.Item.Content>
-              <Switch
-                size="sm"
-                checked={settings.reminderEnabled}
-                onCheckedChange={(checked) => void change({ reminderEnabled: checked })}
-                theme={scheme}
-                trackColor={colors.accentFill}
+            <SwitchRow
+              title={strings.settings.reminderOn}
+              hint={strings.settings.reminderHint}
+              checked={settings.reminderEnabled}
+              onChange={(checked) => void change({ reminderEnabled: checked })}
+            />
+
+            {settings.reminderEnabled ? (
+              <View className="gap-2.5 px-4 pb-4 pt-3.5">
+                <Body>{strings.settings.reminderTime}</Body>
+                <View className="flex-row items-center gap-2">
+                  <Stepper
+                    size="lg"
+                    value={pad(hour)}
+                    lessLabel={`${strings.settings.reminderTime}: ${strings.settings.hourLess}`}
+                    moreLabel={`${strings.settings.reminderTime}: ${strings.settings.hourMore}`}
+                    onLess={() => void change({ reminderHour: (hour + 23) % 24 })}
+                    onMore={() => void change({ reminderHour: (hour + 1) % 24 })}
+                  />
+                  <Headline importantForAccessibility="no" className="text-text-muted">
+                    :
+                  </Headline>
+                  <Stepper
+                    size="lg"
+                    value={pad(minute)}
+                    lessLabel={`${strings.settings.reminderTime}: ${strings.settings.minuteLess}`}
+                    moreLabel={`${strings.settings.reminderTime}: ${strings.settings.minuteMore}`}
+                    onLess={() => void change({ reminderMinute: (minute + 60 - MINUTE_STEP) % 60 })}
+                    onMore={() => void change({ reminderMinute: (minute + MINUTE_STEP) % 60 })}
+                  />
+                </View>
+              </View>
+            ) : null}
+            {settings.reminderEnabled ? <List.Separator /> : null}
+
+            <View className="px-4 pb-4 pt-3.5">
+              <Body>{strings.settings.quiet}</Body>
+              <Caption>{strings.settings.quietHint}</Caption>
+              <QuietRow
+                label={strings.settings.quietFrom}
+                hour={settings.quietFromHour}
+                onChange={(next) => void change({ quietFromHour: next })}
               />
-            </List.Item>
+              <QuietRow
+                label={strings.settings.quietTo}
+                hour={settings.quietToHour}
+                onChange={(next) => void change({ quietToHour: next })}
+              />
+            </View>
           </List.Section.Content>
         </List.Section>
-      </List>
 
-      {settings.reminderEnabled ? (
-        <View className="gap-3 rounded-lg bg-surface p-4">
-          <Headline>{strings.settings.reminderTime}</Headline>
-          <TimeStepper
-            hour={settings.reminderHour}
-            minute={settings.reminderMinute}
-            label={strings.settings.reminderTime}
-            onChange={(next) =>
-              void change({ reminderHour: next.hour, reminderMinute: next.minute })
-            }
+        <List.Section>
+          <List.Section.Title>{strings.settings.restSound}</List.Section.Title>
+          <Segments
+            options={SOUNDS}
+            selected={settings.restSound}
+            onSelect={(sound) => {
+              void change({ restSound: sound });
+              // A workout already open books its next alarm on the sound just chosen.
+              void useSessionStore.getState().setSound(sound);
+            }}
           />
-        </View>
-      ) : null}
+        </List.Section>
 
-      <View className="gap-1 rounded-lg bg-surface p-4">
-        <BlockHeader title={strings.settings.quiet} hint={strings.settings.quietHint} />
-
-        <QuietRow
-          label={strings.settings.quietFrom}
-          hour={settings.quietFromHour}
-          onChange={(hour) => void change({ quietFromHour: hour })}
-        />
-        <QuietRow
-          label={strings.settings.quietTo}
-          hour={settings.quietToHour}
-          onChange={(hour) => void change({ quietToHour: hour })}
-        />
-      </View>
-
-      <View className="gap-3 rounded-lg bg-surface p-4">
-        <Headline>{strings.settings.restSound}</Headline>
-        <Choice
-          size="chip"
-          label={strings.settings.restSound}
-          options={[
-            { value: 'twoBeeps', label: strings.settings.restSoundTwoBeeps },
-            { value: 'soft', label: strings.settings.restSoundSoft },
-          ]}
-          selected={[settings.restSound]}
-          onToggle={(value) => {
-            const sound = value as UserSettings['restSound'];
-            void change({ restSound: sound });
-            // A workout already open books its next alarm on the sound just chosen.
-            void useSessionStore.getState().setSound(sound);
-          }}
-        />
-      </View>
-
-      <List theme={scheme}>
         <List.Section>
           <List.Section.Title>{strings.settings.rest}</List.Section.Title>
           <List.Section.Content>
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="timer-outline" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.settings.restAuto}</List.Item.Title>
-                <List.Item.Subtitle>{strings.settings.restAutoHint}</List.Item.Subtitle>
-              </List.Item.Content>
-              <Switch
-                size="sm"
-                checked={settings.restAutoStart}
-                onCheckedChange={(checked) => void change({ restAutoStart: checked })}
-                theme={scheme}
-                trackColor={colors.accentFill}
-              />
-            </List.Item>
-            <List.Separator />
-            <List.Item>
-              <List.Item.Icon>
-                <RowIcon name="numeric" />
-              </List.Item.Icon>
-              <List.Item.Content>
-                <List.Item.Title>{strings.settings.showRir}</List.Item.Title>
-                <List.Item.Subtitle numberOfLines={2}>
-                  {strings.settings.showRirHint}
-                </List.Item.Subtitle>
-              </List.Item.Content>
-              <Switch
-                size="sm"
-                checked={settings.showRir}
-                onCheckedChange={(checked) => void change({ showRir: checked })}
-                theme={scheme}
-                trackColor={colors.accentFill}
-              />
-            </List.Item>
+            <SwitchRow
+              title={strings.settings.restAuto}
+              hint={strings.settings.restAutoHint}
+              checked={settings.restAutoStart}
+              onChange={(checked) => void change({ restAutoStart: checked })}
+            />
+            <SwitchRow
+              title={strings.settings.showRir}
+              hint={strings.settings.showRirHint}
+              checked={settings.showRir}
+              onChange={(checked) => void change({ showRir: checked })}
+            />
           </List.Section.Content>
         </List.Section>
 
         <List.Section>
           <List.Section.Title>{strings.settings.permissions}</List.Section.Title>
           <List.Section.Content>
+            <PermissionRow
+              granted={notifications}
+              on={strings.settings.notificationsOn}
+              off={strings.settings.notificationsOff}
+              ask={strings.settings.notificationsAsk}
+              onAsk={async () => setNotifications(await requestNotificationPermission())}
+            />
+            <PermissionRow
+              granted={exact}
+              on={strings.settings.exactOn}
+              off={strings.settings.exactOff}
+              ask={strings.settings.exactAsk}
+              onAsk={async () => setExact(await requestExactAlarmPermission())}
+            />
             <List.Item
-              onPress={
-                notifications
-                  ? undefined
-                  : async () => setNotifications(await requestNotificationPermission())
-              }
+              onPress={() => {
+                if (Platform.OS === 'android') {
+                  void Linking.sendIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS');
+                  return;
+                }
+
+                void Linking.openSettings();
+              }}
             >
-              <List.Item.Icon>
-                <RowIcon name={notifications ? 'bell-check-outline' : 'bell-off-outline'} />
-              </List.Item.Icon>
               <List.Item.Content>
-                <List.Item.Title>
-                  {notifications
-                    ? strings.settings.notificationsOn
-                    : strings.settings.notificationsOff}
-                </List.Item.Title>
-                {notifications ? null : (
-                  <List.Item.Subtitle>{strings.settings.notificationsAsk}</List.Item.Subtitle>
-                )}
+                <List.Item.Title>{strings.settings.batteryOpen}</List.Item.Title>
+                <List.Item.Subtitle>{strings.settings.batteryHint}</List.Item.Subtitle>
               </List.Item.Content>
+              <List.Item.Chevron />
             </List.Item>
-            <List.Separator />
-            <List.Item
-              onPress={
-                exact ? undefined : async () => setExact(await requestExactAlarmPermission())
-              }
-            >
-              <List.Item.Icon>
-                <RowIcon name={exact ? 'alarm-check' : 'alarm-off'} />
-              </List.Item.Icon>
+          </List.Section.Content>
+        </List.Section>
+
+        <List.Section>
+          <List.Section.Title>{strings.settings.data}</List.Section.Title>
+          <List.Section.Content>
+            <List.Item busy={exporting} onPress={exportAll}>
+              <List.Item.Content>
+                <List.Item.Title>{strings.settings.export}</List.Item.Title>
+                <List.Item.Subtitle>
+                  {exported === null
+                    ? strings.settings.exportHint
+                    : strings.settings.exportReading.replace('%s', String(exported))}
+                </List.Item.Subtitle>
+              </List.Item.Content>
+              <RowAction name="export" busy={exporting} />
+            </List.Item>
+            <List.Item busy={checking} onPress={update}>
               <List.Item.Content>
                 <List.Item.Title>
-                  {exact ? strings.settings.exactOn : strings.settings.exactOff}
+                  {checking ? strings.settings.updateChecking : strings.settings.updateCheck}
                 </List.Item.Title>
-                {exact ? null : (
-                  <List.Item.Subtitle>{strings.settings.exactAsk}</List.Item.Subtitle>
-                )}
+                {updateLine ? <List.Item.Subtitle live>{updateLine}</List.Item.Subtitle> : null}
               </List.Item.Content>
+              <RowAction name="refresh" busy={checking} />
             </List.Item>
           </List.Section.Content>
         </List.Section>
       </List>
-
-      <View className="gap-3 rounded-lg bg-surface p-4">
-        <BlockHeader title={strings.settings.battery} hint={strings.settings.batteryHint} />
-
-        <Button
-          label={strings.settings.batteryOpen}
-          variant="secondary"
-          size="md"
-          onPress={() => {
-            if (Platform.OS === 'android') {
-              void Linking.sendIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS');
-              return;
-            }
-
-            void Linking.openSettings();
-          }}
-        />
-      </View>
-
-      <View className="gap-3 rounded-lg bg-surface p-4">
-        <BlockHeader
-          title={strings.settings.data}
-          hint={
-            exported === null
-              ? strings.settings.exportHint
-              : strings.settings.exportReading.replace('%s', String(exported))
-          }
-        />
-
-        <Button
-          label={strings.settings.export}
-          variant="secondary"
-          size="md"
-          onPress={exportAll}
-          loading={exporting}
-        />
-      </View>
-
-      <View className="gap-3 rounded-lg bg-surface p-4">
-        <BlockHeader title={strings.settings.update} hint={updateLine ?? undefined} />
-
-        <Button
-          label={checking ? strings.settings.updateChecking : strings.settings.updateCheck}
-          variant="secondary"
-          size="md"
-          onPress={update}
-          loading={checking}
-        />
-      </View>
     </Screen>
   );
 }

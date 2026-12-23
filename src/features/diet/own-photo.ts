@@ -17,7 +17,8 @@ const OPTIONS: ImagePicker.ImagePickerOptions = {
 
 async function pick(
   source: PhotoSource,
-): Promise<ImagePicker.ImagePickerAsset | 'cancelled' | 'denied'> {
+  many = false,
+): Promise<ImagePicker.ImagePickerAsset[] | 'cancelled' | 'denied'> {
   const permission =
     source === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()
@@ -30,12 +31,20 @@ async function pick(
   const picked =
     source === 'camera'
       ? await ImagePicker.launchCameraAsync(OPTIONS)
-      : await ImagePicker.launchImageLibraryAsync(OPTIONS);
+      : await ImagePicker.launchImageLibraryAsync({ ...OPTIONS, allowsMultipleSelection: many });
 
-  return picked.canceled || !picked.assets[0] ? 'cancelled' : picked.assets[0];
+  return picked.canceled || picked.assets.length === 0 ? 'cancelled' : picked.assets;
 }
 
 const EXTENSION: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp' };
+
+let lastStamp = 0;
+
+/** The instant, moved along when two photos share one, so no name repeats and the order holds. */
+function stamp(): string {
+  lastStamp = Math.max(Date.now(), lastStamp + 1);
+  return lastStamp.toString(36);
+}
 
 /**
  * Sends one photo to my own folder, the only one the storage lets this account write or
@@ -48,7 +57,7 @@ async function send(
   asset: ImagePicker.ImagePickerAsset,
 ): Promise<string | null> {
   const type = asset.mimeType && EXTENSION[asset.mimeType] ? asset.mimeType : 'image/jpeg';
-  const file = `${userId}/${name}-${Date.now().toString(36)}.${EXTENSION[type] ?? 'jpg'}`;
+  const file = `${userId}/${name}-${stamp()}.${EXTENSION[type] ?? 'jpg'}`;
 
   try {
     const bytes = await (await fetch(asset.uri)).arrayBuffer();
@@ -79,13 +88,13 @@ export async function takeDishPhoto(
   mealId: string,
   before: string | null,
 ): Promise<PhotoResult> {
-  const asset = await pick('camera');
+  const assets = await pick('camera');
 
-  if (typeof asset === 'string') {
-    return { status: asset };
+  if (typeof assets === 'string') {
+    return { status: assets };
   }
 
-  const file = await send(userId, `meals/${mealId}`, asset);
+  const file = await send(userId, `meals/${mealId}`, assets[0]);
 
   if (!file) {
     return { status: 'failed' };
@@ -109,10 +118,17 @@ export async function takeDishPhoto(
 }
 
 export type BodyPhoto = { month: string; path: string };
+export type BodyPhotosResult =
+  | { status: 'done'; photos: BodyPhoto[]; failed: number }
+  | { status: 'cancelled' | 'denied' | 'failed' };
 
 const BODY_FILE = /^(\d{4}-\d{2})-[a-z0-9]+\.(?:jpg|png|webp)$/;
 
-async function bodyFiles(userId: string): Promise<{ month: string; name: string }[]> {
+/**
+ * Every photo of my body, the oldest first and, inside a month, in the order they were
+ * sent. The name of the file is the only record of it: the month, then the instant.
+ */
+export async function readBodyPhotos(userId: string): Promise<BodyPhoto[]> {
   const { data, error } = await supabase.storage
     .from(USER_PHOTOS)
     .list(`${userId}/body`, { limit: 1000, sortBy: { column: 'name', order: 'asc' } });
@@ -123,50 +139,48 @@ async function bodyFiles(userId: string): Promise<{ month: string; name: string 
 
   return data.flatMap(({ name }) => {
     const month = name.match(BODY_FILE)?.[1];
-    return month ? [{ month, name }] : [];
+    return month ? [{ month, path: `${USER_PHOTOS}:${userId}/body/${name}` }] : [];
   });
 }
 
-/** One photo a month, the oldest first. The name of the file is the only record of it. */
-export async function readBodyPhotos(userId: string): Promise<BodyPhoto[]> {
-  const byMonth = new Map(
-    (await bodyFiles(userId)).map(({ month, name }) => [
-      month,
-      `${USER_PHOTOS}:${userId}/body/${name}`,
-    ]),
-  );
-
-  return Array.from(byMonth, ([month, path]) => ({ month, path }));
-}
-
-/** The photo of the month. Another one in the same month takes its place. */
-export async function takeBodyPhoto(
+/**
+ * Adds to the photos of the month, one from the camera or as many as were chosen. They go
+ * one after the other, so the names keep the order and a phone never holds them all at once.
+ */
+export async function takeBodyPhotos(
   userId: string,
   month: string,
   source: PhotoSource,
-): Promise<PhotoResult> {
-  const asset = await pick(source);
+  onSending: (index: number, total: number) => void,
+): Promise<BodyPhotosResult> {
+  const assets = await pick(source, true);
 
-  if (typeof asset === 'string') {
-    return { status: asset };
+  if (typeof assets === 'string') {
+    return { status: assets };
   }
 
-  const file = await send(userId, `body/${month}`, asset);
+  const photos: BodyPhoto[] = [];
 
-  if (!file) {
-    return { status: 'failed' };
+  for (const [index, asset] of assets.entries()) {
+    onSending(index + 1, assets.length);
+    const file = await send(userId, `body/${month}`, asset);
+
+    if (file) {
+      photos.push({ month, path: `${USER_PHOTOS}:${file}` });
+    }
   }
 
+  return photos.length === 0
+    ? { status: 'failed' }
+    : { status: 'done', photos, failed: assets.length - photos.length };
+}
+
+/** True once the file is gone. One the storage would not touch comes back as no file. */
+export async function removeBodyPhoto(path: string): Promise<boolean> {
   try {
-    await forget(
-      (await bodyFiles(userId))
-        .filter((other) => other.month === month)
-        .map((other) => `${userId}/body/${other.name}`)
-        .filter((other) => other !== file),
-    );
+    const { data, error } = await supabase.storage.from(USER_PHOTOS).remove([locate(path).file]);
+    return !error && data.length > 0;
   } catch {
-    // The month shows its newest file, so an older one left behind is not seen.
+    return false;
   }
-
-  return { status: 'done', path: `${USER_PHOTOS}:${file}` };
 }

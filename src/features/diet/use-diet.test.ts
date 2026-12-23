@@ -7,7 +7,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/storage', () => {
   const kept = new Map<string, string>();
   return {
-    appStorage: {},
+    appStorage: { getString: (key: string) => kept.get(key) },
     readJson: (_: unknown, key: string, schema: { parse: (value: unknown) => unknown }) =>
       kept.has(key) ? schema.parse(JSON.parse(kept.get(key) as string)) : null,
     writeJson: (_: unknown, key: string, value: unknown) => kept.set(key, JSON.stringify(value)),

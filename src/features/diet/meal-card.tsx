@@ -2,159 +2,140 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { Tick } from '@/components/ui/tick';
-import { Body, Caption, Headline, Muted } from '@/components/ui/typography';
+import { Card } from '@/components/ui/card';
+import { TextAction } from '@/components/ui/text-action';
+import { Body, Headline, Muted } from '@/components/ui/typography';
+import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
 import type { Food, Meal } from './model';
-import { foodsOf, MealPhoto } from './photos';
+import { MealCaptions, MealStrip } from './photos';
+import { itemsText } from './portion';
 import { fill } from './words';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 /** The hour column every line of the day hangs from. */
-export const TIME_WIDTH = 48;
+export const TIME_WIDTH = 54;
 
 export type DayMeal = Meal & { done: boolean };
 
-type Props = {
+const spoken = (meal: Meal) =>
+  `${meal.time}, ${strings.diet.slots[meal.slot]}. ${meal.title}. ${itemsText(meal.items)}`;
+
+/** A meal still ahead: what is in it and the way to its sheet, where it can be marked. */
+export function MealCard({
+  meal,
+  foods,
+  onOpen,
+}: {
   meal: DayMeal;
   foods: readonly Food[];
-  onDone: () => void;
-  onRecipe: () => void;
-  onFood: (foods: readonly Food[]) => void;
-  onPhoto: () => void;
-  /** How sending the photo is going, in words, when there is something to say. */
-  photoNote: string | null;
-};
-
-function TextAction({
-  label,
-  accessibilityLabel = label,
-  icon,
-  onPress,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
-  onPress: () => void;
+  onOpen: () => void;
 }) {
   const colors = useThemeColors();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      className="min-h-11 flex-row items-center gap-2 active:opacity-60"
-    >
-      {icon ? <MaterialCommunityIcons name={icon} size={19} color={colors.textMuted} /> : null}
-      <Body className="font-medium">{label}</Body>
-    </Pressable>
+    <Card onPress={onOpen} accessibilityLabel={spoken(meal)}>
+      <View className="gap-3">
+        <View className="flex-row">
+          <Muted style={[{ width: TIME_WIDTH }, TABULAR]}>{meal.time}</Muted>
+          <View className="flex-1">
+            <Body className="font-medium">{strings.diet.slots[meal.slot]}</Body>
+            <Body>{meal.title}</Body>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+        </View>
+        <MealStrip meal={meal} foods={foods} height={72} />
+      </View>
+    </Card>
   );
 }
 
-/** A meal of the day that is not the one coming up: small, whole, and one tap to mark. */
-export function MealCard({ meal, foods, onDone, onRecipe, onFood, onPhoto, photoNote }: Props) {
-  const colors = useThemeColors();
-  const eaten = foodsOf(
-    foods,
-    meal.items.flatMap((item) => item.foods),
-  );
+type NextProps = {
+  meal: DayMeal;
+  foods: readonly Food[];
+  onDone: () => void;
+  onOpen: () => void;
+  onFood: (foods: readonly Food[]) => void;
+};
 
+/** The meal coming up: the only card of the day with the ember, and one tap to mark. */
+export function NextMealCard({ meal, foods, onDone, onOpen, onFood }: NextProps) {
   return (
-    <View className="rounded-lg bg-surface pb-1.5 pl-4 pr-1 pt-2">
-      <View className="flex-row items-center">
-        <Muted style={[{ width: TIME_WIDTH }, TABULAR]}>{meal.time}</Muted>
-        <Body className="flex-1 font-semibold">{meal.title}</Body>
-        <Tick checked={meal.done} label={fill(strings.diet.done, meal.title)} onPress={onDone} />
+    <View className="rounded-lg bg-surface p-4">
+      <View className="flex-row pb-3.5">
+        <Body
+          className="font-semibold"
+          style={[{ width: TIME_WIDTH }, TABULAR, { lineHeight: 24 }]}
+        >
+          {meal.time}
+        </Body>
+        <View className="flex-1">
+          <Headline>{strings.diet.slots[meal.slot]}</Headline>
+          <Body>{meal.title}</Body>
+        </View>
       </View>
 
-      <View style={{ marginLeft: TIME_WIDTH }} className="gap-2.5 pr-3 pt-1.5">
-        <View style={{ opacity: meal.done ? 0.55 : 1 }}>
-          <MealPhoto meal={meal} foods={eaten} height={60} rounded onFood={onFood} />
-        </View>
-        <Caption className="text-text">{meal.items.map((item) => item.text).join(', ')}</Caption>
-        <Caption>{meal.why}</Caption>
-        <View className="flex-row items-center justify-between">
-          <TextAction label={strings.diet.seeRecipe} onPress={onRecipe} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={strings.diet.takeDishPhoto}
-            onPress={onPhoto}
-            className="-mr-3 h-11 w-11 items-center justify-center active:opacity-60"
-          >
-            <MaterialCommunityIcons name="camera-outline" size={21} color={colors.textMuted} />
-          </Pressable>
-        </View>
-        {photoNote ? <Caption>{photoNote}</Caption> : null}
+      <MealStrip meal={meal} foods={foods} height={128} onFood={onFood} />
+      <MealCaptions meal={meal} />
+
+      <View className="flex-row items-center justify-between gap-4 pt-3.5">
+        <TextAction label={strings.diet.seeRecipe} onPress={onOpen} />
+        <Button
+          label={strings.diet.markDone}
+          size="md"
+          fullWidth={false}
+          onPress={() => {
+            haptics.mark(true);
+            onDone();
+          }}
+        />
       </View>
     </View>
   );
 }
 
-/** The meal coming up: the only large card of the day, and the only one with the ember. */
-export function NextMealCard({ meal, foods, onDone, onRecipe, onFood, onPhoto, photoNote }: Props) {
+type EatenProps = {
+  meal: DayMeal;
+  /** Just marked: the way back is right here instead of inside the sheet. */
+  fresh: boolean;
+  onUndo: () => void;
+  onOpen: () => void;
+};
+
+/** A meal already eaten: one line, out of the way of what is still ahead. */
+export function EatenRow({ meal, fresh, onUndo, onOpen }: EatenProps) {
   const colors = useThemeColors();
-  const eaten = foodsOf(
-    foods,
-    meal.items.flatMap((item) => item.foods),
-  );
+  const slot = strings.diet.slots[meal.slot];
 
   return (
-    <View className="overflow-hidden rounded-lg bg-surface">
-      <MealPhoto meal={meal} foods={eaten} height={176} onFood={onFood} />
-
-      <View className="gap-4 p-4">
-        <View className="gap-0.5">
-          <Headline>{meal.title}</Headline>
-          <Caption style={TABULAR}>
-            {fill(strings.diet.at, strings.diet.slots[meal.slot], meal.time)}
-          </Caption>
+    <View className="flex-row items-center px-4">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={fill(strings.diet.eaten, slot, meal.title)}
+        onPress={onOpen}
+        className="min-h-[44px] flex-1 flex-row items-center active:opacity-60"
+      >
+        <Muted style={[{ width: TIME_WIDTH }, TABULAR]}>{meal.time}</Muted>
+        <View className="flex-1 flex-row items-center gap-1.5">
+          <Muted className="shrink" numberOfLines={1}>
+            {fresh ? slot : `${slot}, ${meal.title.charAt(0).toLowerCase()}${meal.title.slice(1)}`}
+          </Muted>
+          <MaterialCommunityIcons name="check" size={16} color={colors.textMuted} />
         </View>
-
-        <View>
-          {meal.items.map((item, index) => {
-            const details = foodsOf(foods, item.foods);
-
-            return (
-              <Pressable
-                key={item.text}
-                accessibilityRole="button"
-                accessibilityLabel={fill(strings.diet.openFood, item.text)}
-                disabled={details.length === 0}
-                onPress={() => onFood(details)}
-                className={`min-h-11 flex-row items-center gap-3 active:opacity-60 ${
-                  index > 0 ? 'border-t border-border' : ''
-                }`}
-              >
-                <Body className="flex-1">{item.text}</Body>
-                {details.length > 0 ? (
-                  <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Muted>{meal.why}</Muted>
-
-        <View className="gap-2">
-          <Button label={strings.diet.markDone} icon="checkbox-blank-outline" onPress={onDone} />
-          <View className="flex-row justify-between">
-            <TextAction label={strings.diet.seeRecipe} onPress={onRecipe} />
-            <TextAction label={strings.diet.cooked} icon="scale" onPress={onRecipe} />
-            <TextAction
-              label={strings.diet.photoShort}
-              accessibilityLabel={strings.diet.takeDishPhoto}
-              icon="camera-outline"
-              onPress={onPhoto}
-            />
-          </View>
-          {photoNote ? <Caption>{photoNote}</Caption> : null}
-        </View>
-      </View>
+      </Pressable>
+      {fresh ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={fill(strings.diet.undoMeal, slot)}
+          onPress={onUndo}
+          className="-mr-2 min-h-[44px] justify-center px-2 active:opacity-60"
+        >
+          <Body className="font-semibold">{strings.diet.undo}</Body>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

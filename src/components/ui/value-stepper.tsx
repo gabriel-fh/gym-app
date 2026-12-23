@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { writeDecimal } from '@/lib/decimal';
+import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { minTouchTarget, typeScale } from '@/theme/tokens';
+import { fontFamily, typeScale } from '@/theme/tokens';
 
 import { StepButton } from './step-button';
 
@@ -16,12 +17,8 @@ type Props = {
   /** Printed after the number, at the small size: "reps", "s", "kg". */
   unit?: string;
   label: string;
-  /**
-   * `display` is the count a screen is built around. `inline` is a value set in the
-   * hand, a tap after the set: it has no business competing with the rest clock, which
-   * is the one thing on the session that is read from the floor.
-   */
-  size?: 'display' | 'inline';
+  /** What the number is about, over it and between the two buttons. */
+  caption?: ReactNode;
   /**
    * Lets the number be typed. Off by default: the session's counts are set in the hand,
    * a tap after the set. A load is a number you already know, and stepping to 32 kg one
@@ -31,6 +28,15 @@ type Props = {
   /** Decimals, for the kilos that come in halves. */
   decimals?: boolean;
 };
+
+/**
+ * A value set in the hand, a tap after the set: large, and still a step under the rest
+ * clock, which is the one thing on the session that is read from the floor.
+ */
+const NUMERAL = { fontSize: 48, lineHeight: 50, letterSpacing: -1.4 } as const;
+
+/** Wide and tall enough for a thumb that is chalked or still shaking. */
+const STEP = { box: 72, height: 64 } as const;
 
 /** Reads what was typed, in either separator, and keeps it inside the bounds. */
 function read(text: string, min: number, max: number, decimals: boolean): number | null {
@@ -55,7 +61,7 @@ function read(text: string, min: number, max: number, decimals: boolean): number
 /**
  * The one number a set is logged with, set without the keyboard. The brief's rule for
  * the session screen is zero typing: the value opens on what the phase asked for and
- * the two targets beside it are 56 dp, for hands that are chalked or still shaking.
+ * the two targets beside it are 72 by 64, for hands that are chalked or still shaking.
  */
 export function ValueStepper({
   value,
@@ -65,14 +71,11 @@ export function ValueStepper({
   step = 1,
   unit,
   label,
-  size = 'display',
+  caption,
   typeable = false,
   decimals = false,
 }: Props) {
   const colors = useThemeColors();
-  const big = size === 'display';
-  const box = big ? minTouchTarget : 48;
-  const numeral = big ? typeScale.display : { size: 40, lineHeight: 42, tracking: -1.4 };
   // Null while the number is not being typed, so stepping it still shows through.
   const [typed, setTyped] = useState<string | null>(null);
 
@@ -91,63 +94,59 @@ export function ValueStepper({
     <View accessibilityLabel={label} className="flex-row items-center justify-between gap-4">
       <StepButton
         icon="minus"
-        box={box}
-        label={`Diminuir ${label}`}
+        {...STEP}
+        label={strings.session.less.replace('%s', label)}
         disabled={value <= min}
         onPress={() => onChange(Math.max(min, value - step))}
       />
 
-      <View className="flex-1 flex-row items-baseline justify-center gap-2">
-        {typeable ? (
-          <TextInput
-            accessibilityLabel={label}
-            value={typed ?? writeDecimal(value)}
-            onChangeText={setTyped}
-            onBlur={commit}
-            onSubmitEditing={commit}
-            keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
-            returnKeyType="done"
-            selectTextOnFocus
-            maxLength={6}
-            style={{
-              fontSize: numeral.size,
-              lineHeight: numeral.lineHeight,
-              letterSpacing: numeral.tracking,
-              fontVariant: ['tabular-nums'],
-              color: colors.text,
-              minWidth: 72,
-              textAlign: 'center',
-              padding: 0,
-            }}
-            className="font-bold"
-          />
-        ) : (
-          <Text
-            style={{
-              fontSize: numeral.size,
-              lineHeight: numeral.lineHeight,
-              letterSpacing: numeral.tracking,
-              fontVariant: ['tabular-nums'],
-            }}
-            className="font-bold text-text"
-          >
-            {writeDecimal(value)}
-          </Text>
-        )}
-        {unit ? (
-          <Text
-            style={{ fontSize: big ? typeScale.headline.size : typeScale.body.size }}
-            className="font-medium text-text-muted"
-          >
-            {unit}
-          </Text>
-        ) : null}
+      <View className="min-w-0 flex-1 items-center">
+        {caption}
+        <View className="flex-row items-baseline justify-center gap-1.5">
+          {typeable ? (
+            <TextInput
+              accessibilityLabel={label}
+              value={typed ?? writeDecimal(value)}
+              onChangeText={setTyped}
+              onBlur={commit}
+              onSubmitEditing={commit}
+              keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+              returnKeyType="done"
+              selectTextOnFocus
+              maxLength={6}
+              style={{
+                ...NUMERAL,
+                fontFamily: fontFamily.bold,
+                fontVariant: ['tabular-nums'],
+                color: colors.text,
+                minWidth: 72,
+                textAlign: 'center',
+                padding: 0,
+              }}
+            />
+          ) : (
+            <Text
+              style={{
+                ...NUMERAL,
+                fontVariant: ['tabular-nums'],
+              }}
+              className="font-bold text-text"
+            >
+              {writeDecimal(value)}
+            </Text>
+          )}
+          {unit ? (
+            <Text style={{ fontSize: typeScale.body.size }} className="font-medium text-text-muted">
+              {unit}
+            </Text>
+          ) : null}
+        </View>
       </View>
 
       <StepButton
         icon="plus"
-        box={box}
-        label={`Aumentar ${label}`}
+        {...STEP}
+        label={strings.session.more.replace('%s', label)}
         disabled={value >= max}
         onPress={() => onChange(Math.min(max, value + step))}
       />

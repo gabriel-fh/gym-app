@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
+import { Body } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
@@ -32,12 +33,12 @@ export function PasswordRules({ value }: { value: string }) {
               size={16}
               color={met ? colors.success : colors.textMuted}
             />
-            <Text
-              accessibilityLabel={`${rule.label}${met ? ', pronto' : ''}`}
-              className={`font-sans ${met ? 'text-text' : 'text-text-muted'}`}
+            <Body
+              accessibilityLabel={met ? strings.auth.ruleMet.replace('%s', rule.label) : rule.label}
+              className={`flex-1 ${met ? 'text-text' : 'text-text-muted'}`}
             >
               {rule.label}
-            </Text>
+            </Body>
           </View>
         );
       })}

@@ -283,19 +283,33 @@ describe('standingOf', () => {
 describe('phaseDaysOf', () => {
   const phase = { startsOn: '2026-12-07', endsOn: '2026-12-27', weeks: 3 };
 
-  it('carries the letter of a day trained, empties a day that passed and leaves the rest open', () => {
+  it('carries the letter of a day trained or asked for, and empties the days off', () => {
     const days = phaseDaysOf({
       phase,
       today: '2026-12-09',
-      codeOn: (date) => (date === '2026-12-07' ? 'A' : 'B'),
+      codeOn: () => 'A',
+      askedOn: (date) => (date === '2026-12-13' ? null : 'B'),
       doneDates: new Set(['2026-12-07']),
     });
 
     expect(days).toHaveLength(7);
-    expect(days[0]).toEqual({ date: '2026-12-07', code: 'A', state: 'done', today: false });
-    expect(days[1]).toEqual({ date: '2026-12-08', code: null, state: 'rest', today: false });
-    expect(days[2]).toEqual({ date: '2026-12-09', code: null, state: 'ahead', today: true });
-    expect(days[6]).toEqual({ date: '2026-12-13', code: null, state: 'ahead', today: false });
+    expect(days[0]).toEqual({ date: '2026-12-07', code: 'A', state: 'done', done: true });
+    expect(days[1]).toEqual({ date: '2026-12-08', code: null, state: 'rest', done: false });
+    expect(days[2]).toEqual({ date: '2026-12-09', code: 'B', state: 'today', done: false });
+    expect(days[3]).toEqual({ date: '2026-12-10', code: 'B', state: 'planned', done: false });
+    expect(days[6]).toEqual({ date: '2026-12-13', code: null, state: 'rest', done: false });
+  });
+
+  it('keeps today as today once it is trained, with the letter that was marked', () => {
+    const days = phaseDaysOf({
+      phase,
+      today: '2026-12-09',
+      codeOn: () => 'C',
+      askedOn: () => 'B',
+      doneDates: new Set(['2026-12-09']),
+    });
+
+    expect(days[2]).toEqual({ date: '2026-12-09', code: 'C', state: 'today', done: true });
   });
 
   it('never runs past the end of the phase', () => {
@@ -303,6 +317,7 @@ describe('phaseDaysOf', () => {
       phase,
       today: '2026-12-26',
       codeOn: () => null,
+      askedOn: () => null,
       doneDates: new Set(),
     });
 

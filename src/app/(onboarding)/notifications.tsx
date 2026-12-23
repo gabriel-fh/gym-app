@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { Steps } from '@/components/ui/steps';
-import { Caption, Muted } from '@/components/ui/typography';
+import { TextAction } from '@/components/ui/text-action';
+import { Body, Muted } from '@/components/ui/typography';
 import { useOnboardingDraft } from '@/features/onboarding/store';
 import { hasExactAlarmPermission, requestNotificationPermission } from '@/lib/notifications';
 import { strings } from '@/strings';
@@ -40,35 +41,37 @@ export default function NotificationsScreen() {
       title={strings.onboarding.notificationTitle}
       headerRight={<Steps current={5} total={6} />}
       footer={
-        <>
-          <Button
-            label={strings.onboarding.notificationAsk}
-            icon="bell-ring-outline"
-            onPress={ask}
-            loading={asking}
-            disabled={denied}
-          />
-          <Button
-            label={denied ? strings.common.continue : strings.common.skip}
-            variant="ghost"
-            size="md"
-            onPress={() => router.push('/test-alarm')}
-          />
-        </>
+        denied ? (
+          <Button label={strings.common.continue} onPress={() => router.push('/test-alarm')} />
+        ) : (
+          <View className="flex-row items-center justify-between gap-4">
+            <TextAction
+              label={strings.common.skip}
+              tone="muted"
+              onPress={() => router.push('/test-alarm')}
+            />
+            <Button
+              label={strings.onboarding.notificationAsk}
+              fullWidth={false}
+              onPress={ask}
+              loading={asking}
+            />
+          </View>
+        )
       }
     >
       <View className="gap-6">
         <Muted>{strings.onboarding.notificationBody}</Muted>
 
         {denied ? (
-          <View accessibilityLiveRegion="polite" className="rounded-sm bg-surface-muted p-4">
-            <Caption>{strings.onboarding.notificationDenied}</Caption>
+          <View accessibilityLiveRegion="polite" className="rounded-md bg-surface p-4">
+            <Body>{strings.onboarding.notificationDenied}</Body>
           </View>
         ) : null}
 
         {exactAlarmMissing ? (
-          <View accessibilityLiveRegion="polite" className="rounded-sm bg-surface-muted p-4">
-            <Caption>{strings.notifications.exactAlarmMissing}</Caption>
+          <View accessibilityLiveRegion="polite" className="rounded-md bg-surface p-4">
+            <Body>{strings.notifications.exactAlarmMissing}</Body>
           </View>
         ) : null}
       </View>

@@ -15,12 +15,16 @@ export function useNotes(programId: string | null | undefined) {
     queryKey: ['phase-notes', programId],
     enabled: Boolean(programId),
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('phase_notes')
         .select('id, local_date, text')
         .eq('program_id', programId as string)
         .order('local_date', { ascending: false })
         .order('created_at', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
 
       return (data ?? []).map((row) => ({ id: row.id, date: row.local_date, text: row.text }));
     },
