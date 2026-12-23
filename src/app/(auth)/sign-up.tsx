@@ -8,6 +8,7 @@ import { BrandLockup } from '@/components/brand/lockup';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Screen } from '@/components/ui/screen';
+import { TextAction } from '@/components/ui/text-action';
 import { TextField } from '@/components/ui/text-field';
 import { signUpSchema, type SignUpValues } from '@/features/auth/credentials';
 import { authErrorMessage } from '@/features/auth/errors';
@@ -51,7 +52,7 @@ export default function SignUpScreen() {
       subtitle={strings.auth.signUpSubtitle}
       above={<BrandLockup name={strings.app.name} />}
     >
-      <View className="gap-5">
+      <View className="gap-[18px]">
         <Controller
           control={form.control}
           name="email"
@@ -63,7 +64,7 @@ export default function SignUpScreen() {
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={fieldState.error?.message}
-              placeholder="voce@email.com"
+              placeholder={strings.auth.emailPlaceholder}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -99,18 +100,14 @@ export default function SignUpScreen() {
 
       <FormError message={failure} />
 
-      <View className="gap-2">
+      <View className="flex-row items-center justify-between gap-4">
+        <TextAction label={strings.auth.hasAccount} onPress={() => router.back()} />
         <Button
           label={strings.auth.signUp}
+          fullWidth={false}
           onPress={submit}
           loading={form.formState.isSubmitting}
           testID="sign-up-submit"
-        />
-        <Button
-          label={strings.auth.hasAccount}
-          variant="ghost"
-          size="md"
-          onPress={() => router.back()}
         />
       </View>
     </Screen>

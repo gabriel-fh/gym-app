@@ -10,6 +10,7 @@ import { View } from 'react-native';
 
 import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { TextAction } from '@/components/ui/text-action';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
@@ -88,11 +89,13 @@ function EditForm({ item, onSave, onReopen, onRetry, onClose }: Props & { item: 
       {item.notice === 'reopenConflict' ? <Body>{strings.bugs.reopenConflict}</Body> : null}
 
       {item.sync === 'temporary' || item.sync === 'rejected' ? (
-        <View className="gap-2 rounded-md bg-surface-muted p-4">
+        <View className="gap-1">
           <Body>
             {item.sync === 'rejected' ? strings.bugs.syncRejected : strings.bugs.syncTemporary}
           </Body>
-          <Button label={strings.bugs.retry} variant="secondary" icon="refresh" onPress={onRetry} />
+          <View className="flex-row">
+            <TextAction label={strings.bugs.retry} onPress={onRetry} />
+          </View>
         </View>
       ) : null}
 
@@ -114,8 +117,8 @@ function EditForm({ item, onSave, onReopen, onRetry, onClose }: Props & { item: 
           multiline
           style={{
             minHeight: 112,
-            padding: 14,
-            borderRadius: radius.sm,
+            padding: 16,
+            borderRadius: radius.md,
             backgroundColor: colors.surfaceMuted,
             color: colors.text,
             fontFamily: fontFamily.regular,
@@ -134,21 +137,21 @@ function EditForm({ item, onSave, onReopen, onRetry, onClose }: Props & { item: 
           <Button
             label={strings.bugs.reopen}
             variant="secondary"
-            icon="restore"
+            size="md"
+            fullWidth={false}
             onPress={onReopen}
           />
         </View>
       ) : null}
 
-      <View className="flex-row items-center gap-3">
-        <Button label={strings.common.close} variant="ghost" fullWidth={false} onPress={onClose} />
-        <View className="flex-1">
-          <Button
-            label={strings.bugs.save}
-            disabled={!changed || !isValidBugText(text)}
-            onPress={() => onSave(text)}
-          />
-        </View>
+      <View className="flex-row items-center justify-between gap-4">
+        <TextAction label={strings.common.close} tone="muted" onPress={onClose} />
+        <Button
+          label={strings.bugs.save}
+          fullWidth={false}
+          disabled={!changed || !isValidBugText(text)}
+          onPress={() => onSave(text)}
+        />
       </View>
     </View>
   );

@@ -9,14 +9,16 @@ import { Back } from '@/components/ui/back';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Label } from '@/components/ui/typography';
+import { Body, Caption, Label, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import type { BugItem, BugSync } from '@/features/bugs/compose';
+import { BugsSkeleton } from '@/features/bugs/bugs-skeleton';
 import { BugEditSheet } from '@/features/bugs/edit-sheet';
 import type { BugStatus } from '@/features/bugs/model';
 import { screenName } from '@/features/bugs/screen-name';
 import { editBug, reopenBug, retryNote, useBugReports } from '@/features/bugs/use-bug-reports';
 import { useNoteBug } from '@/features/bugs/use-note-bug';
+import { isWaiting } from '@/lib/is-waiting';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
@@ -87,25 +89,34 @@ export default function BugsScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = items.find((item) => item.id === openId) ?? null;
 
-  const offline = query.isError && items.length > 0;
+  // Paused is the network missing, which is neither loading nor an answer.
+  const paused = query.fetchStatus === 'paused';
+  const offline = items.length > 0 && (query.isError || paused);
+  const waiting = items.length === 0 && isWaiting(query);
+  const unread = items.length === 0 && (query.isError || (query.isPending && paused));
 
   return (
     <Screen title={strings.bugs.list} above={<Back />}>
       <Button
         label={strings.bugs.note}
-        icon="bug-outline"
         variant="secondary"
+        size="md"
+        fullWidth={false}
         onPress={() => noteBug?.()}
       />
 
       {offline ? <Caption>{strings.bugs.offline}</Caption> : null}
 
-      {items.length === 0 && query.isError ? (
+      {waiting ? <BugsSkeleton /> : null}
+
+      {unread ? (
         <View className="gap-3">
-          <Caption>{strings.bugs.loadError}</Caption>
+          <Muted>{paused ? strings.common.offline : strings.bugs.loadError}</Muted>
           <Button
             label={strings.bugs.retry}
             variant="secondary"
+            size="md"
+            fullWidth={false}
             onPress={() => void query.refetch()}
           />
         </View>
@@ -115,23 +126,27 @@ export default function BugsScreen() {
         <EmptyState title={strings.bugs.empty} body={strings.bugs.emptyBody} />
       ) : null}
 
-      <View className="gap-3">
-        {items.map((item) => (
-          <Row
-            key={item.id}
-            item={item}
-            onPress={() => {
-              setOpenId(item.id);
-              sheet.current?.present();
-            }}
-          />
-        ))}
-      </View>
+      {items.length > 0 ? (
+        <View className="gap-3">
+          {items.map((item) => (
+            <Row
+              key={item.id}
+              item={item}
+              onPress={() => {
+                setOpenId(item.id);
+                sheet.current?.present();
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {query.hasNextPage ? (
         <Button
           label={strings.bugs.more}
-          variant="ghost"
+          variant="secondary"
+          size="md"
+          fullWidth={false}
           loading={query.isFetchingNextPage}
           onPress={() => void query.fetchNextPage()}
         />

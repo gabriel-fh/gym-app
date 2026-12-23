@@ -3,12 +3,14 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Screen } from '@/components/ui/screen';
+import { TextAction } from '@/components/ui/text-action';
 import { TextField } from '@/components/ui/text-field';
+import { Body } from '@/components/ui/typography';
 import { forgotPasswordSchema, type ForgotPasswordValues } from '@/features/auth/credentials';
 import { authErrorMessage } from '@/features/auth/errors';
 import { recoveryRedirectUrl } from '@/features/auth/exchange';
@@ -43,26 +45,7 @@ export default function ForgotPasswordScreen() {
   });
 
   return (
-    <Screen
-      title={strings.auth.forgotTitle}
-      subtitle={strings.auth.forgotSubtitle}
-      footer={
-        <>
-          <Button
-            label={strings.auth.sendResetLink}
-            onPress={submit}
-            loading={form.formState.isSubmitting}
-            disabled={sent}
-          />
-          <Button
-            label={strings.common.back}
-            variant="ghost"
-            size="md"
-            onPress={() => router.back()}
-          />
-        </>
-      }
-    >
+    <Screen title={strings.auth.forgotTitle} subtitle={strings.auth.forgotSubtitle}>
       <Controller
         control={form.control}
         name="email"
@@ -70,6 +53,7 @@ export default function ForgotPasswordScreen() {
           <TextField
             label={strings.auth.email}
             icon="email-outline"
+            placeholder={strings.auth.emailPlaceholder}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
@@ -87,14 +71,26 @@ export default function ForgotPasswordScreen() {
       {sent ? (
         <View
           accessibilityLiveRegion="polite"
-          className="flex-row items-center gap-3 rounded-sm bg-surface-muted p-4"
+          className="flex-row items-start gap-3 rounded-md bg-surface p-4"
         >
           <MaterialCommunityIcons name="check" size={20} color={colors.success} />
-          <Text className="flex-1 font-medium text-text">{strings.auth.resetSent}</Text>
+          <Body className="flex-1 font-medium">{strings.auth.resetSent}</Body>
         </View>
       ) : null}
 
       <FormError message={failure} />
+
+      <View className="flex-row items-center justify-between gap-4">
+        <TextAction label={strings.common.back} onPress={() => router.back()} />
+        {sent ? null : (
+          <Button
+            label={strings.auth.sendResetLink}
+            fullWidth={false}
+            onPress={submit}
+            loading={form.formState.isSubmitting}
+          />
+        )}
+      </View>
     </Screen>
   );
 }
