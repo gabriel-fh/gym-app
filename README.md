@@ -1,8 +1,8 @@
 # Gym App
 
 App Android pessoal de calistenia: conduz o treino do dia série por série, cronometra o
-descanso com alarme que toca de tela bloqueada, registra tudo offline, mostra o progresso da
-fase e tem um coach de IA que lê o registro de verdade.
+descanso com alarme que toca de tela bloqueada, registra tudo offline, cuida da dieta, mostra o
+progresso da fase e tem um coach de IA que lê o registro de verdade.
 
 Requisitos e decisões: [docs/spec.md](docs/spec.md). Plano por etapas:
 [docs/plano.md](docs/plano.md).
@@ -34,6 +34,7 @@ desenvolvimento.
 | `npm run db:types`        | regera `src/types/database.ts` a partir do banco                                              |
 | `npm run db:test:coach`   | testa corridas das conversas do coach num Postgres descartável (precisa de Docker)            |
 | `npm run db:seed`         | importa a Fase 1 para uma conta: `npm run db:seed -- <e-mail>`                                |
+| `npm run db:seed:diet`    | importa o cardápio para uma fase: `npm run db:seed:diet -- <id da fase>`                      |
 | `npm run db:media:build`  | gera animações e imagens de fontes abertas (`supabase/media`) e sobe ao Storage               |
 | `npm run db:media:prune`  | apaga do Storage arquivos que o catálogo deixou de usar há mais de 30 dias                    |
 | `npm run db:media:unlock` | libera a trava deixada por uma publicação ou poda que morreu (confira antes que nenhuma roda) |
@@ -41,15 +42,25 @@ desenvolvimento.
 
 ## O que tem dentro
 
-| Tela       | O que faz                                                               |
-| ---------- | ----------------------------------------------------------------------- |
-| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme    |
-| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações    |
-| Dieta      | refeições do dia, semana, compras, receitas, lembretes e dia difícil    |
-| Progresso  | Corpo e força (treino e foto do mês), Energia e disposição (hábitos e nota) |
-| Coach      | conversa com streaming que lê o treino, com teto diário                 |
-| Perfil     | conta, aparência, alarme e a tela de configurações completa             |
-| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório  |
+| Tela       | O que faz                                                                      |
+| ---------- | ------------------------------------------------------------------------------ |
+| Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme           |
+| Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações           |
+| Dieta      | refeições do dia, semana, compras, receitas, lembretes e dia difícil           |
+| Progresso  | Corpo e força (treino e galeria do mês), Energia e disposição (hábitos e nota) |
+| Coach      | conversa com streaming que lê o treino, com teto diário                        |
+| Perfil     | conta, troca de senha, aparência, alarme, bugs do app e as configurações       |
+| Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório         |
+
+## Fotos enviadas
+
+As fotos do mês e a do prato vão para o bucket privado `user-photos`, uma pasta por conta. Antes
+de subir, o app redesenha a foto em JPEG com até 1920 pixels no lado maior; as do mês sobem até
+três ao mesmo tempo. A galeria do mês abre fechada, para nenhuma foto do corpo aparecer sem ser
+pedida.
+
+JPEG, PNG, WebP e HEIC funcionam. AVIF depende do aparelho: quando ele não abre a foto, o app a
+recusa em vez de enviar uma imagem em branco.
 
 ## Edge Functions
 
@@ -139,8 +150,22 @@ eas build --profile development --platform android
 eas build --profile production --platform android
 ```
 
+O update publica o que está na pasta, então saia da `main` já com push. Se ele depende de migration
+ou de Edge Function nova, as duas vão antes.
+
 ```sh
-eas update --branch production --environment production --message "descricao curta"
+eas update --branch production --environment production --platform android --message "descricao curta"
+```
+
+Com pouca memória livre, o compilador do Hermes para com `LLVM ERROR: out of memory` e nada é
+publicado. Aí o caminho é gerar com um processo só e publicar o que foi gerado:
+
+```sh
+npx eas-cli@latest env:exec production "npx expo export --platform android --output-dir dist --max-workers 1 --dump-assetmap --source-maps --clear"
+```
+
+```sh
+npx eas-cli@latest update --branch production --environment production --platform android --skip-bundler --input-dir dist --message "descricao curta"
 ```
 
 O canal do APK local vem do `requestHeaders` em `app.config.ts`, porque build fora do EAS não
@@ -177,9 +202,10 @@ npx eas-cli env:list --environment production
 ## Segredos
 
 O bundle e os updates podem ser baixados por qualquer pessoa. No app entram apenas a URL e a
-chave pública do Supabase, por `EXPO_PUBLIC_*`. A service role e a chave da Claude API ficam
-só em secrets de Edge Function. `gitleaks` roda no CI e no hook de pre-commit; o hook é ligado
-por `npm install`, que aponta `core.hooksPath` para `.githooks`.
+chave pública do Supabase, por `EXPO_PUBLIC_*`. As chaves da Cloudflare, da Groq e da Azure ficam
+só em secrets de Edge Function, e a service role nunca fica em arquivo. `gitleaks` roda no CI e
+no hook de pre-commit; o hook é ligado por `npm install`, que aponta `core.hooksPath` para
+`.githooks`.
 
 ## Banco
 
@@ -198,8 +224,15 @@ outra e apaga as duas no fim. Ele precisa da service role, que nunca fica em arq
 script a busca na CLI do Supabase, que tem o próprio login (`npx supabase login`). Para rodar
 com uma chave explícita, exporte `SUPABASE_SERVICE_ROLE_KEY` na sessão do shell.
 
+## Branches e commits
+
+Uma branch por assunto, com o tipo do Conventional Commits e um nome que diga o que ela faz:
+`feat/dieta`, `fix/fila-offline`, `refactor/historico`. Número, `etapa` e `fase` não entram no nome.
+Ao terminar, a branch vai para a `main` e é apagada. As mensagens são curtas e em pt-BR.
+
 ## Pendências conhecidas
 
+- O aviso de foto recusada pelo formato ainda fala em conexão.
 - Assinatura de update desligada: o EAS cobra plano Production para isso.
 - APK de produção e update de ponta a ponta foram provados no emulador, não no aparelho.
 - Proteção contra senha vazada desligada no painel do Supabase, em Authentication.
