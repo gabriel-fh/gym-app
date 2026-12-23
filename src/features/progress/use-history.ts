@@ -5,7 +5,7 @@ import { addDays, localDateToday } from '@/lib/local-date';
 import { queryClient } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
 import { writesSince } from '@/lib/sync-queue';
-import { useWrites } from '@/lib/use-writes';
+import { useScheduleWrites } from '@/lib/use-writes';
 
 import {
   historyLineRow,
@@ -62,7 +62,7 @@ export function prefetchHistory(userId: string): void {
 
 /** What came of a movement each time, a workout finished without signal included. */
 export function useMovementHistory(userId: string | undefined, exerciseId: string | undefined) {
-  const writes = useWrites();
+  const writes = useScheduleWrites();
   const { data } = useQuery({
     queryKey: historyKey(userId),
     enabled: Boolean(userId),

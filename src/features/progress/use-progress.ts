@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { type SkipDecision } from '@/features/phase/skip';
 import { tallyOf } from '@/features/phase/tally';
@@ -7,7 +8,7 @@ import { daysBetween, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { writesSince, type SyncOperation } from '@/lib/sync-queue';
 import { useLocalDate } from '@/lib/use-local-date';
-import { useWrites } from '@/lib/use-writes';
+import { useScheduleWrites } from '@/lib/use-writes';
 
 import {
   barSessionsOf,
@@ -143,7 +144,7 @@ const EMPTY: Progress = {
  */
 export function useProgress(userId: string | undefined) {
   const today = useLocalDate();
-  const writes = useWrites();
+  const writes = useScheduleWrites();
 
   return useQuery<Progress>({
     queryKey: ['progress', userId, today],
@@ -396,12 +397,15 @@ export function useProgress(userId: string | undefined) {
         ),
       };
     },
-    select: (progress) =>
-      progress.basis
-        ? {
-            ...progress,
-            ...scheduleOf(progress.basis, today, writesSince(progress.basis.readAt, writes)),
-          }
-        : progress,
+    select: useCallback(
+      (progress: Progress) =>
+        progress.basis
+          ? {
+              ...progress,
+              ...scheduleOf(progress.basis, today, writesSince(progress.basis.readAt, writes)),
+            }
+          : progress,
+      [today, writes],
+    ),
   });
 }
