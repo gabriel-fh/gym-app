@@ -614,7 +614,8 @@ export const useSessionStore = create<State & Actions>((set, get) => {
       if (!draft) return;
 
       const exercise = draft.exercises.find((entry) => entry.id === exerciseId);
-      if (!exercise) return;
+      // An untouched field says nothing: sent, it would blank a note this phone never read.
+      if (!exercise || exercise.note === note) return;
 
       commit(writeNote(draft, exerciseId, note), false);
       enqueue('exercise_notes', `${draft.userId}:${exercise.exerciseId}`, {

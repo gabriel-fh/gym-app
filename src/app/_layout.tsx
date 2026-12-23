@@ -69,6 +69,11 @@ function Routes() {
         if (tables.includes('sessions') || tables.includes('set_logs')) {
           void queryClient.invalidateQueries({ queryKey: ['history'] });
         }
+        if (tables.includes('exercise_notes')) {
+          for (const key of ['movement', 'prescription']) {
+            void queryClient.invalidateQueries({ queryKey: [key] });
+          }
+        }
         if (tables.includes('sessions') || tables.includes('day_changes')) {
           for (const key of ['today', 'month', 'day', 'progress']) {
             void queryClient.invalidateQueries({ queryKey: [key] });

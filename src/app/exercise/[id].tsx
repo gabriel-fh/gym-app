@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ import { defaultValue, describeTarget, prescriptionOf, setsDone } from '@/featur
 import { Fact, ListAction, LooseAction } from '@/features/session/exercise-actions';
 import { HoldClock } from '@/features/session/hold-clock';
 import { readHold } from '@/features/session/hold-timer';
+import { NoteField } from '@/features/session/note-field';
 import { RestPanel } from '@/features/session/rest-panel';
 import { sideText } from '@/features/session/set-rows';
 import { SetSheet } from '@/features/session/set-sheet';
@@ -46,7 +47,6 @@ import { formatClock } from '@/lib/duration';
 import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { fontFamily, typeScale } from '@/theme/tokens';
 
 /**
  * Low enough for the sets to share the first screen with the movement. The picture sits
@@ -81,7 +81,6 @@ export default function ExerciseScreen() {
   // The plan is done and one more set was asked for, so the count is back in the footer.
   const [extra, setExtra] = useState(false);
   const [lastPress, setLastPress] = useState(0);
-  const [note, setNote] = useState(() => exercise?.note ?? '');
   const [editing, setEditing] = useState<SetLog | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [own, setOwn] = useState(false);
@@ -569,23 +568,7 @@ export default function ExerciseScreen() {
 
             <View className="gap-2.5">
               <Label>{strings.session.note}</Label>
-              <TextInput
-                accessibilityLabel={strings.session.note}
-                value={note}
-                onChangeText={setNote}
-                onBlur={() => store.saveNote(exercise.id, note.trim())}
-                placeholder={strings.session.notePlaceholder}
-                placeholderTextColor={colors.textMuted}
-                multiline
-                style={{
-                  minHeight: 88,
-                  fontFamily: fontFamily.regular,
-                  fontSize: typeScale.body.size,
-                  color: colors.text,
-                  textAlignVertical: 'top',
-                }}
-                className="rounded-md bg-surface px-4 py-3.5"
-              />
+              <NoteField exerciseId={exercise.id} initial={exercise.note} />
             </View>
 
             <View className="rounded-lg bg-surface px-4">
