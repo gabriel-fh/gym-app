@@ -111,5 +111,5 @@ Branch `etapa-17/ia-gratuita`. Desenho em `docs/superpowers/specs/2026-12-22-ia-
 - [x] `gpt-oss-120b` na Cloudflare e na Groq, um de reserva do outro
 - [x] Contexto mais curto e histórico por anotações
 - [x] Aviso na conversa quando o provedor muda
-- [ ] Chaves nos secrets, migration e deploy
-- [ ] Conferir tokens, streaming e uma conversa longa com as chaves reais
+- [x] Chaves nos secrets, migration e deploy
+- [x] Conferir tokens, streaming e uma conversa longa com as chaves reais

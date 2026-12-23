@@ -24,6 +24,10 @@ pode se perder para economizar token, nem na troca de provedor.
   que não ajuda a responder.
 - As 2 últimas trocas vão inteiras. Das anteriores, até 40 mensagens atrás, vai a pergunta e a
   anotação que o coach deixou na resposta. Resposta sem anotação entra pelo começo.
+- Quem decide se a carga sobe é o código, movimento a movimento. Com a regra da fase no texto, o
+  modelo a leu como fato e mandou subir tudo, também com mais esforço de raciocínio.
+- A dor que ele contou vai citada em toda pergunta seguinte. Só no resumo, a Groq a esqueceu e
+  mandou manter o movimento que doía.
 - A anotação é a última linha da resposta, `[nota] ...`, escondida da tela e guardada em
   `coach_messages.note`.
 - Raciocínio baixo no coach e na refeição, médio na avaliação da fase.
