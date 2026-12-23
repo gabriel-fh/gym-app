@@ -423,6 +423,10 @@ e não envia: quem pergunta é quem treina, e uma resposta custa.
 **A espera tem luz passando.** "Pensando" é atravessado por um brilho, o mesmo gesto do
 esqueleto de carregamento. Com movimento reduzido, fica parado.
 
+**A resposta se lê de relance, no meio do treino.** A conclusão vem primeiro; depois, um movimento
+por linha, com o nome em semibold e um ponto neutro na margem. Só negrito e lista: título, tabela
+e itálico viram texto comum. Embaixo, "Ouvir a resposta" e "Copiar", que leva o texto sem marcação.
+
 ## Vibração
 
 **A mão sente escolha, marca e coisa feita.** Trocar de aba ou de segmento dá um toque
