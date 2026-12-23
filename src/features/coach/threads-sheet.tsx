@@ -11,13 +11,16 @@ import { ptBR } from 'date-fns/locale';
 import { forwardRef, useCallback, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { Body, Caption, Headline } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
+import { isWaiting } from '@/lib/is-waiting';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { radius } from '@/theme/tokens';
 
+import { ThreadsSkeleton } from './coach-skeleton';
 import {
   confirmThread,
   currentThread,
@@ -144,7 +147,20 @@ export const ThreadsSheet = forwardRef<BottomSheetModal>(function ThreadsSheet(_
 
           {failed ? <Caption className="text-danger">{strings.coach.deleteFailed}</Caption> : null}
 
-          {list.length === 0 && !query.isLoading ? (
+          {isWaiting(query) ? (
+            <ThreadsSkeleton />
+          ) : !query.data ? (
+            <View className="gap-4">
+              <Caption>{strings.coach.threadsFailed}</Caption>
+              <Button
+                label={strings.common.tryAgain}
+                variant="secondary"
+                size="md"
+                fullWidth={false}
+                onPress={() => void query.refetch()}
+              />
+            </View>
+          ) : list.length === 0 ? (
             <Caption>{strings.coach.noThreads}</Caption>
           ) : null}
 

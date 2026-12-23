@@ -1,15 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Alert, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
 import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Headline, Label } from '@/components/ui/typography';
+import { TextAction } from '@/components/ui/text-action';
+import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { ClosingError, closePhase } from '@/features/phase/closing';
 import { weeksWord } from '@/features/phase/label';
@@ -23,49 +25,115 @@ import { useSync } from '@/lib/sync';
 import { formatMinutes } from '@/lib/duration';
 import { recordError } from '@/lib/error-reporting';
 import { addDays, daysBetween, fromLocalDate, localDateToday } from '@/lib/local-date';
-import { PhaseSkeleton } from '@/features/phase/phase-skeleton';
+import { isWaiting } from '@/lib/is-waiting';
+import { NotesSkeleton, PhaseSkeleton } from '@/features/phase/phase-skeleton';
 import { supabase } from '@/lib/supabase';
 import { writeDecimal } from '@/lib/decimal';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
-/** One week of the phase: what it asks, and whether it is the week being lived. */
+const TABULAR = { fontVariant: ['tabular-nums' as const] };
+
+/** A week that is not being lived: a line on the page, quiet once it is behind. */
 function WeekRow({
   number,
   sets,
   label,
-  current,
+  past,
 }: {
   number: number;
   sets: number;
   label: string | null;
-  current: boolean;
+  past: boolean;
 }) {
-  const colors = useThemeColors();
+  const tone = past ? 'text-text-muted' : 'text-text';
 
   return (
-    <View className="flex-row items-center gap-3 py-2">
-      <View
-        className="size-2 rounded-full"
-        style={{ backgroundColor: current ? colors.accentFill : colors.border }}
-      />
-
-      <Body className={current ? 'font-bold text-text' : 'text-text-muted'}>
+    <View className="min-h-11 flex-row items-center justify-between gap-4 px-4 py-1">
+      <Body className={`shrink ${tone}`}>
         {strings.phase.week.replace('%s', String(number))}
+        {label ? <Muted>{`  ${label}`}</Muted> : null}
       </Body>
 
-      {label ? <Caption>{label}</Caption> : null}
-
-      <View className="flex-1" />
-
-      <Caption
-        className={current ? 'font-bold text-text' : undefined}
-        style={{ fontVariant: ['tabular-nums'] }}
-      >
+      <Body className={tone} style={TABULAR}>
         {strings.phase.sets.replace('%s', String(sets))}
-      </Caption>
+      </Body>
     </View>
+  );
+}
+
+/** The week being lived, the only one that is a card: what is decided about it is inside. */
+function CurrentWeek({
+  number,
+  sets,
+  label,
+  last,
+  children,
+}: {
+  number: number;
+  sets: number;
+  label: string | null;
+  /** With no week after it, the card ends the block. */
+  last: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View className={`mt-2 ${last ? '' : 'mb-2'}`}>
+      <Card>
+        <View className="flex-row items-center justify-between gap-4">
+          <Headline className="shrink">
+            {strings.phase.week.replace('%s', String(number))}
+            {label ? <Muted>{`  ${label}`}</Muted> : null}
+          </Headline>
+
+          <Body className="font-semibold" style={TABULAR}>
+            {strings.phase.sets.replace('%s', String(sets))}
+          </Body>
+        </View>
+
+        <View className="mt-1 gap-3">
+          <Body accessibilityRole="header" className="font-semibold">
+            {strings.phase.pace}
+          </Body>
+          {children}
+        </View>
+      </Card>
+    </View>
+  );
+}
+
+/** When to repeat and when to skip ahead, each reason across from its own button. */
+function Pace({
+  onMove,
+  disabled,
+}: {
+  onMove: (direction: 'repeat' | 'advance') => void;
+  disabled: boolean;
+}) {
+  const { fontScale } = useWindowDimensions();
+  // Both buttons as wide as the longer word at the size the system asks for.
+  const width = 48 + 70 * Math.max(1, fontScale);
+
+  return (
+    <>
+      {(['repeat', 'advance'] as const).map((direction) => (
+        <View key={direction} className="flex-row items-center gap-4">
+          <Body className="flex-1">
+            {direction === 'repeat' ? strings.phase.paceRepeat : strings.phase.paceAdvance}
+          </Body>
+          <View style={{ width }}>
+            <Button
+              label={direction === 'repeat' ? strings.phase.repeat : strings.phase.advance}
+              variant="secondary"
+              size="md"
+              onPress={() => onMove(direction)}
+              disabled={disabled}
+            />
+          </View>
+        </View>
+      ))}
+    </>
   );
 }
 
@@ -102,44 +170,49 @@ function Diary({ programId }: { programId: string }) {
   };
 
   return (
-    <View className="gap-3 rounded-lg bg-surface p-4">
+    <View className="gap-3">
       <BlockHeader title={strings.phase.diary} hint={strings.phase.diaryHint} />
 
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        placeholder={strings.phase.diaryPlaceholder}
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel={strings.phase.diary}
-        multiline
-        style={{
-          minHeight: 72,
-          padding: 14,
-          borderRadius: radius.sm,
-          backgroundColor: colors.surfaceMuted,
-          color: colors.text,
-          fontFamily: fontFamily.regular,
-          fontSize: typeScale.body.size,
-        }}
-      />
+      <Card>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={strings.phase.diaryPlaceholder}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel={strings.phase.diary}
+          multiline
+          textAlignVertical="top"
+          style={{
+            minHeight: 50,
+            padding: 0,
+            color: colors.text,
+            fontFamily: fontFamily.regular,
+            fontSize: typeScale.body.size,
+          }}
+        />
 
-      <Button
-        label={strings.phase.diarySave}
-        variant="secondary"
-        size="md"
-        onPress={save}
-        disabled={text.trim().length === 0}
-      />
+        <View className="flex-row justify-end">
+          <Button
+            label={strings.phase.diarySave}
+            size="md"
+            fullWidth={false}
+            onPress={save}
+            disabled={text.trim().length === 0}
+          />
+        </View>
+      </Card>
 
-      {(notes.data ?? []).length === 0 ? (
+      {isWaiting(notes) ? (
+        <NotesSkeleton />
+      ) : !notes.data ? (
+        <Caption>{strings.common.offline}</Caption>
+      ) : notes.data.length === 0 ? (
         <Caption>{strings.phase.diaryEmpty}</Caption>
       ) : (
         <View className="gap-3">
-          {(notes.data ?? []).map((note) => (
+          {notes.data.map((note) => (
             <View key={note.id} className="gap-0.5">
-              <Caption style={{ fontVariant: ['tabular-nums'] }}>
-                {format(fromLocalDate(note.date), 'dd/MM')}
-              </Caption>
+              <Caption style={TABULAR}>{format(fromLocalDate(note.date), 'dd/MM')}</Caption>
               <Body>{note.text}</Body>
             </View>
           ))}
@@ -154,7 +227,7 @@ function Line({ label, value }: { label: string; value: string }) {
   return (
     <View className="flex-row items-baseline justify-between gap-4 py-1">
       <Caption className="flex-1">{label}</Caption>
-      <Body className="font-medium" style={{ fontVariant: ['tabular-nums'] }}>
+      <Body className="font-medium" style={TABULAR}>
         {value}
       </Body>
     </View>
@@ -305,20 +378,6 @@ function Closing({
           .replace('%s', String(phase.finalTotal))}
       </Caption>
 
-      {phase.finalDone < phase.finalTotal ? (
-        <Button
-          label={strings.phase.closeDoFinal}
-          variant="secondary"
-          size="md"
-          onPress={() =>
-            router.push({
-              pathname: '/assessment/[kind]',
-              params: { kind: 'final', program: phase.id },
-            })
-          }
-        />
-      ) : null}
-
       <TextInput
         value={comments}
         onChangeText={setComments}
@@ -326,6 +385,7 @@ function Closing({
         placeholderTextColor={colors.textMuted}
         accessibilityLabel={strings.phase.closeComment}
         multiline
+        textAlignVertical="top"
         style={{
           minHeight: 72,
           padding: 14,
@@ -337,7 +397,28 @@ function Closing({
         }}
       />
 
-      <Button label={strings.phase.close} size="md" onPress={close} loading={closing} />
+      <View className="flex-row items-center justify-end gap-4">
+        {phase.finalDone < phase.finalTotal ? (
+          <View className="flex-1">
+            <TextAction
+              label={strings.phase.closeDoFinal}
+              onPress={() =>
+                router.push({
+                  pathname: '/assessment/[kind]',
+                  params: { kind: 'final', program: phase.id },
+                })
+              }
+            />
+          </View>
+        ) : null}
+        <Button
+          label={strings.phase.close}
+          size="md"
+          fullWidth={false}
+          onPress={close}
+          loading={closing}
+        />
+      </View>
     </View>
   );
 }
@@ -377,7 +458,15 @@ function Accept({ id }: { id: string }) {
     <View className="gap-3 rounded-lg bg-surface p-4">
       <BlockHeader title={strings.phase.proposed} hint={strings.phase.acceptConfirm} />
 
-      <Button label={strings.phase.accept} size="md" onPress={accept} loading={accepting} />
+      <View className="flex-row justify-end">
+        <Button
+          label={strings.phase.accept}
+          size="md"
+          fullWidth={false}
+          onPress={accept}
+          loading={accepting}
+        />
+      </View>
     </View>
   );
 }
@@ -410,16 +499,23 @@ function ReviewCard({ programId, summary }: { programId: string; summary: string
       <BlockHeader title={strings.review.title} hint={strings.review.hint} />
 
       {summary ? <Body>{summary}</Body> : null}
-      {failure ? <Caption className="text-danger">{failure}</Caption> : null}
+      {failure ? (
+        <Caption accessibilityLiveRegion="polite" className="text-danger">
+          {failure}
+        </Caption>
+      ) : null}
 
       {summary ? null : (
-        <Button
-          label={asking ? strings.review.asking : strings.review.ask}
-          variant="secondary"
-          size="md"
-          onPress={ask}
-          loading={asking}
-        />
+        <View className="flex-row justify-end">
+          <Button
+            label={asking ? strings.review.asking : strings.review.ask}
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={ask}
+            loading={asking}
+          />
+        </View>
       )}
     </View>
   );
@@ -509,13 +605,29 @@ export default function PhaseScreen() {
     ]);
   };
 
-  if (!phase.isLoading && !data) {
+  if (!data && !isWaiting(phase)) {
     return (
       <Screen title={strings.phase.title} above={<Back />}>
-        <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} items={[]} />
+        {phase.data === undefined ? (
+          <>
+            <Muted>{strings.phase.loadFailed}</Muted>
+            <Button
+              label={strings.common.tryAgain}
+              variant="secondary"
+              size="md"
+              fullWidth={false}
+              onPress={() => void phase.refetch()}
+            />
+          </>
+        ) : (
+          <EmptyState title={strings.progress.empty} body={strings.progress.emptyBody} />
+        )}
       </Screen>
     );
   }
+
+  // Nothing is decided about the week of a phase that was not taken or is already closed.
+  const open = data ? data.status !== 'proposed' && data.status !== 'completed' : false;
 
   const range = data
     ? strings.phase.range
@@ -525,78 +637,61 @@ export default function PhaseScreen() {
 
   return (
     <Screen title={data?.name ?? strings.phase.title} subtitle={range} above={<Back />}>
-      {phase.isLoading && !data ? <PhaseSkeleton /> : null}
-
       {data ? (
         <>
           {data.goal ? (
-            <View className="gap-1 rounded-lg bg-surface p-4">
+            <View className="gap-1">
               <Headline>{strings.phase.goal}</Headline>
               <Body>{data.goal}</Body>
             </View>
           ) : null}
 
-          <View className="gap-2 rounded-lg bg-surface p-4">
-            <BlockHeader title={strings.phase.weeks} hint={strings.phase.weeksHint} />
+          <View className="gap-3">
+            <BlockHeader title={strings.phase.weeks} hint={strings.phase.weeksHint}>
+              {open && data.weekOffset !== 0 ? (
+                <Caption className="text-text">
+                  {(data.weekOffset > 0 ? strings.phase.ahead : strings.phase.behind).replace(
+                    '%s',
+                    weeksWord(Math.abs(data.weekOffset)),
+                  )}
+                </Caption>
+              ) : null}
+            </BlockHeader>
 
-            {data.plan.map((week) => (
-              <WeekRow
-                key={week.number}
-                number={week.number}
-                sets={week.sets}
-                label={week.label}
-                current={week.number === data.current}
-              />
-            ))}
+            <View>
+              {data.plan.map((week) =>
+                open && week.number === data.current ? (
+                  <CurrentWeek
+                    key={week.number}
+                    number={week.number}
+                    sets={week.sets}
+                    label={week.label}
+                    last={week.number === data.weeks}
+                  >
+                    {data.started ? null : (
+                      <Caption>
+                        {strings.progress.phaseStarts.replace(
+                          '%s',
+                          format(fromLocalDate(data.startsOn), 'dd/MM'),
+                        )}
+                      </Caption>
+                    )}
+                    <Pace onMove={move} disabled={shifting} />
+                  </CurrentWeek>
+                ) : (
+                  <WeekRow
+                    key={week.number}
+                    number={week.number}
+                    sets={week.sets}
+                    label={week.label}
+                    past={data.status === 'completed' || (open && week.number < data.current)}
+                  />
+                ),
+              )}
+            </View>
           </View>
 
           {data.status === 'proposed' ? <Accept id={data.id} /> : null}
-
-          {data.status === 'proposed' || data.status === 'completed' ? null : (
-            <View className="gap-3 rounded-lg bg-surface p-4">
-              <BlockHeader
-                title={strings.phase.pace}
-                hint={
-                  data.started
-                    ? strings.phase.paceHint
-                    : strings.progress.phaseStarts.replace(
-                        '%s',
-                        format(fromLocalDate(data.startsOn), 'dd/MM'),
-                      )
-                }
-              >
-                {data.weekOffset === 0 ? null : (
-                  <Caption className="text-text">
-                    {(data.weekOffset > 0 ? strings.phase.ahead : strings.phase.behind).replace(
-                      '%s',
-                      weeksWord(Math.abs(data.weekOffset)),
-                    )}
-                  </Caption>
-                )}
-              </BlockHeader>
-
-              <View className="flex-row gap-3">
-                <View className="flex-1">
-                  <Button
-                    label={strings.phase.repeat}
-                    variant="secondary"
-                    size="md"
-                    onPress={() => move('repeat')}
-                    disabled={shifting}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Button
-                    label={strings.phase.advance}
-                    variant="secondary"
-                    size="md"
-                    onPress={() => move('advance')}
-                    disabled={shifting}
-                  />
-                </View>
-              </View>
-            </View>
-          )}
 
           {data.report ? (
             <>
@@ -621,13 +716,15 @@ export default function PhaseScreen() {
           <Diary programId={data.id} />
 
           {data.coachNotes ? (
-            <View className="gap-1 rounded-lg bg-surface p-4">
+            <View className="gap-1.5">
               <Headline>{strings.phase.coachNotes}</Headline>
               <Body>{data.coachNotes}</Body>
             </View>
           ) : null}
         </>
-      ) : null}
+      ) : (
+        <PhaseSkeleton />
+      )}
     </Screen>
   );
 }
