@@ -48,6 +48,34 @@ async function prefetchOne(path: string, owner: number): Promise<void> {
   }
 }
 
+/** The pictures on the screen come first: these wait for them, and go two at a time. */
+const START_AFTER_MS = 1500;
+const AT_ONCE = 2;
+
+const queue: { path: string; owner: number }[] = [];
+let running = 0;
+let starting: ReturnType<typeof setTimeout> | null = null;
+
+function next(): void {
+  while (running < AT_ONCE && queue.length > 0) {
+    const { path, owner } = queue.shift()!;
+
+    // The account was left, or is being left, while this one waited its turn.
+    if (imagesPaused() || owner !== imageEpoch()) {
+      handled.delete(path);
+      continue;
+    }
+
+    running += 1;
+    void trackImageWork(prefetchOne(path, owner))
+      .catch(() => handled.delete(path))
+      .finally(() => {
+        running -= 1;
+        next();
+      });
+  }
+}
+
 /**
  * Puts the pictures of the workouts ahead on disk while there is signal, so the gym's
  * missing one is not missing them. A picture that could not be fetched is tried again
@@ -66,11 +94,17 @@ export function prefetchExerciseImages(paths: readonly (string | null | undefine
 
   for (const path of wanted) {
     handled.add(path);
-    void trackImageWork(prefetchOne(path, owner)).catch(() => handled.delete(path));
+    queue.push({ path, owner });
   }
+
+  starting ??= setTimeout(() => {
+    starting = null;
+    next();
+  }, START_AFTER_MS);
 }
 
 /** On leaving the account the next one starts with nothing counted as fetched. */
 export function forgetPrefetched() {
   handled.clear();
+  queue.length = 0;
 }

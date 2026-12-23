@@ -136,6 +136,43 @@ describe('signing exercise pictures', () => {
   });
 });
 
+describe('signing once', () => {
+  beforeEach(() => {
+    forgetSignedUrls();
+    mockSign.mockReset();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  it('waits for the signature under way instead of asking for another', async () => {
+    let answer: (urls: Record<string, string>) => void = () => undefined;
+    mockSign.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const first = requestSignedUrl('a');
+    jest.runAllTimers();
+    const second = requestSignedUrl('a');
+    jest.runAllTimers();
+    answer({ a: 'url-a' });
+
+    await expect(Promise.all([first, second])).resolves.toEqual(['url-a', 'url-a']);
+    expect(mockSign).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a picture already shown from the disk where it is', async () => {
+    mockSign.mockResolvedValue({ a: 'url-a' });
+    const { result } = await renderHook(() => useExerciseImage('a'));
+    const shown = result.current?.source.uri;
+
+    await act(async () => result.current?.onLoad());
+    await act(async () => {
+      jest.runAllTimers();
+    });
+
+    expect(result.current?.source.uri).toBe(shown);
+  });
+});
+
 describe('showing an exercise picture', () => {
   beforeEach(() => {
     forgetSignedUrls();

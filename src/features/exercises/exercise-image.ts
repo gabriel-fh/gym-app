@@ -16,6 +16,8 @@ type Batch = {
 };
 
 let batch: Batch | null = null;
+/** Signatures asked for and not answered yet, so a second ask waits for the first. */
+const signing = new Map<string, Promise<string | null>>();
 
 /**
  * Which account's work this is. Leaving the account moves it on, so a signature or a
@@ -76,6 +78,7 @@ export function resetExerciseImages(): Promise<void> {
   epoch += 1;
   setPaused(true);
   signed.clear();
+  signing.clear();
 
   if (batch) {
     clearTimeout(batch.timer);
@@ -155,11 +158,17 @@ export function requestSignedUrl(path: string, renew = false): Promise<string | 
     return Promise.resolve(cached);
   }
 
+  const underWay = signing.get(path);
+
+  if (underWay) {
+    return underWay;
+  }
+
   if (renew) {
     signed.delete(path);
   }
 
-  return new Promise((resolve) => {
+  const asked = new Promise<string | null>((resolve) => {
     if (!batch) {
       const created: Batch = { waiting: new Map(), timer: setTimeout(() => flush(created), 0) };
       batch = created;
@@ -167,11 +176,20 @@ export function requestSignedUrl(path: string, renew = false): Promise<string | 
 
     batch.waiting.set(path, [...(batch.waiting.get(path) ?? []), resolve]);
   });
+
+  signing.set(path, asked);
+  void asked.then(() => {
+    if (signing.get(path) === asked) {
+      signing.delete(path);
+    }
+  });
+  return asked;
 }
 
 /** For tests. */
 export function forgetSignedUrls() {
   signed.clear();
+  signing.clear();
   if (batch) {
     clearTimeout(batch.timer);
   }
@@ -182,6 +200,7 @@ export function forgetSignedUrls() {
 
 type Shown = {
   source: { uri: string; cacheKey?: string };
+  onLoad: () => void;
   onError: () => void;
 };
 
@@ -198,6 +217,8 @@ type ImageState = {
   path: string | null;
   url: string | null;
   failed: boolean;
+  /** On the screen already: an address signed later has nothing to add and is not swapped in. */
+  loaded: boolean;
   /** Signed again after an error already, in this round. */
   renewed: boolean;
   /**
@@ -208,7 +229,14 @@ type ImageState = {
 };
 
 function fresh(path: string | null): ImageState {
-  return { path, url: path ? signedUrlOf(path) : null, failed: false, renewed: false, round: 0 };
+  return {
+    path,
+    url: path ? signedUrlOf(path) : null,
+    failed: false,
+    loaded: false,
+    renewed: false,
+    round: 0,
+  };
 }
 
 /** The same picture, in the same round, as when the request went out. */
@@ -260,7 +288,9 @@ export function useExerciseImage(
       if (live && url) {
         // A valid URL wins over a failure answered meanwhile for the same round.
         setState((previous) =>
-          sameAsked(previous, key, round) ? { ...previous, url, failed: false } : previous,
+          sameAsked(previous, key, round) && !previous.loaded
+            ? { ...previous, url, failed: false }
+            : previous,
         );
       }
     });
@@ -277,6 +307,7 @@ export function useExerciseImage(
 
     return {
       source: imageSource(legacyUrl),
+      onLoad: () => undefined,
       onError: () => setState((previous) => ({ ...previous, failed: true })),
     };
   }
@@ -286,12 +317,17 @@ export function useExerciseImage(
       ? null
       : {
           source: { uri: unsignedUrl(key), cacheKey: cacheKeyOfPath(key) },
+          onLoad: () => undefined,
           onError: () => undefined,
         };
   }
 
   return {
     source: { uri: current.url ?? unsignedUrl(key), cacheKey: cacheKeyOfPath(key) },
+    onLoad: () =>
+      setState((previous) =>
+        previous.path === key && !previous.loaded ? { ...previous, loaded: true } : previous,
+      ),
     onError: () => {
       const asked = current.round;
       // The URL that failed: a failure only counts while it is still the one shown.
@@ -304,8 +340,14 @@ export function useExerciseImage(
         return;
       }
 
-      setState((previous) => (stillBroken(previous) ? { ...previous, renewed: true } : previous));
-      void requestSignedUrl(key, true).then((url) => {
+      // Without an address yet, the disk just does not hold it: the signature already asked
+      // for is the answer, and asking for another would download the picture twice.
+      const renew = broken !== null;
+
+      if (renew) {
+        setState((previous) => (stillBroken(previous) ? { ...previous, renewed: true } : previous));
+      }
+      void requestSignedUrl(key, renew).then((url) => {
         setState((previous) =>
           !stillBroken(previous)
             ? previous

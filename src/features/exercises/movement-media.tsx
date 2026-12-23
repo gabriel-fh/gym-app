@@ -104,6 +104,7 @@ export function MovementMedia({
         cachePolicy="memory-disk"
         autoplay={!reduceMotion}
         transition={160}
+        onLoad={shown.image.onLoad}
         onError={shown.image.onError}
       />
     </View>
