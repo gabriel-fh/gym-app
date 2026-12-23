@@ -97,6 +97,7 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
   );
 
   const codes = new Map(basis.workouts.map((workout) => [workout.id, workout.code]));
+  const asked = new Map(tally.queue.ahead.map((day) => [day.date, day.workoutId]));
   const phase = {
     startsOn: program.starts_on,
     endsOn: program.ends_on,
@@ -115,6 +116,7 @@ function scheduleOf(basis: Basis, today: LocalDate, writes: readonly SyncOperati
         const row = [...finished].reverse().find((entry) => entry.localDate === date);
         return row?.workoutId ? (codes.get(row.workoutId) ?? null) : null;
       },
+      askedOn: (date) => codes.get(asked.get(date) ?? '') ?? null,
     }),
     done: weeks.reduce((total, week) => total + week.done, 0),
     planned: weeks.reduce((total, week) => total + week.planned, 0),
@@ -151,7 +153,7 @@ export function useProgress(userId: string | undefined) {
     enabled: Boolean(userId),
     queryFn: async () => {
       const readAt = Date.now();
-      const { data: program } = await supabase
+      const { data: program, error } = await supabase
         .from('programs')
         .select(
           'id, name, starts_on, ends_on, weeks, goals, queue_from, workouts_in_a_row, rest_days',
@@ -160,6 +162,11 @@ export function useProgress(userId: string | undefined) {
         .order('starts_on', { ascending: false })
         .limit(1)
         .maybeSingle();
+
+      // A read that failed is not a phase that does not exist.
+      if (error) {
+        throw error;
+      }
 
       if (!program) {
         return EMPTY;

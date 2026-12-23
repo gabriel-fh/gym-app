@@ -6,7 +6,13 @@ import type { LocalDate } from '@/lib/local-date';
 const WORDS = ['sono', 'caminhada', 'assoalho'] as const;
 
 export type Cell = 'done' | 'part' | 'none' | 'ahead';
-export type HabitWeek = { habit: Habit; cells: Cell[]; today: HabitLog | null };
+export type HabitWeek = {
+  habit: Habit;
+  cells: Cell[];
+  /** Times it was done on each day, never past what the phase asks. */
+  counts: number[];
+  today: HabitLog | null;
+};
 
 /** Sleep, walks and pelvic floor over a week, from the marks the app already keeps. */
 export function habitWeeks(diet: Diet, dates: readonly LocalDate[], today: LocalDate): HabitWeek[] {
@@ -15,19 +21,23 @@ export function habitWeeks(diet: Diet, dates: readonly LocalDate[], today: Local
 
   return WORDS.flatMap((word) =>
     own.filter((habit) => habit.name.toLowerCase().includes(word)),
-  ).map((habit) => ({
-    habit,
-    today: diet.habitLogs.find((log) => log.habitId === habit.id && log.date === today) ?? null,
-    cells: dates.map((date): Cell => {
-      const count =
-        diet.habitLogs.find((log) => log.habitId === habit.id && log.date === date)?.count ?? 0;
+  ).map((habit) => {
+    const logOn = (date: LocalDate) =>
+      diet.habitLogs.find((log) => log.habitId === habit.id && log.date === date) ?? null;
+    const counts = dates.map((date) => Math.min(logOn(date)?.count ?? 0, habit.times));
 
-      if (count >= habit.times) {
-        return 'done';
-      }
-      return count > 0 ? 'part' : date > today ? 'ahead' : 'none';
-    }),
-  }));
+    return {
+      habit,
+      today: logOn(today),
+      counts,
+      cells: counts.map((count, index): Cell => {
+        if (count >= habit.times) {
+          return 'done';
+        }
+        return count > 0 ? 'part' : dates[index] > today ? 'ahead' : 'none';
+      }),
+    };
+  });
 }
 
 export const RATINGS = ['energy', 'sleep', 'mood', 'libido'] as const;

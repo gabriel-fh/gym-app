@@ -58,7 +58,8 @@ it('writes the answer once, when the hand leaves the bar', async () => {
 
 it('counts a habit of today one tap at a time and takes the last one back when full', async () => {
   await render(<EnergyFocus userId="me" />);
-  expect(screen.getByText('Hoje: 1 de 3, 5 minutos cada')).toBeTruthy();
+  expect(screen.getByText('Hoje: 1 de 3')).toBeTruthy();
+  expect(screen.getByText('5 minutos cada')).toBeTruthy();
 
   await act(async () => fireEvent.press(screen.getByText('Fiz agora')));
   expect(queueHabit).toHaveBeenLastCalledWith({
