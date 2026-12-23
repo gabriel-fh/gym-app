@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Back } from '@/components/ui/back';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-import { Caption, Label, Muted } from '@/components/ui/typography';
+import { Caption, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
 import { ExerciseRow } from '@/features/today/exercise-row';
@@ -12,6 +12,7 @@ import { useStartWorkout } from '@/features/today/use-start-workout';
 import { usePlan, useToday, workoutOn } from '@/features/today/use-today';
 import { WorkoutSkeleton } from '@/features/today/workout-skeleton';
 import { formatMinutes } from '@/lib/duration';
+import { isWaiting } from '@/lib/is-waiting';
 import { localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 
@@ -33,7 +34,7 @@ export default function WorkoutPreviewScreen() {
   if (!workout) {
     return (
       <Screen title={strings.today.weekWorkouts} above={<Back />}>
-        {plan.isLoading ? <WorkoutSkeleton /> : <Muted>{strings.today.previewMissing}</Muted>}
+        {isWaiting(plan) ? <WorkoutSkeleton /> : <Muted>{strings.today.previewMissing}</Muted>}
       </Screen>
     );
   }
@@ -63,7 +64,6 @@ export default function WorkoutPreviewScreen() {
               ? strings.today.resume
               : strings.today.start
         }
-        icon="play"
         loading={busy}
         onPress={() =>
           // In place of the preview, so leaving the workout goes back to the tabs.
@@ -78,27 +78,19 @@ export default function WorkoutPreviewScreen() {
       title={workout.name}
       footer={footer}
       subtitle={meta}
-      above={
-        <View className="flex-row items-center justify-between">
-          <Back />
-          <WorkoutBadge code={workout.code} size={40} />
-        </View>
-      }
+      above={<Back />}
+      headerRight={<WorkoutBadge code={workout.code} size={34} onPage />}
     >
-      <View className="gap-3">
-        <Label>{strings.today.previewExercises}</Label>
-
-        <View className="gap-4 rounded-lg bg-surface p-4">
-          {workout.exercises.map((exercise) => (
-            <ExerciseRow
-              key={exercise.id}
-              exercise={exercise}
-              workoutId={workout.id}
-              date={date || localDateToday()}
-              thumbSize={56}
-            />
-          ))}
-        </View>
+      <View className="gap-3 rounded-lg bg-surface px-4 py-3">
+        {workout.exercises.map((exercise) => (
+          <ExerciseRow
+            key={exercise.id}
+            exercise={exercise}
+            workoutId={workout.id}
+            date={date || localDateToday()}
+            thumbSize={54}
+          />
+        ))}
       </View>
     </Screen>
   );
