@@ -12,8 +12,16 @@ import { itemsText, portionOf, shareOf } from './portion';
 import type { MealItem } from './schema';
 import { fill } from './words';
 
-/** A picture of the menu, filling the frame it is put in. Without one, a drawn mark. */
-export function DietImage({ path, label }: { path: string | null; label: string }) {
+/** A picture filling the frame it is put in. Without one, a drawn mark. */
+export function DietImage({
+  path,
+  label,
+  mark = 'food-outline',
+}: {
+  path: string | null;
+  label: string;
+  mark?: 'food-outline' | 'image-outline';
+}) {
   const colors = useThemeColors();
   const image = useExerciseImage(path);
 
@@ -32,7 +40,7 @@ export function DietImage({ path, label }: { path: string | null; label: string 
           onError={image.onError}
         />
       ) : (
-        <MaterialCommunityIcons name="food-outline" size={22} color={colors.textMuted} />
+        <MaterialCommunityIcons name={mark} size={22} color={colors.textMuted} />
       )}
     </View>
   );
@@ -42,6 +50,7 @@ type StripProps = {
   meal: Meal;
   foods: readonly Food[];
   height: number;
+  corners?: 'sm' | 'md';
   /** Absent where the whole strip is part of a larger touch. */
   onFood?: (foods: readonly Food[]) => void;
 };
@@ -62,8 +71,14 @@ function column(meal: Meal, item: MealItem) {
  * The dish as I photographed it, or, until then, one picture per item side by side, wider
  * for the larger portion. An item of two foods stacks them, so the captions still line up.
  */
-export function MealStrip({ meal, foods, height, onFood }: StripProps) {
-  const corners = height > 100 ? 'rounded-md' : 'rounded-sm';
+export function MealStrip({
+  meal,
+  foods,
+  height,
+  corners: step = height > 100 ? 'md' : 'sm',
+  onFood,
+}: StripProps) {
+  const corners = step === 'md' ? 'rounded-md' : 'rounded-sm';
 
   if (meal.imagePath) {
     return (
@@ -125,6 +140,19 @@ export function MealCaptions({ meal }: { meal: Meal }) {
       })}
     </View>
   );
+}
+
+/**
+ * The meal with only what has a picture, for a strip whose items are written out under it
+ * and need no drawn mark in the gaps. Null when nothing in it has one.
+ */
+export function withPictures(meal: Meal, foods: readonly Food[]): Meal | null {
+  const seen = new Set(foods.flatMap((food) => (food.imagePath ? [food.slug] : [])));
+  const items = meal.items
+    .map((item) => ({ ...item, foods: item.foods.filter((slug) => seen.has(slug)) }))
+    .filter((item) => item.foods.length > 0);
+
+  return meal.imagePath || items.length > 0 ? { ...meal, items } : null;
 }
 
 /** The foods of a list of names, each once, in the order they come. */
