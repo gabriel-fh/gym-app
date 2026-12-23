@@ -13,7 +13,6 @@ import { Screen } from '@/components/ui/screen';
 import { Body, Caption, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { useSession } from '@/features/auth/session-provider';
-import { HabitsToday } from '@/features/calendar/habits-today';
 import { weeksWord } from '@/features/phase/label';
 import { skipWorkout } from '@/features/phase/skip';
 import { useProposed } from '@/features/phase/use-proposed';
@@ -483,8 +482,6 @@ export default function TodayScreen() {
               )}
             </Card>
           </View>
-
-          {userId ? <HabitsToday userId={userId} today={data.localDate} /> : null}
 
           {others.length > 0 ? (
             <View className="gap-3">

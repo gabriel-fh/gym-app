@@ -1,12 +1,12 @@
 import { phaseOn } from '@/features/phase/schedule';
-import type { Checkin, Diet, Habit } from '@/features/diet/use-diet';
+import type { Checkin, Diet, Habit, HabitLog } from '@/features/diet/use-diet';
 import type { LocalDate } from '@/lib/local-date';
 
 /** The habits this focus gathers, by the word that names each one in the phase. */
 const WORDS = ['sono', 'caminhada', 'assoalho'] as const;
 
 export type Cell = 'done' | 'part' | 'none' | 'ahead';
-export type HabitWeek = { habit: Habit; cells: Cell[] };
+export type HabitWeek = { habit: Habit; cells: Cell[]; today: HabitLog | null };
 
 /** Sleep, walks and pelvic floor over a week, from the marks the app already keeps. */
 export function habitWeeks(diet: Diet, dates: readonly LocalDate[], today: LocalDate): HabitWeek[] {
@@ -17,6 +17,7 @@ export function habitWeeks(diet: Diet, dates: readonly LocalDate[], today: Local
     own.filter((habit) => habit.name.toLowerCase().includes(word)),
   ).map((habit) => ({
     habit,
+    today: diet.habitLogs.find((log) => log.habitId === habit.id && log.date === today) ?? null,
     cells: dates.map((date): Cell => {
       const count =
         diet.habitLogs.find((log) => log.habitId === habit.id && log.date === date)?.count ?? 0;

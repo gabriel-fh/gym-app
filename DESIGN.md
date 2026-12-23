@@ -298,9 +298,10 @@ dois registros.
 por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
 vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta
 dois controles e um número para dizer isso. Tocar na última pastilha cheia devolve ela,
-que é a única forma de desfazer um toque sem querer. O dia de hoje aparece também na aba
-Treino, abaixo do treino, porque marcar o que acabou de ser feito não pode pedir uma
-viagem ao Calendário. Os outros dias continuam só lá.
+que é a única forma de desfazer um toque sem querer. O dia de hoje se marca também em
+Progresso, "Energia e disposição", com um botão que conta uma vez por toque e, com o dia
+cheio, vira "Desfazer". Na aba Treino não: ali fica só o treino. Os outros dias continuam
+só no Calendário.
 
 **Tocar numa data abre o dia.** A folha diz o que a fase pediu e o que saiu dali. Um dia
 passado que pedia treino e não tem sessão aceita uma ação só, "Marcar como feito": um

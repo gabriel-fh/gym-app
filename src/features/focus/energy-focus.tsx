@@ -1,16 +1,18 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
 import { Scale } from '@/components/ui/scale';
 import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
 import { Body, Caption, Muted } from '@/components/ui/typography';
+import { queueHabit } from '@/features/calendar/persist';
 import { menuWeek } from '@/features/diet/model';
 import { writeCheckin } from '@/features/diet/persist';
-import { useDiet } from '@/features/diet/use-diet';
+import { useDiet, type Habit, type HabitLog } from '@/features/diet/use-diet';
 import { fill } from '@/features/diet/words';
-import { addDays, dayOfMonth } from '@/lib/local-date';
+import { haptics } from '@/lib/haptics';
+import { addDays, dayOfMonth, type LocalDate } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
 
@@ -68,6 +70,57 @@ function WeekRating({
 }
 
 /**
+ * Today's count of one habit, a tap for each time it is done. When the day is full the
+ * same place takes the last one back.
+ */
+function HabitToday({
+  userId,
+  today,
+  habit,
+  log,
+}: {
+  userId: string;
+  today: LocalDate;
+  habit: Habit;
+  log: HabitLog | null;
+}) {
+  const count = Math.min(log?.count ?? 0, habit.times);
+  const full = count >= habit.times;
+  const label = full
+    ? strings.focus.habitUndo
+    : habit.times > 1
+      ? strings.focus.habitDid
+      : strings.focus.habitMark;
+
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      <Caption className="flex-1">
+        {habit.minutes
+          ? fill(strings.focus.habitTodayMinutes, count, habit.times, habit.minutes)
+          : fill(strings.focus.habitToday, count, habit.times)}
+      </Caption>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${habit.name}, ${label}`}
+        onPress={() => {
+          haptics.mark(!full);
+          queueHabit({
+            userId,
+            habitId: habit.id,
+            date: today,
+            count: full ? count - 1 : count + 1,
+            shown: log?.version ?? null,
+          });
+        }}
+        className="min-h-11 justify-center rounded-md bg-surface-muted px-5 active:opacity-75"
+      >
+        <Body className="font-medium">{label}</Body>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
  * Sleep, walks, pelvic floor and how the week felt. It shows what was marked and what was
  * answered, side by side, and draws no conclusion from either.
  */
@@ -121,7 +174,7 @@ export function EnergyFocus({ userId }: { userId: string }) {
             ))}
           </View>
 
-          {habits.map(({ habit, cells }) => (
+          {habits.map(({ habit, cells, today: log }) => (
             <View key={habit.id} className="gap-2">
               <Body className="font-medium">{habit.name}</Body>
               <View className="flex-row">
@@ -138,6 +191,7 @@ export function EnergyFocus({ userId }: { userId: string }) {
                   </View>
                 ))}
               </View>
+              <HabitToday userId={userId} today={today} habit={habit} log={log} />
             </View>
           ))}
         </View>
