@@ -4,6 +4,7 @@ import {
   dayFrom,
   entryOn,
   phaseOn,
+  SETS,
   writeContext,
   type ContextInput,
   type Phase,
@@ -207,7 +208,7 @@ export async function trainingContext(
       .range(page * PAGE, page * PAGE + PAGE - 1);
 
     if (result.error) {
-      missing.push('séries');
+      missing.push(SETS);
       break;
     }
 

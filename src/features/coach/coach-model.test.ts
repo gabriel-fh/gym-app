@@ -2,6 +2,7 @@ import {
   coachSystem,
   historyOf,
   noteReader,
+  painsIn,
   type StoredTurn,
 } from '../../../supabase/functions/_shared/coach-model';
 import { readReview, summaryOf } from '../../../supabase/functions/_shared/review-model';
@@ -40,10 +41,18 @@ describe('noteReader', () => {
       text: 'Faça [3] séries [noturno] hoje.',
       note: null,
     });
-    expect(read(['A palavra [nota] no meio fica.'])).toEqual({
-      text: 'A palavra [nota] no meio fica.',
-      note: null,
-    });
+  });
+
+  it('hides a note put on the same line, or marked in English', () => {
+    for (const mark of [' [nota] ', ' [note] ', '. [Nota]: ']) {
+      const answer = `Mantenha a carga${mark}barra 4x5`;
+      for (let size = 1; size <= answer.length; size += 1) {
+        const chunks = answer.match(new RegExp(`[\\s\\S]{1,${size}}`, 'g')) ?? [];
+        const { text, note } = read(chunks);
+        expect(text).not.toMatch(/\[|barra/);
+        expect(note).toBe('barra 4x5');
+      }
+    }
   });
 
   it('takes the mark in bold or in capitals', () => {
@@ -59,6 +68,29 @@ describe('noteReader', () => {
 
   it('has no note when the mark came alone', () => {
     expect(read(['Mantenha.\n[nota] '])).toEqual({ text: 'Mantenha.', note: null });
+  });
+});
+
+describe('painsIn', () => {
+  const rows = [
+    user('Senti uma pontada no ombro na flexão'),
+    coach('Pare a flexão. A dor deve passar.'),
+    user('Quanto descanso?'),
+    coach('90 segundos.'),
+    user('Meu cotovelo dói'),
+    coach('Pare.'),
+  ];
+
+  it('keeps what he said hurts, in his words, however long ago', () => {
+    expect(painsIn(rows)).toEqual(['Senti uma pontada no ombro na flexão', 'Meu cotovelo dói']);
+    expect(painsIn([user('Quanto descanso?'), coach('A dor passa.')])).toEqual([]);
+  });
+
+  it('says it last, after the summary', () => {
+    const text = coachSystem('contexto', 'resumo', painsIn(rows));
+
+    expect(text.indexOf('"Meu cotovelo dói"')).toBeGreaterThan(text.indexOf('resumo'));
+    expect(coachSystem('contexto', null)).not.toContain('Dor que ele contou');
   });
 });
 

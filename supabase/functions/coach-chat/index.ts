@@ -6,6 +6,7 @@ import {
   HISTORY_MESSAGES,
   historyOf,
   noteReader,
+  painsIn,
   type StoredTurn,
 } from '../_shared/coach-model.ts';
 import { dayFrom, trainingContext } from '../_shared/context.ts';
@@ -215,7 +216,9 @@ Deno.serve(async (request) => {
     return json({ error: 'não deu para ler a conversa, tente de novo' }, 503);
   }
 
-  const { earlier, turns } = historyOf(((history.data ?? []) as StoredTurn[]).reverse());
+  const said = ((history.data ?? []) as StoredTurn[]).reverse();
+  const { earlier, turns } = historyOf(said);
+  const pains = painsIn(said);
 
   if (state === 'abandoned') {
     // Taken over with the question locked, only while it is still old and still has no
@@ -302,7 +305,7 @@ Deno.serve(async (request) => {
         const words = noteReader(push);
         const answer = await ask({
           providers,
-          system: coachSystem(context, earlier),
+          system: coachSystem(context, earlier, pains),
           turns: [...turns, { role: 'user', content: message }],
           maxTokens: MAX_OUTPUT,
           effort: 'low',
@@ -314,7 +317,7 @@ Deno.serve(async (request) => {
           },
           onText: words.push,
         });
-        const said = words.end();
+        const spoken = words.end();
 
         await settleUsage(admin, 'ai_usage', booking.id, {
           model: `${answer.origin.provider}/${answer.origin.model}`,
@@ -328,8 +331,8 @@ Deno.serve(async (request) => {
           p_question: sendId,
           p_attempt: attempt,
           p_id: crypto.randomUUID(),
-          p_content: said.text,
-          p_note: said.note,
+          p_content: spoken.text,
+          p_note: spoken.note,
           p_ai: answer.origin,
         });
 

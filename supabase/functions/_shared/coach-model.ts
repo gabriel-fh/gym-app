@@ -8,7 +8,7 @@ import type { Turn } from './ai.ts';
 /** What the coach is, in the app's own voice. Sent with every question, so it stays short. */
 export const COACH_SYSTEM = `Você é o coach de calistenia deste app. Português do Brasil, direto e curto: três linhas, se der. Sem saudação.
 - Use só os números do treino dele, abaixo. Se faltar dado, diga o que falta em uma linha.
-- Nunca diga que ele fez, bateu ou melhorou algo que os números não mostram. Subir carga, só nos movimentos que a lista diz que bateram o teto.
+- Nunca diga que ele fez ou melhorou algo que os números não mostram. Sobre carga, siga o que está escrito ao lado de cada movimento.
 - Dor em articulação: parar e descansar, acima de qualquer meta. Você não é médico: dor que não passa, inchaço ou travamento pede um profissional.
 - Texto corrido, sem markdown, travessão ou emoji. Lista só se precisar mesmo, com hífen.
 - Termine sempre com uma linha à parte, que ele não vê: "[nota]" e, em até 25 palavras, o que ficou decidido, com movimentos, números e dores citadas.`;
@@ -24,6 +24,21 @@ const OLD_QUESTION = 600;
 /** What stands in for an answer stored without a note. */
 const OLD_ANSWER = 200;
 const NOTE_MAX = 300;
+const PAINS_KEPT = 3;
+const PAIN_MAX = 200;
+const PAIN =
+  /\b(dor|dores|d[oó]i|doeu|doendo|dolorid\w*|pontada|fisgada|incha\w*|machuc\w*|les[aã]o|lesion\w*|incomod\w*|incômodo)\b/i;
+
+/**
+ * What he said hurts, in his words. A summary line was not enough: seven messages later
+ * the model sent him back to the movement that had hurt.
+ */
+export function painsIn(rows: readonly StoredTurn[]): string[] {
+  return rows
+    .filter((row) => row.role === 'user' && PAIN.test(row.content))
+    .slice(-PAINS_KEPT)
+    .map((row) => clip(row.content, PAIN_MAX));
+}
 
 /**
  * The conversation, oldest first, as it is sent: old exchanges in a line each, inside the
@@ -62,20 +77,27 @@ function clip(text: string, max: number): string {
 }
 
 /** Everything the coach is told before the turns, the part that never changes first. */
-export function coachSystem(context: string, earlier: string | null): string {
+export function coachSystem(
+  context: string,
+  earlier: string | null,
+  pains: readonly string[] = [],
+): string {
   return [
     COACH_SYSTEM,
     `O treino dele, hoje:\n${context}`,
-    earlier ? `Antes, nesta conversa, em resumo:\n${earlier}` : null,
+    earlier ? `O que vocês já disseram nesta conversa, em resumo:\n${earlier}` : null,
+    pains.length > 0
+      ? `Dor que ele contou nesta conversa: ${pains.map((pain) => `"${pain}"`).join(' ')} Até ele dizer que passou, o movimento que doeu está suspenso: não mande fazer nem manter, com carga nenhuma, mesmo que esteja no treino de hoje.`
+      : null,
   ]
     .filter(Boolean)
     .join('\n\n');
 }
 
-const MARK_FIRST = /^[\s*]*\[nota\][\s:*]*/i;
-const MARK = /\s*\n[ \t*]*\[nota\][ \t:*]*/i;
+/** Wherever it comes: the model does not always give it a line, nor always in Portuguese. */
+const MARK = /[\s*]*\[not[ae]\][\s:*]*/i;
 /** The end of a read that may be the start of the mark, blank space included. */
-const MAYBE = /[\s*]*(?:\[n?o?t?a?)?$/i;
+const MAYBE = /[\s*]*(?:\[(?:n(?:o(?:t[ae]?)?)?)?)?$/i;
 
 /**
  * Splits the answer, as it arrives, into the words for the person and the coach's note on
@@ -101,7 +123,7 @@ export function noteReader(onText: (text: string) => void) {
       }
 
       const text = held + chunk;
-      const mark = (shown ? null : MARK_FIRST.exec(text)) ?? MARK.exec(text);
+      const mark = MARK.exec(text);
       if (mark) {
         held = '';
         show(text.slice(0, mark.index));
@@ -121,7 +143,7 @@ export function noteReader(onText: (text: string) => void) {
 
       const line = note
         .replace(/\s+/g, ' ')
-        .replace(/[\s*]+$/, '')
+        .replace(/^[\s:*]+|[\s*]+$/g, '')
         .trim();
       // Nothing but a note: it was the answer, put in the wrong place.
       if (!shown.trim() && line) {

@@ -4,6 +4,7 @@ import {
   bestSets,
   dayFrom,
   lastTimes,
+  notesWithoutLoadRule,
   phaseOn,
   weekOf,
   writeContext,
@@ -236,6 +237,19 @@ describe('a context read in part', () => {
   });
 });
 
+describe('the assessment', () => {
+  it('leaves out what was not measured, so it is not asked for in every answer', () => {
+    const text = writeContext({
+      ...base,
+      assessment: [...base.assessment, { key: 'weight', label: 'Peso', unit: 'kg' }],
+    });
+
+    expect(text).toContain('Avaliação (início/fim): Barra 5/? reps.');
+    expect(text).not.toContain('Peso');
+    expect(writeContext({ ...base, results: [] })).not.toContain('Avaliação');
+  });
+});
+
 describe('the last sets against the target', () => {
   const plan = (name: string, sets: number, min: number, max: number): PlanRow => ({
     id: name,
@@ -274,10 +288,14 @@ describe('the last sets against the target', () => {
       ],
     });
 
-    expect(written).toContain('Regras da fase (o que fazer, não o que ele já fez): Bateu o teto');
-    expect(written).toContain('Barra 30/11 4,4,4,4 de 4x3-5 reps');
-    expect(written).toContain('Flexão 30/11 10,10,10,10 de 4x8-12 reps');
-    expect(written).toContain('Nenhum bateu o teto em todas as séries: não é hora de subir carga.');
+    expect(written).not.toContain('Bateu o teto');
+    expect(written).toContain(
+      '- Barra (4x3-5 reps): 30/11 fez 4,4,4,4: abaixo do teto de 5, manter a carga',
+    );
+    expect(written).toContain(
+      '- Flexão (4x8-12 reps): 30/11 fez 10,10,10,10: abaixo do teto de 12, manter a carga',
+    );
+    expect(written).toContain('Não é hora de subir a carga em nenhum movimento.');
   });
 
   it('names only the movements that reached the top in every set asked for', () => {
@@ -290,9 +308,8 @@ describe('the last sets against the target', () => {
       ],
     });
 
-    expect(written).toContain(
-      'Bateram o teto em todas as séries, só neles cabe subir carga: Barra.',
-    );
+    expect(written).toContain('Pode subir a carga só em: Barra. Em todos os outros, manter.');
+    expect(written).toContain('Remada (3x10-15 reps): 30/11 fez 15,15: só 2 de 3 séries, manter');
   });
 
   it('counts a set done on both sides once, by the weaker side', () => {
@@ -336,9 +353,9 @@ describe('the last sets against the target', () => {
       ],
     });
 
-    expect(written).toContain('Prancha 30/11 60,60 de 2x45-60 s');
-    expect(written).toContain('Remada 30/11 12,10 +8 kg de 2x10-15 reps');
-    expect(written).toContain('só neles cabe subir carga: Prancha.');
+    expect(written).toContain('- Prancha (2x45-60 s): 30/11 fez 60,60 s: chegou ao teto');
+    expect(written).toContain('- Remada (2x10-15 reps): 30/11 fez 12,10 +8 kg: abaixo do teto');
+    expect(written).toContain('Pode subir a carga só em: Prancha.');
   });
 
   it('does not say again a best set the last time already shows', () => {
@@ -351,6 +368,43 @@ describe('the last sets against the target', () => {
     });
 
     expect(written).toContain('Melhor série: Pendurado 35 s (30/11).');
+  });
+
+  it('puts the last time and what to do with the load beside today, once', () => {
+    const today = { ...plan('Agachamento livre', 3, 15, 25), id: 'b-1', workoutId: 'b' };
+    const written = text({
+      plan: [today, { ...plan('Remada', 3, 10, 15), rest_seconds: 90 }],
+      prescribed: [today, { ...plan('Stiff', 3, 10, 15), position: 1 }],
+      changes: [],
+      sets: [
+        ...did('Agachamento livre', '2026-11-30', [20, 20, 20]),
+        ...did('Remada', '2026-11-30', [10, 10, 10]),
+      ],
+    });
+
+    expect(written).toContain(
+      '- Agachamento livre: 3 séries, 15-25 reps. Em 30/11 fez 20,20,20: abaixo do teto de 25, manter a carga',
+    );
+    expect(written).toContain('- Stiff: 3 séries, 10-15 reps. Ainda sem registro');
+    expect(written).toContain('Outros movimentos da fase, última vez:');
+    expect(written).toContain('- Remada (3x10-15 reps, descanso 90 s): 30/11');
+    expect(written.match(/Agachamento livre/g)).toHaveLength(1);
+  });
+
+  it('does not say a movement was never done when the sets did not load', () => {
+    const today = plan('Stiff', 3, 10, 15);
+    const written = text({ plan: [today], prescribed: [today], missing: ['séries'] });
+
+    expect(written).not.toContain('Ainda sem registro');
+  });
+
+  it('takes only the load rule out of the notes of the phase', () => {
+    expect(
+      notesWithoutLoadRule(
+        'Pare 1 rep antes da falha. Bateu o teto de reps: aumente o peso. Dor é sinal para parar.',
+      ),
+    ).toBe('Pare 1 rep antes da falha. Dor é sinal para parar.');
+    expect(notesWithoutLoadRule('Aumente o peso devagar.')).toBe('Aumente o peso devagar.');
   });
 
   it('says nothing about the top when the week changes or the sets did not load', () => {
