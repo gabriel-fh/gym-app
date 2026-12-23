@@ -46,7 +46,7 @@ desenvolvimento.
 | Hoje       | fase, semana, treino do dia e a sessão inteira com descanso e alarme    |
 | Calendário | o mês com a letra de cada treino, folha do dia, hábitos e avaliações    |
 | Dieta      | refeições do dia, semana, compras, receitas, lembretes e dia difícil    |
-| Progresso  | Corpo e força (treino e foto do mês), Energia e libido (hábitos e nota) |
+| Progresso  | Corpo e força (treino e foto do mês), Energia e disposição (hábitos e nota) |
 | Coach      | conversa com streaming que lê o treino, com teto diário                 |
 | Perfil     | conta, aparência, alarme e a tela de configurações completa             |
 | Fase       | semanas em séries, repetir ou adiantar, diário, fechamento e relatório  |

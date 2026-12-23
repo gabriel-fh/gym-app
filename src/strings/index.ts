@@ -329,7 +329,7 @@ export const strings = {
   },
   focus: {
     body: 'Corpo e força',
-    energy: 'Energia e libido',
+    energy: 'Energia e disposição',
     monthPhoto: 'Foto do mês',
     monthPhotoHint: 'Uma por mês, no mesmo lugar e na mesma luz. Só você vê.',
     takePhoto: 'Tirar foto',
@@ -352,7 +352,7 @@ export const strings = {
       energy: 'Energia',
       sleep: 'Sono',
       mood: 'Humor',
-      libido: 'Libido',
+      libido: 'Disposição',
     },
     lastWeek: 'Semana passada: %s',
   },
