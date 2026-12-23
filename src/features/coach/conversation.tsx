@@ -6,6 +6,9 @@ import { Body, Caption, Muted } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
+import { Answer } from './answer';
+import { plainOf, spokenOf } from './answer-model';
+import { CopyAnswer } from './copy-answer';
 import { lastOrigin, noticeOf } from './origin';
 import type { Sent } from './sent';
 import { Thinking } from './thinking';
@@ -33,23 +36,26 @@ function Turn({ role, content, first, onRead, reading = false, onLayout }: TurnP
   if (role === 'assistant') {
     return (
       <View className={first ? '' : 'mt-3.5'} onLayout={onLayout}>
-        <Body>{content}</Body>
+        <Answer text={content} />
 
         {onRead ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRead}
-            className="-mb-2 mt-1 min-h-11 flex-row items-center gap-2 self-start active:opacity-60"
-          >
-            <MaterialCommunityIcons
-              name={reading ? 'stop-circle-outline' : 'volume-high'}
-              size={18}
-              color={reading ? colors.text : colors.textMuted}
-            />
-            <Caption className={`font-medium ${reading ? 'text-text' : 'text-text-muted'}`}>
-              {reading ? strings.coach.stopSpeaking : strings.coach.speak}
-            </Caption>
-          </Pressable>
+          <View className="-mb-2 mt-1 flex-row flex-wrap items-center gap-x-6">
+            <Pressable
+              accessibilityRole="button"
+              onPress={onRead}
+              className="min-h-11 flex-row items-center gap-2 active:opacity-60"
+            >
+              <MaterialCommunityIcons
+                name={reading ? 'stop-circle-outline' : 'volume-high'}
+                size={18}
+                color={reading ? colors.text : colors.textMuted}
+              />
+              <Caption className={`font-medium ${reading ? 'text-text' : 'text-text-muted'}`}>
+                {reading ? strings.coach.stopSpeaking : strings.coach.speak}
+              </Caption>
+            </Pressable>
+            <CopyAnswer text={plainOf(content)} />
+          </View>
         ) : null}
       </View>
     );
@@ -150,7 +156,7 @@ export function Conversation({ title, history, messages, shown, thinking, readin
               onLayout={index === 0 ? onFirstLayout : undefined}
               onRead={
                 message.role === 'assistant'
-                  ? () => reading.toggle(message.id, message.content)
+                  ? () => reading.toggle(message.id, spokenOf(message.content))
                   : undefined
               }
               reading={reading.speaking === message.id}

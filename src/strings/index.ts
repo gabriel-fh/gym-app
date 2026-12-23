@@ -544,6 +544,8 @@ export const strings = {
     micFailed: 'Não deu para ouvir. Tente de novo.',
     micSilent: 'Não ouvi nada.',
     speak: 'Ouvir a resposta',
+    copy: 'Copiar',
+    copied: 'Copiado',
     threads: 'Conversas',
     newThread: 'Nova conversa',
     noThreads: 'Nenhuma conversa ainda. A primeira pergunta abre uma.',

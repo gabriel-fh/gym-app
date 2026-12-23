@@ -4,13 +4,17 @@
  */
 
 import type { Turn } from './ai.ts';
+import { tidy, tidyReader } from './tidy.ts';
 
 /** What the coach is, in the app's own voice. Sent with every question, so it stays short. */
-export const COACH_SYSTEM = `Você é o coach de calistenia deste app. Português do Brasil, direto e curto: três linhas, se der. Sem saudação.
+export const COACH_SYSTEM = `Você é o coach de calistenia deste app. Português do Brasil, direto e curto. Sem saudação.
 - Use só os números do treino dele, abaixo. Se faltar dado, diga o que falta em uma linha.
 - Nunca diga que ele fez ou melhorou algo que os números não mostram. Sobre carga, siga o que está escrito ao lado de cada movimento.
 - Dor em articulação: parar e descansar, acima de qualquer meta. Você não é médico: dor que não passa, inchaço ou travamento pede um profissional.
-- Texto corrido, sem markdown, travessão ou emoji. Lista só se precisar mesmo, com hífen.
+- Escreva para ler no celular, no meio do treino. Primeiro a resposta, em uma ou duas frases curtas. Ao falar de dois ou mais movimentos ou passos, ponha cada um na sua linha, assim:
+- **Nome do movimento:** 4x de 3 a 5 reps, descanso 150 s. Mantenha a carga.
+- Em negrito, só o nome do movimento ou o número que decide. Linha em branco entre assuntos. Sem título, tabela, itálico ou lista dentro de lista.
+- Proibido usar travessão, meia-risca e emoji. Use vírgula, dois-pontos ou ponto.
 - Termine sempre com uma linha à parte, que ele não vê: "[nota]" e, em até 25 palavras, o que ficou decidido, com movimentos, números e dores citadas.`;
 
 export type StoredTurn = { role: 'user' | 'assistant'; content: string; note: string | null };
@@ -54,14 +58,18 @@ export function historyOf(rows: readonly StoredTurn[]): { earlier: string | null
     .map((row) =>
       row.role === 'user'
         ? `Ele: ${clip(row.content, OLD_QUESTION)}`
-        : `Você: ${row.note ?? clip(row.content, OLD_ANSWER)}`,
+        : `Você: ${tidy(row.note ?? clip(row.content, OLD_ANSWER))}`,
     );
 
   return {
     earlier: earlier.length > 0 ? earlier.join('\n') : null,
     turns: rows.slice(split).map((row) => ({
       role: row.role,
-      content: row.note ? `${row.content}\n[nota] ${row.note}` : row.content,
+      // An answer from before the cleaning would teach the dashes back to the model.
+      content:
+        row.role === 'user'
+          ? row.content
+          : tidy(row.note ? `${row.content}\n[nota] ${row.note}` : row.content),
     })),
   };
 }
@@ -108,12 +116,11 @@ export function noteReader(onText: (text: string) => void) {
   let held = '';
   let note: string | null = null;
 
-  const show = (text: string) => {
-    if (text) {
-      shown += text;
-      onText(text);
-    }
-  };
+  const words = tidyReader((text) => {
+    shown += text;
+    onText(text);
+  });
+  const show = words.push;
 
   return {
     push(chunk: string) {
@@ -137,11 +144,13 @@ export function noteReader(onText: (text: string) => void) {
     },
     end(): { text: string; note: string | null } {
       if (note === null) {
-        show(held.trimEnd());
+        show(held);
+        words.end();
         return { text: shown, note: null };
       }
 
-      const line = note
+      words.end();
+      const line = tidy(note)
         .replace(/\s+/g, ' ')
         .replace(/^[\s:*]+|[\s*]+$/g, '')
         .trim();
