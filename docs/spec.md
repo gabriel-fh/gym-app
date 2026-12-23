@@ -29,6 +29,7 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 | Sessão do Supabase              | MMKV criptografado (AES-256), chave no `expo-secure-store`                                  |
 | Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`                               |
 | Nova senha                      | link do e-mail, aberto no aparelho que pediu; o plano grátis não deixa pôr código no e-mail |
+| Trocar senha                    | no Perfil, com a senha atual conferida antes; derruba os outros aparelhos                   |
 | Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                                            |
 | Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado                                 |
 | Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano                        |

@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
 import ProfileScreen from '@/app/(tabs)/profile';
@@ -64,6 +65,16 @@ beforeEach(() => {
 });
 
 describe('profile', () => {
+  it('opens the change of password', async () => {
+    const screen = await render(<ProfileScreen />);
+
+    await act(async () => {
+      fireEvent.press(screen.getByText(strings.auth.changePassword));
+    });
+
+    expect(router.push).toHaveBeenCalledWith('/change-password');
+  });
+
   it('leaves the account only after the answer', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const screen = await render(<ProfileScreen />);
