@@ -76,7 +76,7 @@ function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className="min-h-14 flex-row items-center gap-3 active:opacity-60"
+      className="min-h-[56px] flex-row items-center gap-3 active:opacity-60"
     >
       <Body className="flex-1">{label}</Body>
       <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />

@@ -34,13 +34,13 @@ export function RoutineRow({ time, title, past, done = false, onOpen }: Props) {
       accessibilityLabel={`${time}, ${title}`}
       accessibilityState={{ checked: done }}
       onPress={onOpen}
-      className="min-h-11 flex-row items-center px-4 active:opacity-60"
+      className="min-h-[44px] flex-row items-center px-4 active:opacity-60"
     >
       {line}
       <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
     </Pressable>
   ) : (
-    <View accessible className="min-h-11 flex-row items-center px-4">
+    <View accessible className="min-h-[44px] flex-row items-center px-4">
       {line}
     </View>
   );

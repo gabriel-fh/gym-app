@@ -112,7 +112,7 @@ function HabitToday({
             shown: log?.version ?? null,
           });
         }}
-        className="min-h-11 justify-center rounded-md bg-surface-muted px-5 active:opacity-75"
+        className="min-h-[44px] justify-center rounded-md bg-surface-muted px-5 active:opacity-75"
       >
         <Body className="font-medium">{label}</Body>
       </Pressable>

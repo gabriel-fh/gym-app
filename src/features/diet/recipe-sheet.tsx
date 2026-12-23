@@ -41,7 +41,7 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className="min-h-12 justify-center active:opacity-60"
+      className="min-h-[48px] justify-center active:opacity-60"
     >
       <Body className="font-medium">{label}</Body>
     </Pressable>
@@ -84,7 +84,7 @@ function DishPhoto({ userId, meal }: { userId: string; meal: Meal }) {
         accessibilityLabel={strings.diet.takeDishPhoto}
         disabled={status === 'sending'}
         onPress={() => void take()}
-        className="min-h-14 flex-row items-center gap-3 active:opacity-60"
+        className="min-h-[56px] flex-row items-center gap-3 active:opacity-60"
       >
         <MaterialCommunityIcons name="camera-outline" size={20} color={colors.textMuted} />
         <Body className="flex-1 font-medium">{strings.diet.takeDishPhoto}</Body>

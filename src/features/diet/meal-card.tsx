@@ -83,7 +83,7 @@ export function NextMealCard({ meal, foods, onDone, onOpen, onFood }: NextProps)
           accessibilityRole="button"
           accessibilityLabel={strings.diet.seeRecipe}
           onPress={onOpen}
-          className="min-h-12 justify-center active:opacity-60"
+          className="min-h-[48px] justify-center active:opacity-60"
         >
           <Body className="font-medium">{strings.diet.seeRecipe}</Body>
         </Pressable>
@@ -120,7 +120,7 @@ export function EatenRow({ meal, fresh, onUndo, onOpen }: EatenProps) {
         accessibilityRole="button"
         accessibilityLabel={fill(strings.diet.eaten, slot, meal.title)}
         onPress={onOpen}
-        className="min-h-11 flex-1 flex-row items-center active:opacity-60"
+        className="min-h-[44px] flex-1 flex-row items-center active:opacity-60"
       >
         <Muted style={[{ width: TIME_WIDTH }, TABULAR]}>{meal.time}</Muted>
         <View className="flex-1 flex-row items-center gap-1.5">
@@ -135,7 +135,7 @@ export function EatenRow({ meal, fresh, onUndo, onOpen }: EatenProps) {
           accessibilityRole="button"
           accessibilityLabel={fill(strings.diet.undoMeal, slot)}
           onPress={onUndo}
-          className="-mr-2 min-h-11 justify-center px-2 active:opacity-60"
+          className="-mr-2 min-h-[44px] justify-center px-2 active:opacity-60"
         >
           <Body className="font-semibold">{strings.diet.undo}</Body>
         </Pressable>
