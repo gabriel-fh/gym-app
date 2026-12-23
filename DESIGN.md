@@ -385,7 +385,7 @@ tela prende a rolagem.
 
 ### Dois focos
 
-A tela se divide em "Corpo e força" e "Energia e libido". O segundo mostra os hábitos
+A tela se divide em "Corpo e força" e "Energia e disposição". O segundo mostra os hábitos
 marcados e a nota da semana lado a lado, e não tira conclusão de nenhum dos dois. Em
 branco é resposta válida: nada pede para ser preenchido.
 
@@ -424,7 +424,7 @@ então sem internet a tela continua inteira.
 e pelo CVV, sem cor de alerta. O dia vale como cumprido.
 
 **Nada promete efeito.** O texto diz que comer ajuda a evitar falta de nutrientes. Nunca
-diz que um alimento aumenta testosterona ou libido.
+diz que um alimento aumenta testosterona.
 
 ## Movimento
 

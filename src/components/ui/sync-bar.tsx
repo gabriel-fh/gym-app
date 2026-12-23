@@ -14,6 +14,9 @@ import { useThemeColors } from '@/theme';
 import { useBandSlot, useIsFirstBand } from './top-bands';
 import { Caption } from './typography';
 
+/** Longer than a write takes to be sent with signal, so an ordinary mark never shows it. */
+const WAITING_MS = 6000;
+
 /**
  * The band only speaks when something is waiting: no network, or writes still in the
  * queue. A connected app with an empty queue says nothing, because a permanent green
@@ -30,7 +33,21 @@ export function SyncBar() {
   const client = useQueryClient();
 
   const [online, setOnline] = useState(true);
-  const visible = !online || pending > 0;
+  // Every mark waits a moment to be sent. Showing the band for it pushed the whole screen
+  // down and back up at each tap of a list, so with signal it waits to see if it is stuck.
+  const [stuck, setStuck] = useState(false);
+  const waiting = pending > 0;
+  useEffect(() => {
+    if (!waiting) {
+      return;
+    }
+    const timer = setTimeout(() => setStuck(true), WAITING_MS);
+    return () => {
+      clearTimeout(timer);
+      setStuck(false);
+    };
+  }, [waiting]);
+  const visible = !online || failed > 0 || (waiting && stuck);
   const first = useIsFirstBand('sync');
 
   useBandSlot('sync', visible);

@@ -36,6 +36,7 @@ export function ExerciseThumb({ path, uri, size = 56, label }: Props) {
           contentFit="cover"
           cachePolicy="memory-disk"
           transition={120}
+          onLoad={image.onLoad}
           onError={image.onError}
         />
       ) : (

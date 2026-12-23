@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, ViewStyle, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -53,19 +53,35 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
       const trackW = useSharedValue<number>(0);
       const lastValue = useSharedValue<number>(current);
 
+      // The gesture is built once. A parent that passes a new function on every render
+      // would otherwise rebuild it at every step, in the middle of the drag.
+      const handlers = useRef({ onValueChange, onRelease });
       useEffect(() => {
+        handlers.current = { onValueChange, onRelease };
+      }, [onValueChange, onRelease]);
+
+      // The last step the finger set, which the thumb has already gone to.
+      const byHand = useRef<number | null>(null);
+
+      useEffect(() => {
+        if (byHand.current === current) {
+          return;
+        }
+        byHand.current = null;
         lastValue.value = current;
         pos.value = withSpring(fraction, SPRING_GLIDE);
       }, [fraction, current, pos, lastValue]);
 
       const commit = useCallback(
         (next: number) => {
-          const snapped = clamp(Math.round((next - min) / step) * step + min, min, max);
-          if (!controlled) setInternal(snapped);
-          onValueChange?.(snapped);
+          byHand.current = next;
+          if (!controlled) setInternal(next);
+          handlers.current.onValueChange?.(next);
         },
-        [controlled, onValueChange, min, max, step],
+        [controlled],
       );
+
+      const release = useCallback(() => handlers.current.onRelease?.(), []);
 
       const updateFromX = useCallback(
         (x: number) => {
@@ -77,10 +93,12 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
           const snapped = clamp(Math.round((raw - min) / step) * step + min, min, max);
           if (snapped !== lastValue.value) {
             lastValue.value = snapped;
+            // Moved here, on the UI thread: the thumb never waits for the screen.
+            pos.value = withSpring((snapped - min) / (max - min), SPRING_GLIDE);
             scheduleOnRN(commit, snapped);
           }
         },
-        [min, max, step, commit, trackW, lastValue],
+        [min, max, step, commit, trackW, lastValue, pos],
       );
 
       const gesture = useMemo(
@@ -97,11 +115,9 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
             })
             .onFinalize(() => {
               scaleY.value = withSpring(1, SPRING_BOUNCY);
-              if (onRelease) {
-                scheduleOnRN(onRelease);
-              }
+              scheduleOnRN(release);
             }),
-        [disabled, updateFromX, scaleY, onRelease],
+        [disabled, updateFromX, scaleY, release],
       );
 
       const onLayout = useCallback(

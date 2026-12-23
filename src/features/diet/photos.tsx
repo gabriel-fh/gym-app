@@ -25,6 +25,7 @@ export function DietImage({ path, label }: { path: string | null; label: string 
           contentFit="cover"
           cachePolicy="memory-disk"
           transition={120}
+          onLoad={image.onLoad}
           onError={image.onError}
         />
       ) : (
