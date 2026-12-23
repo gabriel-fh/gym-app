@@ -105,9 +105,28 @@ Vêm dos blocos de ajustes do próprio Reacticx, que acertam isso num telefone.
 | Raio de cartão                    | 20                          |
 | Raio de controle                  | 14                          |
 | Raio de campo e bloco pequeno     | 8                           |
-| Vão entre seções                  | 26                          |
+| Vão entre seções                  | 24                          |
+| Botão do cartão e do rodapé       | 56 (48 em ação menor)       |
 | Altura da tab bar                 | 80 mais o inset do aparelho |
 | Alvo de toque na sessão de treino | 56 no mínimo                |
+
+**Um rem são 16 px.** O NativeWind usa 14 por padrão, e por isso `h-11` media 38,5 e `p-4`
+media 14. `metro.config.js` fixa em 16, e as classes voltam a dizer a medida da tabela.
+
+## O que passou, o que vem, o que se faz
+
+A gramática veio da Dieta e vale em todas as telas.
+
+- **O que passou é linha solta na página, o que vem é cartão.** O item da vez é o cartão
+  grande, os seguintes são cartões menores. O que só se lê também fica sem cartão.
+- **Dentro do cartão a ação é compacta e fica à direita**, em frente a uma ação em texto à
+  esquerda (`TextAction`). Botão com texto não leva ícone.
+- **Largura inteira só no rodapé preso**, que é uma superfície própria, de topo arredondado e
+  sem sombra.
+- **A letra do treino fica à esquerda em linha e cartão.** À direita, só ao lado do título da
+  tela.
+- **Dia treinado é círculo cheio na cor do texto, hoje é círculo em brasa, dia que vem é
+  círculo cinza.** Igual na home, no Progresso e no Calendário.
 
 ## Ícones
 
@@ -159,7 +178,7 @@ O respiro que uma tela de aba deixa no fim é `tabBarHeight` mais o inset, pelo
 
 ## Treino (hoje)
 
-**O treino do dia vem logo depois da semana, com o botão acima da tab bar.** É a tarefa da
+**O treino do dia vem logo depois da semana, com "Pular" e "Começar" na mesma linha.** É a tarefa da
 tela. A faixa dos outros treinos fica embaixo e nunca repete o que o cartão do dia já
 mostra: o de hoje ou, no descanso, o próximo.
 
@@ -172,14 +191,18 @@ de `profiles`, o peso vem da última linha de `body_metrics`.
 
 ## Sessão de treino
 
-O treino do dia aparece inteiro numa tela, não um exercício por vez. Cada exercício é
-um bloco: caixa de marcar, foto, nome, a prescrição numa linha (`5x 2 reps`), a marca
-de contagem e, embaixo, a linha de descanso com o tempo e o play. O botão de finalizar
-fica preso no rodapé.
+O treino do dia aparece inteiro numa tela, em três partes: os feitos são linhas soltas no topo
+e, a partir de três, recolhem numa linha só; o exercício da vez é o cartão grande, com foto e
+"Registrar série"; os próximos são cartões de uma linha, com o mesmo botão em tamanho menor.
+"Finalizar treino" fica neutro no rodapé e só ganha brasa quando não falta série.
 
-É um plano que se percorre, não um assistente que decide onde você está. Tocar no bloco
-abre o exercício, e é lá que a série é registrada: foto grande, os dois blocos de fato
-(séries e repetições, carga), o descanso, as séries de hoje, o stepper e um botão.
+É um plano que se percorre, não um assistente que decide onde você está: qualquer exercício se
+abre, registra ou marca a qualquer hora, e o que recebeu a última série vira o da vez. Exercício
+por tempo ou até o máximo não se registra da lista, porque ela não tem como perguntar quanto
+deu: o botão abre o exercício.
+
+**No exercício, hoje e a última vez são colunas da mesma tabela.** É a conta que se faz antes de
+cada série. A série da vez é a faixa mais clara, e tocar numa série feita abre a edição.
 
 A tela do exercício usa o `parallax-header` do Reacticx: a foto ocupa o topo inteiro,
 encolhe ao rolar e entrega uma navbar com o voltar e o nome. É a única tela do app com
@@ -192,24 +215,22 @@ que está atrás: a barra virava um buraco transparente com um botão boiando, e
 `expo-image`, aplicado na imagem, que é desenho e não efeito de superfície, e o
 contraste vem de um véu escuro, não de uma película clara.
 
-As fotos são retrato, então o cabeçalho tem 340: mais baixo que isso corta a cabeça e
-os pés do movimento, que é a única coisa que a foto está ali para mostrar.
+O cabeçalho tem 232 e mostra a imagem inteira, sem cortar. Com 340 a carga, o descanso e a
+tabela não cabiam junto do rodapé na primeira tela.
 
 **A marca de contagem é a marca do app fazendo o seu trabalho.** Uma barra por série,
 preenchida conforme a série entra, e o traço em brasa cruzando a fileira quando todas
 estão. Lê-se de relance a um metro, que é por isso que é barra e não "3/5".
 
-**O descanso é a linha que já o nomeia, não um painel.** Parado, a linha mostra o que
-a fase pede e um play; rodando, ela conta ali mesmo e o play vira um stop, do mesmo
-tamanho. Não existe um segundo lugar na tela dizendo o mesmo número.
+**O descanso corre num lugar só.** Na lista ele é um cartão logo acima do exercício da vez; no
+exercício, ele toma o rodapé enquanto conta e devolve o lugar no fim.
 
-**O descanso acaba no zero.** O alarme toca e a linha volta a mostrar o que a fase pede.
+**O descanso acaba no zero.** O alarme toca e o painel some.
 Um cronômetro que continua subindo depois do alarme é um número sobre o passado ocupando
 o lugar da próxima série. O `+30 s` do alarme, por isso, começa um descanso novo quando
 já não há nenhum correndo.
 
-**O descanso pertence ao exercício que o começou.** O estado carrega o id, então só o
-bloco dono conta. Todos os blocos contando juntos é todos os blocos mentindo.
+**O descanso pertence ao exercício que o começou.** O estado carrega o id.
 
 **Voltar é voltar, não é desistir.** Sair da tela de treino não encerra nada: a sessão
 continua, e uma faixa em brasa embaixo da status bar diz isso de onde quer que eu
@@ -262,10 +283,8 @@ escolha de configuração, lida uma vez e deixada em paz; chip é valor marcado 
 uma folha, onde onze regiões do corpo precisam caber acima do teclado. Mesma regra nos
 dois: o selecionado é marcado por borda mais grossa e por peso, nunca só por cor.
 
-**O valor de uma série não compete com o cronômetro.** O stepper da série usa o passo
-`inline`, 32, porque é um número ajustado na mão logo depois da série. O passo
-`display`, 56, é do relógio de descanso, que é o único número desta parte do app lido
-do chão.
+**O valor de uma série não compete com o cronômetro.** No rodapé ele tem 48 e o relógio de
+descanso tem 56, que é o único número desta parte do app lido do chão.
 
 ## Calendário
 
@@ -276,13 +295,15 @@ mês empurra tudo que está embaixo dela.
 imprimindo os seus dias. Esconder a grade atrás de um estado vazio deixa as datas sem
 lugar nenhum.
 
-**A letra do treino se pinta conforme o mês acontece.** O bloco da letra nasce com o
-fundo quieto da página, fica em brasa quando o dia é concluído, e vira só contorno
-quando o dia pedia treino e passou sem nada. Forma carrega a diferença junto com a cor,
-então nada depende de enxergar o tom: cheio, contorno, fundo quieto, ponto, nada.
+**O dia se pinta conforme o mês acontece.** Treinado é círculo cheio na cor do texto, por vir é
+círculo cinza com a letra embaixo, descanso é um ponto e o que faltou fica sem círculo, com o
+número forte. Forma carrega a diferença junto com a cor. O dia aberto ganha um contorno.
 
-**Hoje é o círculo cheio em brasa,** o mesmo da fileira da semana na tela Hoje, por cima
-do estado e não no lugar dele: um dia pode ser hoje e estar feito ao mesmo tempo.
+**Hoje é o círculo cheio em brasa,** o mesmo da semana na tela Treino. Hoje já treinado leva um
+visto embaixo, porque um dia pode ser as duas coisas.
+
+**As datas não esperam o servidor.** O mês abre com os números no lugar e só os círculos
+carregam, também ao trocar de mês.
 
 **A avaliação é tela, não folha.** Dez testes máximos com descanso entre eles é uma
 sessão inteira, e dez campos não cabem numa folha. A folha do dia só a anuncia, com uma
@@ -295,9 +316,9 @@ foco do campo. A fila junta as escritas pela mesma chave, então digitar "70" n�
 dois registros.
 
 **Os hábitos da fase vivem no dia, não numa tela própria.** Um hábito é uma contagem
-por dia, então o lugar dele é o dia. A contagem se marca enchendo pastilhas, uma por
+por dia, então o lugar dele é o dia. A contagem se marca enchendo blocos numerados, uma por
 vez que a fase pede: a resposta é quase sempre uma, duas ou três, e um stepper gasta
-dois controles e um número para dizer isso. Tocar na última pastilha cheia devolve ela,
+dois controles e um número para dizer isso. Tocar no último bloco cheio devolve ele,
 que é a única forma de desfazer um toque sem querer. O dia de hoje se marca também em
 Progresso, "Energia e disposição", com um botão que conta uma vez por toque e, com o dia
 cheio, vira "Desfazer". Na aba Treino não: ali fica só o treino. Os outros dias continuam
@@ -315,19 +336,16 @@ com o que a semana inteira pede diz "faltam 2" numa segunda de manhã, quando n�
 nada. A conta vai do começo da fase até hoje, hoje incluído, então "Faltam N treinos" é
 dívida de verdade.
 
-**A faixa da semana diz qual dia deve.** Sete colunas, uma por dia: dia treinado leva a
-letra do treino, descanso fica vazio e dia que ainda vem fica tracejado. Hoje é marcado
-duas vezes, pelo anel em brasa e pelo peso da inicial, porque seleção e estado nunca
-dependem só de cor.
+**A faixa da semana é a mesma da tela Treino.** Duas faixas de sete dias desenhadas de jeitos
+diferentes liam como dois calendários.
 
 **A barra da fase fica junto do nome da fase.** Ela mede a fase inteira, não a semana,
 então a legenda é "Fase 1: Base de barra, 3 de 21 treinos": o escopo vem antes do
 número, no mesmo bloco.
 
-**A escada da barra são blocos, não um número grande.** O número do topo e os blocos
-diziam a mesma coisa duas vezes, e um deles era maior. Ficaram os blocos, que são a
-contagem, mais uma linha com a leitura e de onde ela veio: da melhor série registrada
-ou do teste da avaliação, nunca sem dizer qual.
+**A escada da barra são blocos, não um número grande.** São trinta, em três grupos de dez e em
+escala real, com o próximo degrau em negrito. Uma linha diz a leitura e de onde ela veio: da
+melhor série registrada ou do teste da avaliação, nunca sem dizer qual.
 
 **Reps de barra são uma coluna por treino.** Cada coluna soma as séries do movimento
 naquele treino. Barra negativa não entra: é outro exercício. Uma marca clara diz o que
@@ -345,7 +363,8 @@ linhas, uma por treino.
 **Eixo sem marca nenhuma é gráfico quebrado, não gráfico vazio.** Enquanto a fase não
 tem treino concluído, a seção diz isso em uma linha e não desenha o plano cartesiano.
 
-**"Onde dá para subir" compara a última sessão de cada treino com o que ela pediu.**
+**"Onde dá para subir" vem antes dos gráficos,** porque é a parte que pede ação. Compara a
+última sessão de cada treino com o que ela pediu.
 Cinco classificações e nada no meio: abaixo (alguma série menor que o mínimo), acima
 (todas no máximo e alguma passou), no teto (todas exatamente no máximo), na faixa
 (todas do mínimo para cima e alguma abaixo do máximo), sem meta (exercício sem reps
@@ -361,10 +380,13 @@ de outras cinco seções. As duas entram como linhas de 50 num bloco só, o idio
 lista do app, nunca como dois cartões. Tocar num recorde abre o movimento, que guarda a
 melhor série e os três últimos treinos.
 
-**A última vez fica ao lado do que vai ser feito.** Na tela do exercício, durante o
-treino, um bloco diz a data e as séries da última vez. É a conta que se faz antes de
-escolher a carga. Sem última vez não há bloco: um vazio ali seria só mais uma coisa para
-ler com a barra esperando.
+**A brasa não pinta gráfico.** Barras, escada e peso são da cor do texto; brasa é só o dia de
+hoje e a ação.
+
+**As fotos do corpo são uma linha por mês.** Cabem quantas quiser, e a ordem em que entram é a
+ordem em que ficam: mandando os ângulos sempre na mesma ordem, cada um para embaixo dele mesmo no
+mês anterior. A tela abre com os dois meses mais novos. Foto nova nunca apaga outra; apagar é na
+folha da foto, com confirmação.
 
 **Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
 estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha
@@ -392,9 +414,9 @@ branco é resposta válida: nada pede para ser preenchido.
 
 ## Coach
 
-**A conversa vazia oferece perguntas tiradas do treino.** Até três, do que ficou abaixo do
-pedido, do treino que faltou e da semana que vem. Tocar põe a pergunta no campo e não
-envia: quem pergunta é quem treina, e uma resposta custa.
+**A conversa vazia oferece perguntas tiradas do treino, logo acima do campo.** Até três, do que
+ficou abaixo do pedido, do treino que faltou e da semana que vem. Tocar põe a pergunta no campo
+e não envia: quem pergunta é quem treina, e uma resposta custa.
 
 **A espera tem luz passando.** "Pensando" é atravessado por um brilho, o mesmo gesto do
 esqueleto de carregamento. Com movimento reduzido, fica parado.
@@ -419,6 +441,10 @@ o botão ficar acima da barra. Quando é o relógio que troca a refeição, ela 
 
 **Nenhum número julga.** Sem calorias, nota, sequência ou aviso de refeição esquecida.
 O gasto do mês é uma barra neutra contra o teto, sem alerta quando passa.
+
+**Na lista de compras o que falta vem primeiro.** A linha marcada espera um instante antes de
+descer para "Comprado", para um segundo toque não pegar a de baixo. A caixa fica à direita, do
+lado do polegar.
 
 **A foto é da comida.** Até existir a foto do prato, os alimentos aparecem lado a lado numa
 faixa só, um por item, mais largo o que vem em maior quantidade e nunca abaixo de 68 px. A
@@ -462,11 +488,15 @@ Copiados e adaptados aos tokens em `src/components/ui/reacticx`:
 | `Shimmer`                       | Esqueleto de carregamento, no lugar de um spinner.                          |
 | `Toast`                         | Aviso que não interrompe.                                                   |
 | `icon-tile`, `squircle-view`    | Dependências dos acima.                                                     |
-| `animated-theme-toggle`         | Troca de tema no Perfil.                                                    |
 
 Componente decorativo não entra, mesmo existindo no registro.
 
 ## Estados
+
+**Tela que espera o servidor abre com esqueleto, nunca vazia.** O esqueleto tem a forma e a
+altura do que vem, e o cabeçalho já aparece pronto. Quem decide é o `isWaiting`, não o
+`isLoading` da consulta: este é falso antes de a busca começar, e a home abria dizendo que não
+havia fase.
 
 Toda tela desenha carregando, vazio, erro e sem conexão. Um estado vazio diz o que a
 tela vai guardar, em vez de dizer que não há nada.
