@@ -5,6 +5,9 @@
 
 export const MARK_VIEW_BOX = '0 0 1024 1024';
 
+/** The drawing without the icon's margin, so on a page it starts where the text does. */
+export const MARK_CROP = { x: 203.6, y: 292, width: 616.8, height: 440 } as const;
+
 /** Each bar is two polygons, the gap between them being where the stroke passes. */
 export const MARK_BARS: readonly (readonly string[])[] = [
   ['282,292 358,292 358,533 282,574.9', '282,702.9 358,660.9 358,732 282,732'],

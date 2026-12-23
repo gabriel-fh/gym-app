@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import type { AccessibilityState, StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 type TListTheme = 'light' | 'dark';
 
@@ -60,7 +60,12 @@ interface IListItem {
   children: ReactNode;
   readonly onPress?: () => void;
   readonly disabled?: boolean;
+  /** At work on what the tap asked for: it takes no other tap and keeps its full tone. */
+  readonly busy?: boolean;
   readonly destructive?: boolean;
+  readonly accessibilityRole?: 'button' | 'switch';
+  readonly accessibilityState?: AccessibilityState;
+  readonly testID?: string;
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -82,6 +87,8 @@ interface IListItemTitle {
 
 interface IListItemSubtitle {
   children: ReactNode;
+  /** Read aloud when it changes, for a line that answers a tap on its own row. */
+  readonly live?: boolean;
   readonly numberOfLines?: number;
   readonly style?: StyleProp<TextStyle>;
 }

@@ -46,6 +46,7 @@ export function Segments<Value extends string>({
               }
               onSelect(option.value);
             }}
+            hitSlop={{ top: 4, bottom: 4 }}
             style={{
               height: HEIGHT,
               borderRadius: radius.sm + 2,

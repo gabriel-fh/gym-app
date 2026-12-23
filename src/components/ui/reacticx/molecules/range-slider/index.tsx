@@ -1,10 +1,21 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, ViewStyle, type LayoutChangeEvent } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  ViewStyle,
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { Caption } from '@/components/ui/typography';
+import { radius } from '@/theme/tokens';
+
 import {
   ACTIVE_SCALE_Y,
+  LABEL_WIDTH,
+  NUDGE_SETTLE,
   SPRING_BOUNCY,
   SPRING_GLIDE,
   THEME,
@@ -22,6 +33,8 @@ const clamp = (v: number, lo: number, hi: number): number => {
   return Math.min(hi, Math.max(lo, v));
 };
 
+const ADJUST = [{ name: 'increment' }, { name: 'decrement' }];
+
 const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider> =
   memo<IRangeSlider>(
     ({
@@ -33,13 +46,15 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
       max = 100,
       step = 1,
       showTicks = true,
+      labels,
+      blankStart = false,
       disabled = false,
       trackColor = THEME.track,
-      fillColor = THEME.fill,
       thumbColor = THEME.thumb,
       tickColor = THEME.tick,
       style,
       accessibilityLabel,
+      valueText,
     }: IRangeSlider): React.JSX.Element & React.ReactElement & React.ReactNode => {
       const controlled = value !== undefined;
       const [internal, setInternal] = useState<number>(defaultValue);
@@ -81,14 +96,44 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
         [controlled],
       );
 
-      const release = useCallback(() => handlers.current.onRelease?.(), []);
+      // A step taken by a screen reader has no hand to lift, so the answer settles once the
+      // steps stop, or at once if the bar leaves the screen first.
+      const settling = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+      const release = useCallback(() => {
+        if (settling.current) {
+          clearTimeout(settling.current);
+          settling.current = null;
+        }
+        handlers.current.onRelease?.();
+      }, []);
+
+      useEffect(
+        () => () => {
+          if (settling.current) {
+            release();
+          }
+        },
+        [release],
+      );
+
+      const onAccessibilityAction = (event: AccessibilityActionEvent) => {
+        const by = event.nativeEvent.actionName === 'increment' ? step : -step;
+        const next = clamp(current + by, min, max);
+        if (disabled || next === current) return;
+
+        if (!controlled) setInternal(next);
+        handlers.current.onValueChange?.(next);
+        if (settling.current) clearTimeout(settling.current);
+        settling.current = setTimeout(release, NUDGE_SETTLE);
+      };
 
       const updateFromX = useCallback(
         (x: number) => {
           'worklet';
           const w = trackW.value;
-          if (w <= 0) return;
-          const ratio = clamp(x / w, 0, 1);
+          if (w <= TICK_INSET * 2) return;
+          const ratio = clamp((x - TICK_INSET) / (w - TICK_INSET * 2), 0, 1);
           const raw = min + ratio * (max - min);
           const snapped = clamp(Math.round((raw - min) / step) * step + min, min, max);
           if (snapped !== lastValue.value) {
@@ -130,12 +175,8 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
       );
 
       const thumbStyle = useAnimatedStyle<Pick<ViewStyle, 'transform' | 'left'>>(() => ({
-        left: pos.value * Math.max(0, trackW.value - THUMB_WIDTH),
+        left: TICK_INSET + pos.value * Math.max(0, trackW.value - TICK_INSET * 2) - THUMB_WIDTH / 2,
         transform: [{ scaleY: scaleY.value }],
-      }));
-
-      const fillStyle = useAnimatedStyle<Pick<ViewStyle, 'width'>>(() => ({
-        width: pos.value * Math.max(0, trackW.value - THUMB_WIDTH) + THUMB_WIDTH / 2,
       }));
 
       const ticks = useMemo(() => {
@@ -144,10 +185,10 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
         if (steps <= 0 || steps > 50) return [];
         const usable = trackWidth - TICK_INSET * 2;
         return Array.from({ length: steps + 1 }, (_, i) => ({
-          key: i,
-          left: TICK_INSET + (i / steps) * usable - TICK_SIZE / 2,
-        }));
-      }, [showTicks, trackWidth, min, max, step]);
+          value: min + i * step,
+          center: TICK_INSET + (i / steps) * usable,
+        })).slice(blankStart ? 1 : 0);
+      }, [showTicks, trackWidth, min, max, step, blankStart]);
 
       return (
         <GestureDetector gesture={gesture}>
@@ -156,7 +197,9 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={accessibilityLabel}
-            accessibilityValue={{ min, max, now: current }}
+            accessibilityValue={valueText ? { text: valueText } : { min, max, now: current }}
+            accessibilityActions={ADJUST}
+            onAccessibilityAction={onAccessibilityAction}
             accessibilityState={{ disabled }}
             style={[
               styles.track,
@@ -165,21 +208,28 @@ const RangeSlider: React.FC<IRangeSlider> & React.FunctionComponent<IRangeSlider
               style,
             ]}
           >
-            <Animated.View style={[styles.fill, { backgroundColor: fillColor }, fillStyle]} />
-
-            {ticks.map((t) => (
-              <View
-                key={t.key}
-                pointerEvents="none"
-                style={[
-                  styles.tick,
-                  {
-                    left: t.left,
-                    backgroundColor: tickColor,
-                  },
-                ]}
-              />
-            ))}
+            {ticks.map((t) =>
+              // Under the thumb the number would show on both sides of it.
+              t.value === current ? null : labels?.[t.value] !== undefined ? (
+                <Caption
+                  key={t.value}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={[styles.label, { left: t.center - LABEL_WIDTH / 2, color: tickColor }]}
+                >
+                  {labels[t.value]}
+                </Caption>
+              ) : (
+                <View
+                  key={t.value}
+                  pointerEvents="none"
+                  style={[
+                    styles.tick,
+                    { left: t.center - TICK_SIZE / 2, backgroundColor: tickColor },
+                  ]}
+                />
+              ),
+            )}
 
             <Animated.View style={[styles.thumb, { backgroundColor: thumbColor }, thumbStyle]} />
           </View>
@@ -192,19 +242,18 @@ const styles = StyleSheet.create({
   track: {
     height: TRACK_HEIGHT,
     width: '100%',
-    borderRadius: 10,
-
+    borderRadius: radius.md,
     overflow: 'hidden',
     justifyContent: 'center',
   },
   disabled: {
     opacity: 0.5,
   },
-  fill: {
+  label: {
     position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
+    width: LABEL_WIDTH,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   tick: {
     position: 'absolute',
@@ -218,7 +267,7 @@ const styles = StyleSheet.create({
     top: (TRACK_HEIGHT - THUMB_HEIGHT) / 2,
     width: THUMB_WIDTH,
     height: THUMB_HEIGHT,
-    borderRadius: 3,
+    borderRadius: 4,
   },
 });
 

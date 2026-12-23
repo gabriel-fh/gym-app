@@ -23,8 +23,10 @@ type Props = {
   title?: string;
   subtitle?: string;
   children: ReactNode;
-  /** Pinned within reach of the thumb. It is held by space, not by a rule. */
+  /** Pinned within reach of the thumb, on a surface of its own so the page ends under it. */
   footer?: ReactNode;
+  /** The footer sits on the page itself, for a field or for actions that bring no block. */
+  plainFooter?: boolean;
   scroll?: boolean;
   /** Something that sits beside the title, such as the step counter. */
   headerRight?: ReactNode;
@@ -40,6 +42,7 @@ export function Screen({
   subtitle,
   children,
   footer,
+  plainFooter = false,
   scroll = true,
   headerRight,
   above,
@@ -55,7 +58,7 @@ export function Screen({
    * leaves a hole between the band and the title.
    */
   const banded = useAnyBand();
-  const top = inTabs && banded ? 18 : insets.top + 28;
+  const top = inTabs && banded ? 18 : insets.top + (above ? 12 : 28);
 
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
@@ -83,8 +86,8 @@ export function Screen({
   );
 
   const header = title ? (
-    <View className="gap-2 px-5 pb-7">
-      {above ? <View className="pb-5">{above}</View> : null}
+    <View className="gap-2 px-5 pb-6">
+      {above ? <View className="pb-1">{above}</View> : null}
       <View className="flex-row items-start justify-between gap-4">
         <ScreenTitle className="flex-1">{title}</ScreenTitle>
         {headerRight}
@@ -151,7 +154,10 @@ export function Screen({
       ) : null}
 
       {footer ? (
-        <Animated.View className="gap-2 bg-background px-5 pt-3" style={footerBottom}>
+        <Animated.View
+          className={`gap-2 px-5 pt-3 ${plainFooter ? 'bg-background' : 'rounded-t-lg bg-surface'}`}
+          style={footerBottom}
+        >
           {footer}
         </Animated.View>
       ) : null}

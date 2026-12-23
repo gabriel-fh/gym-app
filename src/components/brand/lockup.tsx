@@ -1,24 +1,18 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
+import { Headline } from '@/components/ui/typography';
 import { useThemeColors } from '@/theme';
 
 import { Mark } from './mark';
 
-type Props = {
-  size?: number;
-  name: string;
-};
-
-/** The mark beside the name, set in the label voice so it reads as a stamp. */
-export function BrandLockup({ size = 28, name }: Props) {
+/** The mark beside the name, above the title of a page that has no tab bar yet. */
+export function BrandLockup({ name }: { name: string }) {
   const colors = useThemeColors();
 
   return (
-    <View className="flex-row items-center gap-3">
-      <Mark size={size} bars={colors.text} stroke={colors.accent} />
-      <Text style={{ letterSpacing: -0.3 }} className="font-bold text-text">
-        {name}
-      </Text>
+    <View className="flex-row items-center gap-2.5 pb-8 pt-4">
+      <Mark width={36} bars={colors.text} stroke={colors.accent} />
+      <Headline>{name}</Headline>
     </View>
   );
 }
