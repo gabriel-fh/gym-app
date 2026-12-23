@@ -106,7 +106,7 @@ Branch `etapa-7/acabamento`.
 
 ## Etapa 17: IA gratuita
 
-Branch `etapa-17/ia-gratuita`. Desenho em `docs/superpowers/specs/2026-12-22-ia-gratuita-design.md`.
+Branch `feat/ia-gratuita`. Desenho em `docs/superpowers/specs/2026-12-22-ia-gratuita-design.md`.
 
 - [x] `gpt-oss-120b` na Cloudflare e na Groq, um de reserva do outro
 - [x] Contexto mais curto e histórico por anotações
