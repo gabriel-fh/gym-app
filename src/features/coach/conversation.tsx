@@ -1,11 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useRef, useState, type ComponentRef } from 'react';
+import { Fragment, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, View, type LayoutChangeEvent } from 'react-native';
 
 import { Body, Caption, Muted } from '@/components/ui/typography';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 
+import { lastOrigin, noticeOf } from './origin';
 import type { Sent } from './sent';
 import { Thinking } from './thinking';
 import type { CoachMessage, useCoach } from './use-coach';
@@ -63,6 +64,15 @@ function Turn({ role, content, first, onRead, reading = false, onLayout }: TurnP
       <Body>{content}</Body>
     </View>
   );
+}
+
+/** Who took over the conversation, said once where it changed. */
+function Notice({ text }: { text: string | null }) {
+  return text ? (
+    <Caption accessibilityLiveRegion="polite" className="mt-3.5">
+      {text}
+    </Caption>
+  ) : null;
 }
 
 type Props = {
@@ -131,19 +141,21 @@ export function Conversation({ title, history, messages, shown, thinking, readin
         ) : null}
 
         {messages.map((message, index) => (
-          <Turn
-            key={message.id}
-            role={message.role}
-            content={message.content}
-            first={index === 0}
-            onLayout={index === 0 ? onFirstLayout : undefined}
-            onRead={
-              message.role === 'assistant'
-                ? () => reading.toggle(message.id, message.content)
-                : undefined
-            }
-            reading={reading.speaking === message.id}
-          />
+          <Fragment key={message.id}>
+            <Notice text={noticeOf(lastOrigin(messages.slice(0, index)), message.origin)} />
+            <Turn
+              role={message.role}
+              content={message.content}
+              first={index === 0}
+              onLayout={index === 0 ? onFirstLayout : undefined}
+              onRead={
+                message.role === 'assistant'
+                  ? () => reading.toggle(message.id, message.content)
+                  : undefined
+              }
+              reading={reading.speaking === message.id}
+            />
+          </Fragment>
         ))}
 
         {/* Until the stored turns arrive; once they do, they are the ones shown. */}
@@ -161,7 +173,10 @@ export function Conversation({ title, history, messages, shown, thinking, readin
                 />
               ) : null}
               {left.answer && entry.answer ? (
-                <Turn role="assistant" content={entry.answer} first={first && !left.question} />
+                <>
+                  <Notice text={noticeOf(lastOrigin(messages), entry.origin)} />
+                  <Turn role="assistant" content={entry.answer} first={first && !left.question} />
+                </>
               ) : null}
             </View>
           );

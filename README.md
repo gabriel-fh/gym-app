@@ -60,13 +60,25 @@ desenvolvimento.
 | `meal-idea`    | outro preparo com os itens da refeição, com limite de 20 pedidos por dia     |
 | `coach-speak`  | transforma a resposta do coach em áudio pt-BR, com teto de caracteres no mês |
 
-As três primeiras precisam do secret `ANTHROPIC_API_KEY` no projeto do Supabase. Sem ele respondem 503
-e o app diz na tela que o coach ainda não está ligado; na Dieta, a receita salva continua valendo. Outros três secrets são opcionais:
-`COACH_MODEL` e `REVIEW_MODEL` trocam o modelo sem deploy novo, e `AI_MONTHLY_BUDGET_USD`
-põe teto de gasto no mês, com padrão de 10 dólares.
+As três primeiras usam o `gpt-oss-120b` de graça em dois provedores. O coach pergunta à Cloudflare
+e, se a cota do dia acabar ou ela não responder, passa para a Groq com a mesma conversa e avisa na
+tela. A avaliação e a refeição fazem o caminho inverso, porque a Groq garante a resposta em JSON.
+Sem nenhuma chave elas respondem 503 e o app diz na tela que o coach ainda não está ligado; na
+Dieta, a receita salva continua valendo.
+
+| Secret                  | Para que serve                                                        |
+| ----------------------- | --------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | a conta da Cloudflare                                                 |
+| `CLOUDFLARE_API_TOKEN`  | token só com a permissão Workers AI                                   |
+| `GROQ_API_KEY`          | a chave da Groq                                                       |
+| `CLOUDFLARE_MODEL`      | opcional, troca o modelo sem deploy; padrão `@cf/openai/gpt-oss-120b` |
+| `GROQ_MODEL`            | opcional, troca o modelo sem deploy; padrão `openai/gpt-oss-120b`     |
+
+A migration vem antes do deploy, e o deploy antes do app novo:
 
 ```sh
-npx supabase secrets set ANTHROPIC_API_KEY=... --project-ref zhmkabeapfjiltvdaecj
+npx supabase db push
+npx supabase secrets set --env-file supabase/.env.ia --project-ref zhmkabeapfjiltvdaecj
 npx supabase functions deploy coach-chat phase-review meal-idea --project-ref zhmkabeapfjiltvdaecj
 ```
 

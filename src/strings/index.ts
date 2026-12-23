@@ -528,6 +528,11 @@ export const strings = {
     },
     thinking: 'Pensando',
     failed: 'Não deu para falar com o coach.',
+    outOfLimit:
+      'O limite grátis de hoje acabou e a reserva não respondeu. Tente em um minuto, ou depois das 21h, quando ele renova.',
+    switchedLimit: 'Limite diário da %s (%s) atingido. Trocado para %s, da %s.',
+    switchedDown: 'A %s (%s) não respondeu. Trocado para %s, da %s.',
+    switchedBack: 'De volta à %s (%s).',
     tooLong: 'Pergunta longa demais. Encurte para até 4.000 caracteres.',
     limit: 'O limite de hoje acabou. Volte amanhã.',
     noKey: 'O coach ainda não está ligado nesta conta.',

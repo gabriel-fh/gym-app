@@ -1,25 +1,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
+import { ask, jsonIn, Unanswered } from '../_shared/ai.ts';
+import { IDEA_SCHEMA, IDEA_SYSTEM, ideaPrompt, readIdea } from '../_shared/idea-model.ts';
+import { providersFor } from '../_shared/providers.ts';
 import {
   BALANCE_UNKNOWN,
   bookCall,
-  ceilingCost,
-  client,
   CORS,
   json,
-  modelFor,
-  monthlyBudget,
-  priceOf,
-  refusedByApi,
   releaseUsage,
   settleUsage,
-} from '../_shared/claude.ts';
-import { IDEA_SCHEMA, IDEA_SYSTEM, ideaPrompt, readIdea } from '../_shared/idea-model.ts';
+} from '../_shared/usage.ts';
 
-/** Six short steps, thinking included. It also prices the booking. */
+/** Six short steps, thinking included. */
 const MAX_OUTPUT = 4000;
 
-/** Enough to be curious every meal, and far from a loop running the month's money out. */
+/** Enough to be curious every meal, and far from a loop running the day's allowance out. */
 const DAILY_LIMIT = 20;
 
 /**
@@ -71,11 +67,9 @@ Deno.serve(async (request) => {
   const items = (meal.items as { text: string }[]).map((item) => item.text);
   const prompt = ideaPrompt({ title: meal.title, items, recipe: meal.recipe as string[] });
 
-  let anthropic;
+  const providers = providersFor('json', (name) => Deno.env.get(name));
 
-  try {
-    anthropic = client();
-  } catch {
+  if (providers.length === 0) {
     return json({ error: 'a IA ainda não tem chave configurada' }, 503);
   }
 
@@ -83,19 +77,15 @@ Deno.serve(async (request) => {
     Deno.env.get('SUPABASE_URL') ?? '',
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
   );
-  const model = modelFor('coach');
 
   const booked = await bookCall(
     admin,
     'ai_usage',
-    { user_id: user.id, function: 'meal-idea', model },
+    { user_id: user.id, function: 'meal-idea', model: providers[0].model },
     {
       column: 'cost_usd',
-      amount: ceilingCost(
-        [IDEA_SYSTEM, JSON.stringify(IDEA_SCHEMA), prompt].join('\n'),
-        MAX_OUTPUT,
-      ),
-      ceiling: monthlyBudget(),
+      amount: 0,
+      ceiling: 0,
       daily: { name: 'meal-idea', limit: DAILY_LIMIT },
     },
   );
@@ -106,41 +96,26 @@ Deno.serve(async (request) => {
       : json({ error: 'o limite de uso da IA foi atingido' }, 429);
   }
 
-  let answered = false;
-
   try {
-    const response = await anthropic.messages.create({
-      model,
-      max_tokens: MAX_OUTPUT,
+    // An answer outside the rules of the diet is not a recipe: the next host is asked.
+    const answer = await ask({
+      providers,
       system: IDEA_SYSTEM,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: IDEA_SCHEMA } },
-      messages: [{ role: 'user', content: prompt }],
+      turns: [{ role: 'user', content: prompt }],
+      maxTokens: MAX_OUTPUT,
+      effort: 'low',
+      schema: IDEA_SCHEMA,
+      accept: (text) => readIdea(jsonIn(text), items) !== null,
     });
-    answered = true;
 
-    const usage = priceOf(response.usage);
     await settleUsage(admin, 'ai_usage', booked.id, {
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      cache_read_tokens: usage.cacheReadTokens,
-      cache_write_tokens: usage.cacheWriteTokens,
-      cost_usd: usage.costUsd,
+      model: `${answer.origin.provider}/${answer.origin.model}`,
+      input_tokens: answer.inputTokens,
+      output_tokens: answer.outputTokens,
+      cache_read_tokens: answer.cachedTokens,
     });
 
-    // Anything but a finished turn is cut short or declined, and is not a recipe.
-    const text =
-      response.stop_reason === 'end_turn'
-        ? response.content
-            .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
-            .map((block) => block.text)
-            .join('')
-        : 'null';
-    const found = readIdea(JSON.parse(text), items);
-
-    if (!found) {
-      return json({ error: 'a resposta saiu das regras da dieta' }, 502);
-    }
-
+    const found = readIdea(jsonIn(answer.text), items);
     const idea = { ...found, at: new Date().toISOString() };
     const { error } = await db.from('meals').update({ idea }).eq('id', meal.id);
 
@@ -150,7 +125,8 @@ Deno.serve(async (request) => {
 
     return json({ idea });
   } catch (error) {
-    if (!answered && refusedByApi(error)) {
+    // A host that answered outside the rules counts too, so only a limit gives it back.
+    if (error instanceof Unanswered && error.reason === 'limit') {
       await releaseUsage(admin, 'ai_usage', booked.id);
     }
 

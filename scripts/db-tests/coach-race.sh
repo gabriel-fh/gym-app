@@ -10,7 +10,7 @@ sleep 2
 Q() { docker exec -i "$C" psql -U postgres -v ON_ERROR_STOP=1 -q -X "$@"; }
 HERE=$(dirname "$0")
 Q < "$HERE/coach-base.sql"
-for m in "$HERE"/../../supabase/migrations/202612051*_coach_*.sql; do Q < "$m" || { echo "migration failed: $m"; exit 1; }; done
+for m in "$HERE"/../../supabase/migrations/202612051*_coach_*.sql "$HERE"/../../supabase/migrations/20261222130000_coach_notes_and_origin.sql; do Q < "$m" || { echo "migration failed: $m"; exit 1; }; done
 
 A=00000000-0000-0000-0000-00000000000a
 X=00000000-0000-0000-0000-0000000000c1
@@ -55,6 +55,12 @@ say "the new attempt stores" "$(Q -tAc "select public.coach_store_reply('$S2', '
 say "only once" "$(Q -tAc "select public.coach_store_reply('$S2', '$NEW', gen_random_uuid(), 'again')")" "f"
 say "a fresh question is not taken" "$(Q -tAc "insert into public.coach_messages (id, user_id, role, content, thread_id, attempt) values ('00000000-0000-0000-0000-0000000000d3', '$A', 'user', 'q3', '$T', '$OLD'); select public.coach_take_send('00000000-0000-0000-0000-0000000000d3', '$A', '$NEW', 600)")" "f"
 say "the answer sits in the question's conversation" "$(Q -tAc "select thread_id from public.coach_messages where reply_to = '$S2'")" "$T"
+S3=00000000-0000-0000-0000-0000000000f7
+Q -c "insert into public.coach_messages (id, user_id, role, content, thread_id, attempt) values ('$S3', '$A', 'user', 'q7', '$T', '$NEW')"
+say "a store with a note and an origin" "$(Q -tAc "select public.coach_store_reply('$S3', '$NEW', gen_random_uuid(), 'a7', 'keep 3x8', '{\"provider\":\"Groq\"}')")" "t"
+say "keeps both with the answer" "$(Q -tAc "select note || ' ' || (ai->>'provider') from public.coach_messages where reply_to = '$S3'")" "keep 3x8 Groq"
+say "an answer from the old call has neither" "$(Q -tAc "select count(*) from public.coach_messages where reply_to = '$S2' and note is null and ai is null")" "1"
+say "the client cannot call the new one either" "$(Q -tAc "set role authenticated; select has_function_privilege('public.coach_store_reply(uuid,uuid,uuid,text,text,jsonb)', 'execute')")" "f"
 say "the client cannot call them" "$(Q -tAc "set role authenticated; select has_function_privilege('public.coach_store_reply(uuid,uuid,uuid,text)', 'execute')")" "f"
 
 

@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
-import { CORS, bookCall, json, releaseUsage } from '../_shared/claude.ts';
+import { CORS, bookCall, json, releaseUsage } from '../_shared/usage.ts';
 
 /**
  * Characters a month. Azure's free tier gives 500k and the free account never bills on

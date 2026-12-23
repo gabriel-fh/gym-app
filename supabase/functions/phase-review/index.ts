@@ -1,62 +1,25 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
+import { ask, Unanswered } from '../_shared/ai.ts';
+import { trainingContext } from '../_shared/context.ts';
+import { providersFor } from '../_shared/providers.ts';
+import { readReview, REVIEW_SCHEMA, REVIEW_SYSTEM, summaryOf } from '../_shared/review-model.ts';
 import {
-  CORS,
-  client,
-  json,
-  modelFor,
-  monthlyBudget,
-  priceOf,
   BALANCE_UNKNOWN,
   bookCall,
-  ceilingCost,
-  refusedByApi,
+  CORS,
+  json,
   releaseUsage,
   settleUsage,
-} from '../_shared/claude.ts';
-import { trainingContext } from '../_shared/context.ts';
+} from '../_shared/usage.ts';
 
 /**
  * The verdict on a phase. The numbers are not asked of the model: they are computed in
  * the app when the phase closes and stored with it. What the model adds is the reading
  * of those numbers and what to change next.
  */
-/** The longest verdict, thinking included. It also prices the booking. */
+/** The longest verdict, thinking included. */
 const MAX_OUTPUT = 4000;
-
-const SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['verdict', 'keep', 'change', 'next_goal', 'watch'],
-  properties: {
-    verdict: { type: 'string', description: 'O que a fase entregou, de duas a quatro frases.' },
-    keep: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'O que manteria na próxima fase, no máximo quatro itens.',
-    },
-    change: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'O que mudaria, no máximo quatro itens.',
-    },
-    next_goal: { type: 'string', description: 'O objetivo da próxima fase, em uma frase.' },
-    watch: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'Sinais de alerta, como dor recorrente. Vazio se não houver.',
-    },
-  },
-} as const;
-
-const SYSTEM = `Você avalia uma fase de treino de calistenia que acabou de fechar.
-
-Regras:
-- Português do Brasil, direto, sem saudação e sem elogio vazio.
-- Os números vêm no relatório. Não invente nenhum e não recalcule nada.
-- Aderência baixa é fato, não defeito de caráter: diga o que fazer com ela.
-- Dor repetida em articulação pesa mais que qualquer meta.
-- Nunca use travessão nem emoji.`;
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
@@ -111,11 +74,9 @@ Deno.serve(async (request) => {
       { onConflict: 'user_id,program_id' },
     );
 
-  let anthropic;
+  const providers = providersFor('json', (name) => Deno.env.get(name));
 
-  try {
-    anthropic = client();
-  } catch {
+  if (providers.length === 0) {
     await admin
       .from('phase_reviews')
       .update({ status: 'error', error: 'sem chave' })
@@ -126,7 +87,6 @@ Deno.serve(async (request) => {
   }
 
   let booking: string | null = null;
-  let answered = false;
 
   const failWith = async (message: string, body: unknown, status: number) => {
     await admin
@@ -153,59 +113,33 @@ Deno.serve(async (request) => {
     const booked = await bookCall(
       admin,
       'ai_usage',
-      { user_id: user.id, function: 'phase-review', model: modelFor('review') },
-      {
-        column: 'cost_usd',
-        amount: ceilingCost([SYSTEM, JSON.stringify(SCHEMA), prompt].join('\n'), MAX_OUTPUT),
-        ceiling: monthlyBudget(),
-      },
+      { user_id: user.id, function: 'phase-review', model: providers[0].model },
+      { column: 'cost_usd', amount: 0, ceiling: 0 },
     );
 
     if ('refused' in booked) {
-      return booked.refused === 'budget'
-        ? await failWith(
-            'teto do mês',
-            { error: 'o teto de gasto do mês com a IA foi atingido' },
-            429,
-          )
-        : await failWith('saldo não conferido', BALANCE_UNKNOWN, 503);
+      return await failWith('saldo não conferido', BALANCE_UNKNOWN, 503);
     }
 
     booking = booked.id;
 
-    const response = await anthropic.messages.create({
-      model: modelFor('review'),
-      max_tokens: MAX_OUTPUT,
-      system: SYSTEM,
-      output_config: { effort: 'high', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{ role: 'user', content: prompt }],
+    const answer = await ask({
+      providers,
+      system: REVIEW_SYSTEM,
+      turns: [{ role: 'user', content: prompt }],
+      maxTokens: MAX_OUTPUT,
+      effort: 'medium',
+      schema: REVIEW_SCHEMA,
+      accept: (text) => readReview(text) !== null,
     });
-    answered = true;
 
-    const text = response.content
-      .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
-      .map((block) => block.text)
-      .join('');
+    const review = readReview(answer.text);
 
-    const review = JSON.parse(text) as {
-      verdict: string;
-      keep: string[];
-      change: string[];
-      next_goal: string;
-      watch: string[];
-    };
+    if (!review) {
+      throw new Error('avaliação incompleta');
+    }
 
-    const summary = [
-      review.verdict,
-      review.keep.length > 0 ? `Manter: ${review.keep.join('; ')}.` : '',
-      review.change.length > 0 ? `Mudar: ${review.change.join('; ')}.` : '',
-      `Próxima fase: ${review.next_goal}`,
-      review.watch.length > 0 ? `De olho: ${review.watch.join('; ')}.` : '',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-
-    const usage = priceOf(response.usage);
+    const summary = summaryOf(review);
 
     await admin
       .from('phase_reviews')
@@ -214,18 +148,24 @@ Deno.serve(async (request) => {
       .eq('program_id', programId);
 
     await settleUsage(admin, 'ai_usage', booking, {
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      cache_read_tokens: usage.cacheReadTokens,
-      cache_write_tokens: usage.cacheWriteTokens,
-      cost_usd: usage.costUsd,
+      model: `${answer.origin.provider}/${answer.origin.model}`,
+      input_tokens: answer.inputTokens,
+      output_tokens: answer.outputTokens,
+      cache_read_tokens: answer.cachedTokens,
     });
 
     return json({ summary, review });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'falhou';
+    const message =
+      error instanceof Unanswered
+        ? error.reason === 'limit'
+          ? 'o limite grátis da IA acabou por hoje'
+          : 'a IA não respondeu, tente de novo'
+        : error instanceof Error
+          ? error.message
+          : 'falhou';
 
-    if (booking && !answered && refusedByApi(error)) {
+    if (booking && error instanceof Unanswered) {
       await releaseUsage(admin, 'ai_usage', booking);
     }
 

@@ -45,6 +45,9 @@ export type Target = {
 
 export type PrescribedRow = Target & { id: string; position: number; name: string };
 
+/** A movement of the phase, whichever workout it is in. */
+export type PlanRow = PrescribedRow & { workoutId: string };
+
 export type WeekChange = Partial<Target> & {
   program_workout_exercise_id: string;
   week_number: number;
@@ -56,6 +59,10 @@ export type SetRow = {
   seconds: number | null;
   load: number | null;
   date: string;
+  session?: string;
+  workoutId?: string | null;
+  setNumber?: number;
+  side?: 'left' | 'right' | null;
 };
 
 export type AssessmentRow = { key: string; label: string; unit: string };
@@ -147,11 +154,28 @@ export function entryOn(date: string, exceptions: readonly ExceptionRow[]): Sche
   return exceptions.find((row) => row.on_date === date) ?? null;
 }
 
+/** What the reads of the sets are called when they fail. */
+export const SETS = 'séries';
+
+const STATUSES: Record<string, string> = { partial: 'parcial', in_progress: 'em curso' };
+const ISSUES: Record<string, string> = {
+  pain: 'dor',
+  difficulty: 'dificuldade',
+  equipment: 'equipamento',
+  other: 'outro',
+};
+
+/** A day without its year, which every line would repeat; kept when it is another season's. */
+function short(date: string, today: string): string {
+  const day = `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  return Math.abs(daysBetween(date, today)) > 300 ? `${day}/${date.slice(2, 4)}` : day;
+}
+
 const range = (min: number | null, max: number | null, unit: string) =>
   min === null && max === null
     ? null
     : min !== null && max !== null && min !== max
-      ? `${min} a ${max} ${unit}`
+      ? `${min}-${max} ${unit}`
       : `${max ?? min} ${unit}`;
 
 /** One movement as the week asks for it, field by field over the base (null keeps the base). */
@@ -204,10 +228,120 @@ export function bestSets(rows: readonly SetRow[]): Best[] {
   return [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+type LastTime = {
+  name: string;
+  unit: 'reps' | 's';
+  date: string;
+  /** One number per set; a set done side by side counts once, by the weaker side. */
+  values: number[];
+  load: number | null;
+  target: string;
+  rest: number | null;
+  /** Every set the week asks for was done, and all of them reached the top of the range. */
+  atTop: boolean;
+  /** What to do with the load next time, and why. */
+  verdict: string;
+};
+
+/**
+ * The last time each movement of the phase was done, against what the phase asks of it.
+ * Whether the top was reached is worked out here: left to the model, the phase's rule
+ * "reached the top: add weight" was read as something that had happened.
+ */
+export function lastTimes(
+  plan: readonly PlanRow[],
+  changes: readonly WeekChange[],
+  phase: Phase,
+  sets: readonly SetRow[],
+): LastTime[] {
+  return [...new Set(plan.map((row) => row.name))].flatMap((name): LastTime[] => {
+    const all = sets.filter((row) => row.name === name);
+    const newest = all.reduce<SetRow | null>(
+      (last, row) => (!last || row.date > last.date ? row : last),
+      null,
+    );
+    if (!newest) {
+      return [];
+    }
+
+    const options = plan.filter((row) => row.name === name);
+    const base = options.find((row) => row.workoutId === newest.workoutId) ?? options[0];
+    const week = weekOf(phase, newest.date);
+    const change = changes.find(
+      (row) => row.program_workout_exercise_id === base.id && row.week_number === week,
+    );
+    const pick = <K extends keyof Target>(key: K): Target[K] =>
+      (change?.[key] ?? base[key]) as Target[K];
+
+    const unit = pick('reps_max') === null && pick('seconds_max') !== null ? 's' : 'reps';
+    const top = unit === 's' ? pick('seconds_max') : pick('reps_max');
+    const span =
+      unit === 's'
+        ? range(pick('seconds_min'), pick('seconds_max'), 's')
+        : range(pick('reps_min'), pick('reps_max'), 'reps');
+    const asked = pick('sets');
+
+    const bySet = new Map<number, number>();
+    const loads: number[] = [];
+    all
+      .filter((row) => row.date === newest.date && row.session === newest.session)
+      .forEach((row, index) => {
+        const value = unit === 's' ? row.seconds : row.reps;
+        if (value === null) {
+          return;
+        }
+        const number = row.setNumber ?? index + 1;
+        bySet.set(number, Math.min(value, bySet.get(number) ?? value));
+        loads.push(row.load ?? 0);
+      });
+    if (bySet.size === 0) {
+      return [];
+    }
+
+    const values = [...bySet].sort((a, b) => a[0] - b[0]).map(([, value]) => value);
+    const short = asked !== null && values.length < asked;
+    const atTop = top !== null && !short && values.every((value) => value >= top);
+    return [
+      {
+        name,
+        unit,
+        date: newest.date,
+        values,
+        load: Math.max(...loads) || null,
+        target: `${asked ? `${asked}x` : ''}${span ?? 'sem meta'}`,
+        rest: pick('rest_seconds'),
+        atTop,
+        verdict: atTop
+          ? 'chegou ao teto, pode subir a carga'
+          : short
+            ? `só ${values.length} de ${asked} séries, manter a carga`
+            : top === null
+              ? 'sem meta'
+              : `abaixo do teto de ${top}, manter a carga`,
+      },
+    ];
+  });
+}
+
+const said = (row: LastTime, day: (date: string) => string) =>
+  `${day(row.date)} fez ${row.values.join(',')}${row.unit === 's' ? ' s' : ''}${
+    row.load ? ` +${row.load} kg` : ''
+  }`;
+
+/**
+ * The phase's notes without the rule for adding weight. Its answer is worked out for each
+ * movement, and next to the numbers the rule itself was read as "he reached the top".
+ */
+export function notesWithoutLoadRule(notes: string): string {
+  return notes
+    .split(/(?<=[.!?])\s+/)
+    .filter((line) => !(/\bteto\b/i.test(line) && /\b(peso|carga)\b/i.test(line)))
+    .join(' ');
+}
+
 export type ContextInput = {
   today: string;
   profile: {
-    display_name: string | null;
     height_cm: number | null;
     equipment: string[] | null;
   } | null;
@@ -216,6 +350,8 @@ export type ContextInput = {
   workouts: readonly WorkoutRow[];
   /** The movements of today's workout, with the base numbers. */
   prescribed: readonly PrescribedRow[];
+  /** Every movement of the phase, for the last sets to be read against. */
+  plan?: readonly PlanRow[];
   changes: readonly WeekChange[];
   sets: readonly SetRow[];
   assessment: readonly AssessmentRow[];
@@ -257,13 +393,18 @@ export function prescribedWeek(input: ContextInput): number | null {
 export function writeContext(input: ContextInput): string {
   const lines: string[] = [];
   const { phase, today } = input;
+  const day = (date: string) => short(date, today);
+  const last = phase ? lastTimes(input.plan ?? [], input.changes, phase, input.sets) : [];
+  const told = new Set<string>();
+  // Without the week's changes the target is not known, and neither is the verdict.
+  const verdict = (row: LastTime) => (input.changesUnknown ? '' : `: ${row.verdict}`);
 
   lines.push(`Hoje é ${today} (${WEEKDAYS[isoWeekday(today)]}).`);
 
   if (input.profile) {
     const person = input.profile;
     lines.push(
-      `Pessoa: ${person.display_name ?? 'sem nome'}, ${person.height_cm ?? '?'} cm. Equipamento: ${
+      `${person.height_cm ? `Altura ${person.height_cm} cm. ` : ''}Equipamento: ${
         (person.equipment ?? []).join(', ') || 'nenhum'
       }.`,
     );
@@ -272,22 +413,25 @@ export function writeContext(input: ContextInput): string {
   if (phase) {
     const week = weekOf(phase, today);
     const started = today >= phase.starts_on;
+    const number = `Fase ${phase.phase_number}`;
+    const shift =
+      phase.week_offset === 0
+        ? ''
+        : ` (deslocada ${phase.week_offset > 0 ? '+' : ''}${phase.week_offset} pelo ritmo)`;
     lines.push(
-      `Fase ${phase.phase_number}: ${phase.name}. De ${phase.starts_on} a ${phase.ends_on}, ${phase.weeks} semanas.`,
+      `${phase.name.startsWith(number) ? phase.name : `${number}: ${phase.name}`}, de ${day(
+        phase.starts_on,
+      )} a ${day(phase.ends_on)}, ${
+        started
+          ? `semana ${week} de ${phase.weeks}${shift}`
+          : `${phase.weeks} semanas, ainda não começou`
+      }.`,
     );
-    lines.push(
-      started
-        ? `Semana em vigor: ${week} de ${phase.weeks}${
-            phase.week_offset === 0
-              ? ''
-              : ` (deslocada ${phase.week_offset > 0 ? '+' : ''}${phase.week_offset} pelo ritmo)`
-          }.`
-        : `A fase ainda não começou.`,
-    );
-    if (phase.goal) lines.push(`Objetivo da fase: ${phase.goal}`);
-    if (phase.coach_notes) lines.push(`Notas do coach: ${phase.coach_notes}`);
+    if (phase.goal) lines.push(`Objetivo: ${phase.goal}`);
+    const notes = notesWithoutLoadRule(phase.coach_notes ?? '');
+    if (notes) lines.push(`Regras da fase: ${notes}`);
     if (phase.goals && Object.keys(phase.goals).length > 0) {
-      lines.push(`Metas numéricas: ${JSON.stringify(phase.goals)}`);
+      lines.push(`Metas: ${JSON.stringify(phase.goals).replace(/"/g, '')}`);
     }
 
     const code = new Map(input.workouts.map((row) => [row.id, `${row.code} ${row.name}`]));
@@ -298,7 +442,7 @@ export function writeContext(input: ContextInput): string {
 
     const sequence = input.workouts.map((row) => `${row.code} ${row.name}`);
     if (sequence.length > 0) {
-      lines.push(`Sequência da fase, nesta ordem e voltando ao começo: ${sequence.join('; ')}.`);
+      lines.push(`Sequência, em ciclo: ${sequence.join('; ')}.`);
     }
 
     const queue = input.queue;
@@ -314,7 +458,7 @@ export function writeContext(input: ContextInput): string {
 
     if (queue && !queue.unknown) {
       lines.push(
-        `O descanso é contado por dias seguidos de treino: ${queue.workoutsInARow} de treino e ${queue.restDays} de descanso. Dias seguidos até ontem: ${queue.inARow}. Dia passado sem treino registrado entra como descanso e zera a contagem; descanso é sugestão, nunca bloqueio.`,
+        `Ritmo: ${queue.workoutsInARow} dias seguidos de treino e ${queue.restDays} de descanso. Dias seguidos até ontem: ${queue.inARow}. Dia sem registro é descanso e zera a conta; descanso é sugestão, nunca bloqueio.`,
       );
     }
 
@@ -335,27 +479,38 @@ export function writeContext(input: ContextInput): string {
           : `Treino de hoje: ${what}, prescrição da semana ${shownWeek}:`,
       );
       for (const row of [...input.prescribed].sort((a, b) => a.position - b.position)) {
+        const done = last.find((item) => item.name === row.name);
+        if (done) told.add(row.name);
         lines.push(
           `- ${prescribe(
             row,
             changes.find((change) => change.program_workout_exercise_id === row.id),
-          )}`,
+          )}${
+            done
+              ? `. Em ${said(done, day)}${verdict(done)}`
+              : input.plan && !input.missing.includes(SETS)
+                ? '. Ainda sem registro'
+                : ''
+          }`,
         );
       }
     } else {
       lines.push(`Hoje: ${label(entry)}.`);
     }
 
-    if (input.assessment.length > 0) {
+    const measured = input.assessment.filter((item) =>
+      input.results.some((row) => row.item_key === item.key && row.value !== null),
+    );
+    if (measured.length > 0) {
       const value = (kind: string, key: string) =>
         input.results.find((row) => row.kind === kind && row.item_key === key)?.value ?? null;
       lines.push(
-        `Avaliação da fase (inicial / final): ${input.assessment
+        `Avaliação (início/fim): ${measured
           .map((item) => {
             const show = (number: number | null) => (number === null ? '?' : String(number));
-            return `${item.label} ${show(value('initial', item.key))} / ${show(
+            return `${item.label} ${show(value('initial', item.key))}/${show(
               value('final', item.key),
-            )} ${item.unit}`;
+            )} ${item.unit === 'seconds' ? 's' : item.unit}`;
           })
           .join('; ')}.`,
       );
@@ -364,13 +519,42 @@ export function writeContext(input: ContextInput): string {
     lines.push('Nenhuma fase aberta.');
   }
 
-  const best = bestSets(input.sets);
+  const others = last.filter((row) => !told.has(row.name));
+  if (others.length > 0) {
+    lines.push(
+      `${told.size > 0 ? 'Outros movimentos da fase' : 'Movimentos da fase'}, última vez:`,
+      ...others.map(
+        (row) =>
+          `- ${row.name} (${row.target}${row.rest ? `, descanso ${row.rest} s` : ''}): ${said(row, day)}${verdict(row)}`,
+      ),
+    );
+  }
+  if (last.length > 0 && !input.changesUnknown) {
+    const top = last.filter((row) => row.atTop).map((row) => row.name);
+    lines.push(
+      top.length > 0
+        ? `Pode subir a carga só em: ${top.join(', ')}. Em todos os outros, manter.`
+        : 'Não é hora de subir a carga em nenhum movimento.',
+    );
+  }
+
+  // A best set the last time already shows is not said twice.
+  const best = bestSets(input.sets).filter(
+    (row) =>
+      !last.some(
+        (shown) =>
+          shown.name === row.name &&
+          shown.unit === row.unit &&
+          shown.load === row.load &&
+          shown.values.includes(row.value),
+      ),
+  );
   if (best.length > 0) {
     lines.push(
-      `Melhor série de cada movimento: ${best
+      `Melhor série: ${best
         .map(
           (row) =>
-            `${row.name} ${row.value} ${row.unit}${row.load ? ` com +${row.load} kg` : ''} (${row.date})`,
+            `${row.name} ${row.value} ${row.unit}${row.load ? ` +${row.load} kg` : ''} (${day(row.date)})`,
         )
         .join('; ')}.`,
     );
@@ -379,12 +563,12 @@ export function writeContext(input: ContextInput): string {
   const done = input.sessions.filter((row) => row.status !== 'discarded');
   if (done.length > 0) {
     lines.push(
-      `Últimos treinos: ${done
+      `Últimos treinos (dia, esforço, sono; - é sem nota): ${done
         .map(
           (row) =>
-            `${row.local_date} ${row.status}${row.effort ? ` esforço ${row.effort}` : ''}${
-              row.sleep ? ` sono ${row.sleep}` : ''
-            }`,
+            `${day(row.local_date)}${
+              row.status === 'completed' ? '' : ` ${STATUSES[row.status] ?? row.status}`
+            } ${row.effort || '-'} ${row.sleep || '-'}`,
         )
         .join('; ')}.`,
     );
@@ -395,7 +579,7 @@ export function writeContext(input: ContextInput): string {
       `Problemas anotados: ${input.issues
         .map(
           (row) =>
-            `${row.local_date} ${row.type}${row.body_area ? ` em ${row.body_area}` : ''}${
+            `${day(row.local_date)} ${ISSUES[row.type] ?? row.type}${row.body_area ? ` em ${row.body_area}` : ''}${
               row.intensity ? ` intensidade ${row.intensity}` : ''
             }${row.text ? `: ${row.text}` : ''}`,
         )

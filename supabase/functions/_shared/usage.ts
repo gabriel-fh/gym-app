@@ -1,94 +1,10 @@
-import Anthropic from 'npm:@anthropic-ai/sdk@0.69.0';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.4';
-
-const DEFAULT_MODEL = 'claude-opus-5-5';
-
-/**
- * One model for both functions, with a secret as escape hatch: trocar de modelo não pode
- * exigir deploy novo quando a conta está pegando fogo.
- */
-export function modelFor(kind: 'coach' | 'review'): string {
-  const name = kind === 'coach' ? 'COACH_MODEL' : 'REVIEW_MODEL';
-  return Deno.env.get(name)?.trim() || DEFAULT_MODEL;
-}
-
-/** Dollars per million tokens, for the cost written into `ai_usage`. */
-const PRICE = {
-  input: 4,
-  output: 20,
-  cacheRead: 0.2,
-  cacheWrite: 5,
-} as const;
-
-export type Usage = {
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens: number;
-  cacheWriteTokens: number;
-  costUsd: number;
-};
-
-export function client(): Anthropic {
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
-
-  if (!apiKey) {
-    throw new Error('missing ANTHROPIC_API_KEY');
-  }
-
-  // No retries inside the SDK: a retried call can leave an earlier attempt billed with no
-  // trace, and the booking is only given back when the one attempt was refused outright.
-  return new Anthropic({ apiKey, maxRetries: 0 });
-}
-
-/**
- * True when the API itself turned the call down with a status, which it does not bill. A
- * lost connection says nothing about whether the call ran, so it keeps its booking.
- */
-export function refusedByApi(error: unknown): boolean {
-  return error instanceof Anthropic.APIError && typeof error.status === 'number';
-}
-
-type RawUsage = {
-  input_tokens?: number | null;
-  output_tokens?: number | null;
-  cache_read_input_tokens?: number | null;
-  cache_creation_input_tokens?: number | null;
-};
-
-/** What the call cost, from what the API says it used. */
-export function priceOf(usage: RawUsage | null | undefined): Usage {
-  const input = usage?.input_tokens ?? 0;
-  const output = usage?.output_tokens ?? 0;
-  const cacheRead = usage?.cache_read_input_tokens ?? 0;
-  const cacheWrite = usage?.cache_creation_input_tokens ?? 0;
-
-  const costUsd =
-    (input * PRICE.input +
-      output * PRICE.output +
-      cacheRead * PRICE.cacheRead +
-      cacheWrite * PRICE.cacheWrite) /
-    1_000_000;
-
-  return {
-    inputTokens: input,
-    outputTokens: output,
-    cacheReadTokens: cacheRead,
-    cacheWriteTokens: cacheWrite,
-    costUsd,
-  };
-}
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 } as const;
-
-/** Dollars a month, across the two functions. Zero or less turns the ceiling off. */
-export function monthlyBudget(): number {
-  const raw = Number(Deno.env.get('AI_MONTHLY_BUDGET_USD') ?? '10');
-  return Number.isFinite(raw) ? raw : 10;
-}
 
 /** The most rows one answer of the API carries (`max_rows` in supabase/config.toml). */
 const PAGE = 1000;
@@ -137,16 +53,6 @@ export async function sumThisMonth(
     }
     after = String(rows[rows.length - 1].id);
   }
-}
-
-/**
- * The most a call can cost, in dollars, priced before it goes out. Every token is at
- * least one byte of what is sent, so the bytes bound the input, read at the dearest input
- * price; `max_tokens` bounds the output, thinking included.
- */
-export function ceilingCost(sent: string, maxOutput: number): number {
-  const bytes = new TextEncoder().encode(sent).length;
-  return (bytes * PRICE.cacheWrite + maxOutput * PRICE.output) / 1_000_000;
 }
 
 export type Booking = { id: string } | { refused: 'budget' | 'daily' | 'unknown' };

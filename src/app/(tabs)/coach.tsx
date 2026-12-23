@@ -101,7 +101,7 @@ export default function CoachScreen() {
         : randomUUID();
     retry.current = { question, threadId: asked, sendId };
 
-    const entry: Sent = { question, sendId, threadId: asked, userId, answer: '' };
+    const entry: Sent = { question, sendId, threadId: asked, userId, answer: '', origin: null };
     const stored = messages;
 
     haptics.send();
@@ -140,6 +140,10 @@ export default function CoachScreen() {
             ),
           );
         },
+        (origin) =>
+          setSent((current) =>
+            current.map((other) => (other.sendId === sendId ? { ...other, origin } : other)),
+          ),
       );
       retry.current = null;
       confirmThread(asked);

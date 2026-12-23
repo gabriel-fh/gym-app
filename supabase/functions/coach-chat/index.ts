@@ -1,27 +1,31 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4';
 
+import { ask, Unanswered, type Origin } from '../_shared/ai.ts';
 import {
-  CORS,
-  client,
-  json,
-  modelFor,
-  monthlyBudget,
-  priceOf,
+  coachSystem,
+  HISTORY_MESSAGES,
+  historyOf,
+  noteReader,
+  painsIn,
+  type StoredTurn,
+} from '../_shared/coach-model.ts';
+import { dayFrom, trainingContext } from '../_shared/context.ts';
+import { providersFor } from '../_shared/providers.ts';
+import { ABANDONED_MS, idFrom, sendState, threadTitle } from '../_shared/threads.ts';
+import {
   BALANCE_UNKNOWN,
   bookCall,
-  ceilingCost,
-  refusedByApi,
+  CORS,
+  json,
   releaseUsage,
   settleUsage,
-} from '../_shared/claude.ts';
-import { dayFrom, trainingContext } from '../_shared/context.ts';
-import { ABANDONED_MS, idFrom, sendState, threadTitle } from '../_shared/threads.ts';
+} from '../_shared/usage.ts';
 
 /** Messages a day. A personal app with one user needs a ceiling, not a quota system. */
 const DAILY_LIMIT = 40;
 /** The longest question taken. A dictated paragraph fits; a pasted log does not. */
 const MAX_MESSAGE = 4000;
-/** The longest answer, thinking included. It also prices the booking. */
+/** The longest answer, thinking included. */
 const MAX_OUTPUT = 2000;
 /**
  * Marks the end of the text and the start of an error in the stream. A record separator
@@ -29,19 +33,8 @@ const MAX_OUTPUT = 2000;
  */
 const FAILURE = '\u001e';
 
-/** What the coach is, in the app's own voice. */
-const SYSTEM = `Você é o coach de calistenia do Gabriel dentro do app dele.
-
-Como responder:
-- Português do Brasil, direto, curto. Nada de saudação, nada de vender nada.
-- Você vê o treino real dele, que vem abaixo. Use os números que estão lá e não invente nenhum.
-- Se faltar dado para responder, diga o que falta em uma linha.
-- Dor em articulação é sinal de parar e descansar, e isso vale mais que qualquer meta.
-- Você não é médico. Dor que não passa, inchaço ou travamento: mande procurar um profissional.
-- Nunca use travessão nem emoji.
-- Texto corrido, sem markdown: a tela mostra o que você escrever, cru. Nada de asterisco,
-  cerquilha, bloco de código ou negrito. Lista só se precisar mesmo, com hífen na frente.
-- Se der para responder em três linhas, responda em três.`;
+/** Around the record that says who is answering, sent before the first word to an app that reads it. */
+const ORIGIN = '\u001d';
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
@@ -77,7 +70,8 @@ Deno.serve(async (request) => {
   } | null;
   // An app that reads the failure marker says so; an older one gets the failure the way
   // it has always read it, as a line of text, so neither shows the other's format raw.
-  const marked = body?.stream === 2;
+  const marked = body?.stream === 2 || body?.stream === 3;
+  const tellsOrigin = body?.stream === 3;
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
 
   if (!message) {
@@ -197,11 +191,9 @@ Deno.serve(async (request) => {
     return json({ error: 'essa pergunta ainda está sendo respondida' }, 409);
   }
 
-  let anthropic;
+  const providers = providersFor('chat', (name) => Deno.env.get(name));
 
-  try {
-    anthropic = client();
-  } catch {
+  if (providers.length === 0) {
     return json({ error: 'o coach ainda não tem chave configurada' }, 503);
   }
 
@@ -210,18 +202,23 @@ Deno.serve(async (request) => {
     threadId
       ? db
           .from('coach_messages')
-          .select('role, content')
+          .select('role, content, note')
           .eq('thread_id', threadId)
           // A question taken over is already stored; it goes in once, as the new turn.
           .neq('id', sendId)
           .order('created_at', { ascending: false })
-          .limit(20)
-      : Promise.resolve({ data: [] as { role: string; content: string }[] }),
+          .limit(HISTORY_MESSAGES)
+      : Promise.resolve({ data: [] as StoredTurn[] }),
   ]);
 
-  const turns = (history.data ?? [])
-    .reverse()
-    .map((row) => ({ role: row.role as 'user' | 'assistant', content: row.content }));
+  // Answering without the conversation would look like the coach forgot it.
+  if ('error' in history && history.error) {
+    return json({ error: 'não deu para ler a conversa, tente de novo' }, 503);
+  }
+
+  const said = ((history.data ?? []) as StoredTurn[]).reverse();
+  const { earlier, turns } = historyOf(said);
+  const pains = painsIn(said);
 
   if (state === 'abandoned') {
     // Taken over with the question locked, only while it is still old and still has no
@@ -238,7 +235,7 @@ Deno.serve(async (request) => {
     }
   } else {
     // The question is stored before the booking, under the send id: a second request for
-    // the same send fails here instead of paying again, and a conversation deleted
+    // the same send fails here instead of asking again, and a conversation deleted
     // meanwhile is found out before anything is spent.
     const claimed = await admin.from('coach_messages').insert({
       id: sendId,
@@ -266,29 +263,24 @@ Deno.serve(async (request) => {
   const booking = await bookCall(
     admin,
     'ai_usage',
-    { user_id: user.id, function: 'coach-chat', model: modelFor('coach') },
+    { user_id: user.id, function: 'coach-chat', model: providers[0].model },
     {
       column: 'cost_usd',
-      amount: ceilingCost(
-        [SYSTEM, context, ...turns.map((turn) => turn.content), message].join('\n'),
-        MAX_OUTPUT,
-      ),
-      ceiling: monthlyBudget(),
+      amount: 0,
+      ceiling: 0,
       daily: { name: 'coach-chat', limit: DAILY_LIMIT },
     },
   );
 
   if ('refused' in booking) {
     await takeBack();
-    return booking.refused === 'budget'
-      ? json({ error: 'o teto de gasto do mês com a IA foi atingido' }, 429)
-      : booking.refused === 'daily'
-        ? json({ error: 'limite diário do coach atingido' }, 429)
-        : json(BALANCE_UNKNOWN, 503);
+    return booking.refused === 'daily'
+      ? json({ error: 'limite diário do coach atingido' }, 429)
+      : json(BALANCE_UNKNOWN, 503);
   }
 
   // Set once the app stops reading. The answer is still read to the end and stored, since
-  // it is being paid for, and a repeat of the send then gets it.
+  // it counts against the day's allowance, and a repeat of the send then gets it.
   let gone = false;
 
   const stream = new ReadableStream({
@@ -304,41 +296,34 @@ Deno.serve(async (request) => {
           gone = true;
         }
       };
-      const fail = (note: string) =>
-        push(marked ? `${FAILURE}${JSON.stringify({ error: note })}` : `\n[erro] ${note}`);
+      const fail = (note: string, reason?: string) =>
+        push(marked ? `${FAILURE}${JSON.stringify({ error: note, reason })}` : `\n[erro] ${note}`);
 
-      let answer = '';
-      let sent = false;
+      let origin: Origin | null = null;
 
       try {
-        const run = anthropic.messages.stream({
-          model: modelFor('coach'),
-          max_tokens: MAX_OUTPUT,
-          system: [
-            { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
-            { type: 'text', text: `O treino dele, hoje:\n${context}` },
-          ],
-          output_config: { effort: 'medium' },
-          messages: [...turns, { role: 'user', content: message }],
+        const words = noteReader(push);
+        const answer = await ask({
+          providers,
+          system: coachSystem(context, earlier, pains),
+          turns: [...turns, { role: 'user', content: message }],
+          maxTokens: MAX_OUTPUT,
+          effort: 'low',
+          onStart: (who) => {
+            origin = who;
+            if (tellsOrigin) {
+              push(`${ORIGIN}${JSON.stringify(who)}${ORIGIN}`);
+            }
+          },
+          onText: words.push,
         });
-
-        for await (const event of run) {
-          sent = true;
-          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            answer += event.delta.text;
-            push(event.delta.text);
-          }
-        }
-
-        const final = await run.finalMessage();
-        const usage = priceOf(final.usage);
+        const spoken = words.end();
 
         await settleUsage(admin, 'ai_usage', booking.id, {
-          input_tokens: usage.inputTokens,
-          output_tokens: usage.outputTokens,
-          cache_read_tokens: usage.cacheReadTokens,
-          cache_write_tokens: usage.cacheWriteTokens,
-          cost_usd: usage.costUsd,
+          model: `${answer.origin.provider}/${answer.origin.model}`,
+          input_tokens: answer.inputTokens,
+          output_tokens: answer.outputTokens,
+          cache_read_tokens: answer.cachedTokens,
         });
 
         // Stored only while this request still holds the question, in its conversation.
@@ -346,7 +331,9 @@ Deno.serve(async (request) => {
           p_question: sendId,
           p_attempt: attempt,
           p_id: crypto.randomUUID(),
-          p_content: answer,
+          p_content: spoken.text,
+          p_note: spoken.note,
+          p_ai: answer.origin,
         });
 
         if (stored.error) {
@@ -363,15 +350,15 @@ Deno.serve(async (request) => {
         }
       } catch (error) {
         console.error('coach-chat', error instanceof Error ? error.message : error);
-        // Refused by the API before the first event, the call was not billed; any other
-        // failure keeps its booking, since part of it may be.
-        if (!sent && refusedByApi(error)) {
+        // Nobody answered, so the question does not count against the day. One cut in the
+        // middle does.
+        if (!origin) {
           await releaseUsage(admin, 'ai_usage', booking.id);
         }
         await takeBack();
         // The words already sent stay on the screen as a draft; the marker says they are
         // not an answer, and nothing of them is stored as one.
-        fail('falhou');
+        fail('falhou', error instanceof Unanswered ? error.reason : undefined);
       } finally {
         if (!gone) {
           try {

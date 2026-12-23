@@ -1,9 +1,23 @@
 import { unstored, type Sent } from './sent';
 import type { CoachMessage } from './use-coach';
 
-const sent: Sent = { question: 'q', sendId: 's1', threadId: 't', userId: 'u', answer: 'a' };
+const sent: Sent = {
+  question: 'q',
+  sendId: 's1',
+  threadId: 't',
+  userId: 'u',
+  answer: 'a',
+  origin: null,
+};
 const turn = (id: string, role: 'user' | 'assistant', replyTo: string | null = null) =>
-  ({ id, role, content: id, at: '2026-12-01T12:00:00Z', replyTo }) satisfies CoachMessage;
+  ({
+    id,
+    role,
+    content: id,
+    at: '2026-12-01T12:00:00Z',
+    replyTo,
+    origin: null,
+  }) satisfies CoachMessage;
 
 describe('turns sent from here', () => {
   it('keeps both until stored', () => {
