@@ -30,15 +30,9 @@ export const signUpSchema = z.object({
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });
 
-/** Six digits unless the server is set to send more. */
-export const recoveryCodeSchema = z.object({
-  code: z.string().regex(/^\d{6,}$/, strings.auth.codeShort),
-});
-
 export const newPasswordSchema = z.object({ password: passwordSchema });
 
 export type SignInValues = z.infer<typeof signInSchema>;
 export type SignUpValues = z.infer<typeof signUpSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
-export type RecoveryCodeValues = z.infer<typeof recoveryCodeSchema>;
 export type NewPasswordValues = z.infer<typeof newPasswordSchema>;
