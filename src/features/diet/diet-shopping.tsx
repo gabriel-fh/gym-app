@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
@@ -88,22 +88,39 @@ function PriceField({
   );
 }
 
-function Row({
-  row,
-  onToggle,
-  onPaid,
-}: {
+type RowProps = {
   row: ShoppingRow;
-  onToggle: () => void;
-  onPaid: (paid: number | null) => void;
-}) {
+  first: boolean;
+  onChange: (itemId: string, next: Partial<ShoppingLog>) => void;
+};
+
+/** The rows are built again at every mark; only the one that says something new is drawn. */
+function sameRow(a: RowProps, b: RowProps): boolean {
   return (
-    <>
+    a.first === b.first &&
+    a.onChange === b.onChange &&
+    a.row.item === b.row.item &&
+    a.row.checked === b.row.checked &&
+    a.row.paid === b.row.paid &&
+    a.row.quantity === b.row.quantity &&
+    a.row.estimate === b.row.estimate
+  );
+}
+
+const Row = memo(function Row({ row, first, onChange }: RowProps) {
+  const id = row.item.id;
+
+  return (
+    <View
+      className={`min-h-14 flex-row items-center gap-1 py-2 ${
+        first ? '' : 'border-t border-border'
+      }`}
+    >
       <View className="-ml-2.5">
         <Tick
           checked={row.checked}
           label={fill(strings.diet.bought, row.item.name)}
-          onPress={onToggle}
+          onPress={() => onChange(id, { checked: !row.checked })}
         />
       </View>
       <View className="flex-1">
@@ -113,11 +130,11 @@ function Row({
       <PriceField
         label={fill(strings.diet.paidFor, row.item.name)}
         value={row.paid}
-        onChange={onPaid}
+        onChange={(paid) => onChange(id, paid === null ? { paid } : { paid, checked: true })}
       />
-    </>
+    </View>
   );
-}
+}, sameRow);
 
 const SHARES = [
   { share: 0, label: strings.diet.leftoverNone },
@@ -230,6 +247,16 @@ export function DietShopping({ userId, plan, logs, today }: Props) {
   const totals = shoppingTotals(rows);
   const [asking, setAsking] = useState(false);
 
+  // The same function for as long as the screen lives, so a mark draws its own row only.
+  const latest = useRef({ userId, logs, weekStart });
+  useEffect(() => {
+    latest.current = { userId, logs, weekStart };
+  }, [userId, logs, weekStart]);
+  const change = useCallback((itemId: string, next: Partial<ShoppingLog>) => {
+    const now = latest.current;
+    writeShopping(now.userId, [{ ...logOf(now.logs, itemId, now.weekStart), ...next }]);
+  }, []);
+
   const ask =
     !first &&
     (asking ||
@@ -252,9 +279,6 @@ export function DietShopping({ userId, plan, logs, today }: Props) {
     );
   }
 
-  const change = (itemId: string, next: Partial<ShoppingLog>) =>
-    writeShopping(userId, [{ ...logOf(logs, itemId, weekStart), ...next }]);
-
   return (
     <View className="gap-5">
       <View className="gap-0.5">
@@ -273,20 +297,12 @@ export function DietShopping({ userId, plan, logs, today }: Props) {
       {rows.length > 0 ? (
         <View className="rounded-lg bg-surface px-4">
           {rows.map((row, index) => (
-            <View
+            <Row
               key={`${weekStart}:${row.item.id}`}
-              className={`min-h-14 flex-row items-center gap-1 py-2 ${
-                index > 0 ? 'border-t border-border' : ''
-              }`}
-            >
-              <Row
-                row={row}
-                onToggle={() => change(row.item.id, { checked: !row.checked })}
-                onPaid={(paid) =>
-                  change(row.item.id, paid === null ? { paid } : { paid, checked: true })
-                }
-              />
-            </View>
+              row={row}
+              first={index === 0}
+              onChange={change}
+            />
           ))}
         </View>
       ) : (
