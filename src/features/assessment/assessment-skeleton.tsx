@@ -2,23 +2,48 @@ import { View } from 'react-native';
 
 import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
 
-const ROWS = [0, 1, 2, 3, 4];
+/** How many tests each block holds, as the phases so far ask for them. */
+const GROUPS = [1, 3, 4];
 
-/** The assessment while it loads: one line per test, its name and the field beside it. */
+/** The assessment while it loads: how to measure, then the tests in their blocks. */
 export function AssessmentSkeleton() {
   return (
     <SkeletonScreen>
-      <Skeleton width="80%" height={12} />
-      <View className="gap-4 rounded-lg bg-surface px-4 py-4">
-        {ROWS.map((row) => (
-          <View key={row} className="flex-row items-center gap-3">
-            <View className="flex-1 gap-2">
-              <Skeleton width="60%" height={14} tone="muted" />
-              <Skeleton width="35%" height={12} tone="muted" />
+      <View className="gap-1">
+        <View className="h-6 justify-center">
+          <Skeleton width={104} height={16} />
+        </View>
+        <View className="h-[44px] justify-around">
+          <Skeleton width="94%" height={14} />
+          <Skeleton width="68%" height={14} />
+        </View>
+      </View>
+
+      <View className="gap-2.5">
+        <View className="h-[18px] justify-center">
+          <Skeleton width="88%" height={12} />
+        </View>
+
+        <View className="gap-5">
+          {GROUPS.map((rows, group) => (
+            <View key={group} className="gap-2">
+              {group > 0 ? (
+                <View className="h-[18px] justify-center">
+                  <Skeleton width={184} height={12} />
+                </View>
+              ) : null}
+
+              <View className="rounded-lg bg-surface px-4 py-1">
+                {Array.from({ length: rows }, (_, row) => (
+                  <View key={row} className="h-16 flex-row items-center justify-between gap-3">
+                    <Skeleton width={row % 2 === 0 ? 116 : 88} height={14} tone="muted" />
+                    <Skeleton width={112} height={48} tone="muted" />
+                  </View>
+                ))}
+              </View>
             </View>
-            <Skeleton width={88} height={44} radius={14} tone="muted" />
-          </View>
-        ))}
+          ))}
+        </View>
       </View>
     </SkeletonScreen>
   );
