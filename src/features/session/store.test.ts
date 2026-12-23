@@ -325,6 +325,25 @@ describe('session store and the rest alarm', () => {
   });
 });
 
+describe('the note of an exercise', () => {
+  const notes = () => readQueue().filter((entry) => entry.table === 'exercise_notes');
+
+  it('is kept with the workout and queued for the server', () => {
+    useSessionStore.getState().saveNote('se-a', 'Usar magnésio');
+
+    expect(stored()?.exercises[0].note).toBe('Usar magnésio');
+    expect(notes().map((entry) => entry.payload)).toEqual([
+      { user_id: 'user-1', exercise_id: 'ex-a', text: 'Usar magnésio' },
+    ]);
+  });
+
+  it('left as it was, writes nothing over what the server holds', () => {
+    useSessionStore.getState().saveNote('se-a', '');
+
+    expect(notes()).toEqual([]);
+  });
+});
+
 describe('starting the rest from the list', () => {
   let clock = 1_000_000;
   beforeEach(() => {
