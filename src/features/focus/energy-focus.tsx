@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { BlockHeader } from '@/components/ui/block-header';
@@ -13,7 +14,7 @@ import { addDays, dayOfMonth } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
 
-import { checkinOf, habitWeeks, RATINGS, type Cell } from './energy';
+import { checkinOf, habitWeeks, RATINGS, type Cell, type Rating } from './energy';
 
 const INITIALS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 
@@ -26,6 +27,45 @@ const CELL: Record<Cell, string> = {
   none: 'bg-surface-muted',
   ahead: 'border border-border',
 };
+
+/**
+ * One question of the week. The number under the finger is this component's own, so a
+ * drag draws one row, and what is written is the answer the hand left on the bar.
+ */
+function WeekRating({
+  rating,
+  value,
+  onAnswer,
+}: {
+  rating: Rating;
+  value: number | null;
+  onAnswer: (rating: Rating, value: number | null) => void;
+}) {
+  const [held, setHeld] = useState<{ value: number | null } | null>(null);
+  // Read by the release, which comes before the last step has been drawn.
+  const latest = useRef<{ value: number | null } | null>(null);
+
+  return (
+    <Scale
+      label={strings.focus.ratings[rating]}
+      words={STEPS}
+      startsAt={0}
+      value={held ? held.value : value}
+      onChange={(next) => {
+        latest.current = { value: next };
+        setHeld(latest.current);
+      }}
+      onSettle={() => {
+        const answer = latest.current;
+        latest.current = null;
+        setHeld(null);
+        if (answer && answer.value !== value) {
+          onAnswer(rating, answer.value);
+        }
+      }}
+    />
+  );
+}
 
 /**
  * Sleep, walks, pelvic floor and how the week felt. It shows what was marked and what was
@@ -107,13 +147,11 @@ export function EnergyFocus({ userId }: { userId: string }) {
         <BlockHeader title={strings.focus.checkin} hint={strings.focus.checkinHint} />
 
         {RATINGS.map((rating) => (
-          <Scale
+          <WeekRating
             key={rating}
-            label={strings.focus.ratings[rating]}
-            words={STEPS}
-            startsAt={0}
+            rating={rating}
             value={now[rating]}
-            onChange={(value) => writeCheckin(userId, { ...now, [rating]: value })}
+            onAnswer={(which, value) => writeCheckin(userId, { ...now, [which]: value })}
           />
         ))}
 
