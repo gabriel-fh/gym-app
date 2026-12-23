@@ -70,7 +70,6 @@ function SetForm({
         onChange={setValue}
         unit={byTime ? strings.session.seconds : strings.session.reps}
         label={byTime ? strings.session.seconds : strings.session.reps}
-        size="inline"
       />
 
       <View className="gap-2.5">
@@ -81,7 +80,6 @@ function SetForm({
           max={80}
           unit="kg"
           label={strings.session.load}
-          size="inline"
           typeable
           decimals
         />
@@ -109,7 +107,6 @@ function SetForm({
         <View className="flex-1">
           <Button
             label={strings.session.saveSet}
-            icon="check"
             onPress={() => {
               onSave({
                 reps: byTime ? null : value,
