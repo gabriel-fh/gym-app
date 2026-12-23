@@ -45,6 +45,9 @@ export type Target = {
 
 export type PrescribedRow = Target & { id: string; position: number; name: string };
 
+/** A movement of the phase, whichever workout it is in. */
+export type PlanRow = PrescribedRow & { workoutId: string };
+
 export type WeekChange = Partial<Target> & {
   program_workout_exercise_id: string;
   week_number: number;
@@ -56,6 +59,10 @@ export type SetRow = {
   seconds: number | null;
   load: number | null;
   date: string;
+  session?: string;
+  workoutId?: string | null;
+  setNumber?: number;
+  side?: 'left' | 'right' | null;
 };
 
 export type AssessmentRow = { key: string; label: string; unit: string };
@@ -218,6 +225,89 @@ export function bestSets(rows: readonly SetRow[]): Best[] {
   return [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+type LastTime = {
+  name: string;
+  unit: 'reps' | 's';
+  date: string;
+  /** One number per set; a set done side by side counts once, by the weaker side. */
+  values: number[];
+  load: number | null;
+  target: string;
+  /** Every set the week asks for was done, and all of them reached the top of the range. */
+  atTop: boolean;
+};
+
+/**
+ * The last time each movement of the phase was done, against what the phase asks of it.
+ * Whether the top was reached is worked out here: left to the model, the phase's rule
+ * "reached the top: add weight" was read as something that had happened.
+ */
+export function lastTimes(
+  plan: readonly PlanRow[],
+  changes: readonly WeekChange[],
+  phase: Phase,
+  sets: readonly SetRow[],
+): LastTime[] {
+  return [...new Set(plan.map((row) => row.name))].flatMap((name): LastTime[] => {
+    const all = sets.filter((row) => row.name === name);
+    const newest = all.reduce<SetRow | null>(
+      (last, row) => (!last || row.date > last.date ? row : last),
+      null,
+    );
+    if (!newest) {
+      return [];
+    }
+
+    const options = plan.filter((row) => row.name === name);
+    const base = options.find((row) => row.workoutId === newest.workoutId) ?? options[0];
+    const week = weekOf(phase, newest.date);
+    const change = changes.find(
+      (row) => row.program_workout_exercise_id === base.id && row.week_number === week,
+    );
+    const pick = <K extends keyof Target>(key: K): Target[K] =>
+      (change?.[key] ?? base[key]) as Target[K];
+
+    const unit = pick('reps_max') === null && pick('seconds_max') !== null ? 's' : 'reps';
+    const top = unit === 's' ? pick('seconds_max') : pick('reps_max');
+    const span =
+      unit === 's'
+        ? range(pick('seconds_min'), pick('seconds_max'), 's')
+        : range(pick('reps_min'), pick('reps_max'), 'reps');
+    const asked = pick('sets');
+
+    const bySet = new Map<number, number>();
+    const loads: number[] = [];
+    all
+      .filter((row) => row.date === newest.date && row.session === newest.session)
+      .forEach((row, index) => {
+        const value = unit === 's' ? row.seconds : row.reps;
+        if (value === null) {
+          return;
+        }
+        const number = row.setNumber ?? index + 1;
+        bySet.set(number, Math.min(value, bySet.get(number) ?? value));
+        loads.push(row.load ?? 0);
+      });
+    if (bySet.size === 0) {
+      return [];
+    }
+
+    const values = [...bySet].sort((a, b) => a[0] - b[0]).map(([, value]) => value);
+    return [
+      {
+        name,
+        unit,
+        date: newest.date,
+        values,
+        load: Math.max(...loads) || null,
+        target: `${asked ? `${asked}x` : ''}${span ?? 'sem meta'}`,
+        atTop:
+          top !== null && values.length >= (asked ?? 1) && values.every((value) => value >= top),
+      },
+    ];
+  });
+}
+
 export type ContextInput = {
   today: string;
   profile: {
@@ -229,6 +319,8 @@ export type ContextInput = {
   workouts: readonly WorkoutRow[];
   /** The movements of today's workout, with the base numbers. */
   prescribed: readonly PrescribedRow[];
+  /** Every movement of the phase, for the last sets to be read against. */
+  plan?: readonly PlanRow[];
   changes: readonly WeekChange[];
   sets: readonly SetRow[];
   assessment: readonly AssessmentRow[];
@@ -301,7 +393,9 @@ export function writeContext(input: ContextInput): string {
       }.`,
     );
     if (phase.goal) lines.push(`Objetivo: ${phase.goal}`);
-    if (phase.coach_notes) lines.push(`Notas do coach: ${phase.coach_notes}`);
+    if (phase.coach_notes) {
+      lines.push(`Regras da fase (o que fazer, não o que ele já fez): ${phase.coach_notes}`);
+    }
     if (phase.goals && Object.keys(phase.goals).length > 0) {
       lines.push(`Metas: ${JSON.stringify(phase.goals).replace(/"/g, '')}`);
     }
@@ -380,7 +474,39 @@ export function writeContext(input: ContextInput): string {
     lines.push('Nenhuma fase aberta.');
   }
 
-  const best = bestSets(input.sets);
+  const last = phase ? lastTimes(input.plan ?? [], input.changes, phase, input.sets) : [];
+  if (last.length > 0) {
+    lines.push(
+      `Última vez de cada movimento, série a série, e a meta: ${last
+        .map(
+          (row) =>
+            `${row.name} ${day(row.date)} ${row.values.join(',')}${
+              row.load ? ` +${row.load} kg` : ''
+            } de ${row.target}`,
+        )
+        .join('; ')}.`,
+    );
+    if (!input.changesUnknown) {
+      const top = last.filter((row) => row.atTop).map((row) => row.name);
+      lines.push(
+        top.length > 0
+          ? `Bateram o teto em todas as séries, só neles cabe subir carga: ${top.join(', ')}.`
+          : 'Nenhum bateu o teto em todas as séries: não é hora de subir carga.',
+      );
+    }
+  }
+
+  // A best set the last time already shows is not said twice.
+  const best = bestSets(input.sets).filter(
+    (row) =>
+      !last.some(
+        (shown) =>
+          shown.name === row.name &&
+          shown.unit === row.unit &&
+          shown.load === row.load &&
+          shown.values.includes(row.value),
+      ),
+  );
   if (best.length > 0) {
     lines.push(
       `Melhor série: ${best

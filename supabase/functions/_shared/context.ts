@@ -4,7 +4,6 @@ import {
   dayFrom,
   entryOn,
   phaseOn,
-  prescribedWeek,
   writeContext,
   type ContextInput,
   type Phase,
@@ -22,9 +21,10 @@ const PAGE = 1000;
 /**
  * What the coach is allowed to know, written small. The whole log would be tens of
  * thousands of tokens and would say less: the day, the phase and week in force, what
- * today asks for as the app prescribes it, the best set of each movement, the
- * assessment, the last weeks of work and what hurt. A read that fails is named in the
- * context instead of dropped, so the coach does not answer from a gap as if it were zero.
+ * today asks for as the app prescribes it, the last time of each movement against its
+ * target, the best sets, the assessment, the last weeks of work and what hurt. A read
+ * that fails is named in the context instead of dropped, so the coach does not answer
+ * from a gap as if it were zero.
  */
 export async function trainingContext(
   db: SupabaseClient,
@@ -157,20 +157,26 @@ export async function trainingContext(
         : null);
     const entry = workoutId ? { program_workout_id: workoutId } : null;
 
-    if (entry?.program_workout_id) {
-      const prescribed = await db
+    if (input.workouts.length > 0) {
+      const plan = await db
         .from('program_workout_exercises')
         .select(
-          'id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, exercises(name)',
+          'id, program_workout_id, position, sets, reps_min, reps_max, seconds_min, seconds_max, rest_seconds, rir_target, exercises(name)',
         )
-        .eq('program_workout_id', entry.program_workout_id);
+        .in(
+          'program_workout_id',
+          input.workouts.map((row) => row.id),
+        )
+        .order('position', { ascending: true });
 
-      input.prescribed = rows('treino de hoje', prescribed).map((row) => ({
+      input.plan = rows('exercícios da fase', plan).map(({ program_workout_id, ...row }) => ({
         ...row,
+        workoutId: program_workout_id,
         name: (row as { exercises?: { name?: string } }).exercises?.name ?? '',
       }));
+      input.prescribed = input.plan.filter((row) => row.workoutId === entry?.program_workout_id);
 
-      if (input.prescribed.length > 0) {
+      if (input.plan.length > 0) {
         const changes = await db
           .from('program_week_overrides')
           .select(
@@ -178,9 +184,8 @@ export async function trainingContext(
           )
           .in(
             'program_workout_exercise_id',
-            input.prescribed.map((row) => row.id),
-          )
-          .eq('week_number', prescribedWeek(input) ?? 1);
+            input.plan.map((row) => row.id),
+          );
 
         input.changes = rows('ajustes da semana', changes);
         input.changesUnknown = Boolean(changes.error);
@@ -193,7 +198,7 @@ export async function trainingContext(
     const result = await db
       .from('set_logs')
       .select(
-        'id, reps, seconds, added_load_kg, created_at, session_exercises!inner(exercises(name), sessions!inner(status, local_date))',
+        'id, set_number, side, reps, seconds, added_load_kg, created_at, session_exercises!inner(exercises(name), sessions!inner(id, status, local_date, program_workout_id))',
       )
       .is('deleted_at', null)
       .neq('session_exercises.sessions.status', 'discarded')
@@ -211,7 +216,7 @@ export async function trainingContext(
         row as {
           session_exercises?: {
             exercises?: { name?: string };
-            sessions?: { local_date?: string };
+            sessions?: { id?: string; local_date?: string; program_workout_id?: string | null };
           };
         }
       ).session_exercises;
@@ -222,6 +227,10 @@ export async function trainingContext(
         seconds: row.seconds,
         load: row.added_load_kg === null ? null : Number(row.added_load_kg),
         date: parent?.sessions?.local_date ?? '',
+        session: parent?.sessions?.id,
+        workoutId: parent?.sessions?.program_workout_id ?? null,
+        setNumber: row.set_number,
+        side: row.side,
       };
     });
 

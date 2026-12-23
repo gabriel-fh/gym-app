@@ -3,11 +3,14 @@ import { weekInForce } from '@/features/phase/model';
 import {
   bestSets,
   dayFrom,
+  lastTimes,
   phaseOn,
   weekOf,
   writeContext,
   type ContextInput,
   type Phase,
+  type PlanRow,
+  type SetRow,
 } from '../../../supabase/functions/_shared/context-model';
 
 const phase: Phase = {
@@ -230,5 +233,132 @@ describe('a context read in part', () => {
 
       expect(text).toContain('Não afirme qual é o treino de hoje.');
     });
+  });
+});
+
+describe('the last sets against the target', () => {
+  const plan = (name: string, sets: number, min: number, max: number): PlanRow => ({
+    id: name,
+    workoutId: 'a',
+    position: 0,
+    name,
+    sets,
+    reps_min: min,
+    reps_max: max,
+    seconds_min: null,
+    seconds_max: null,
+    rest_seconds: null,
+    rir_target: null,
+  });
+  const did = (name: string, date: string, reps: number[], more: Partial<SetRow> = {}): SetRow[] =>
+    reps.map((value, index) => ({
+      name,
+      reps: value,
+      seconds: null,
+      load: null,
+      date,
+      session: date,
+      setNumber: index + 1,
+      side: null,
+      ...more,
+    }));
+  const text = (input: Partial<ContextInput>) => writeContext({ ...base, ...input });
+
+  it('does not let the rule of the phase pass for something he did', () => {
+    const written = text({
+      phase: { ...phase, coach_notes: 'Bateu o teto de reps em todas as séries: aumente o peso.' },
+      plan: [plan('Barra', 4, 3, 5), plan('Flexão', 4, 8, 12)],
+      sets: [
+        ...did('Barra', '2026-11-30', [4, 4, 4, 4]),
+        ...did('Flexão', '2026-11-30', [10, 10, 10, 10]),
+      ],
+    });
+
+    expect(written).toContain('Regras da fase (o que fazer, não o que ele já fez): Bateu o teto');
+    expect(written).toContain('Barra 30/11 4,4,4,4 de 4x3-5 reps');
+    expect(written).toContain('Flexão 30/11 10,10,10,10 de 4x8-12 reps');
+    expect(written).toContain('Nenhum bateu o teto em todas as séries: não é hora de subir carga.');
+  });
+
+  it('names only the movements that reached the top in every set asked for', () => {
+    const written = text({
+      plan: [plan('Barra', 3, 3, 5), plan('Flexão', 3, 8, 12), plan('Remada', 3, 10, 15)],
+      sets: [
+        ...did('Barra', '2026-11-30', [5, 5, 6]),
+        ...did('Flexão', '2026-11-30', [12, 12, 11]),
+        ...did('Remada', '2026-11-30', [15, 15]),
+      ],
+    });
+
+    expect(written).toContain(
+      'Bateram o teto em todas as séries, só neles cabe subir carga: Barra.',
+    );
+  });
+
+  it('counts a set done on both sides once, by the weaker side', () => {
+    const sides = [
+      ...did('Búlgaro', '2026-11-30', [12, 12, 12], { side: 'left' }),
+      ...did('Búlgaro', '2026-11-30', [12, 11, 12], { side: 'right' }),
+    ];
+
+    expect(lastTimes([plan('Búlgaro', 4, 8, 12)], [], phase, sides)).toMatchObject([
+      { values: [12, 11, 12], atTop: false },
+    ]);
+  });
+
+  it('reads the newest day whatever order the sets came in', () => {
+    const sets = [
+      ...did('Barra', '2026-11-28', [5, 5, 5]),
+      ...did('Barra', '2026-11-30', [3, 3, 3]),
+      ...did('Barra', '2026-11-26', [5, 5, 5]),
+    ];
+
+    expect(lastTimes([plan('Barra', 3, 3, 5)], [], phase, sets)).toMatchObject([
+      { date: '2026-11-30', values: [3, 3, 3], atTop: false },
+    ]);
+  });
+
+  it('asks for the sets of the week the day was in', () => {
+    const light = [{ program_workout_exercise_id: 'Barra', week_number: 2, sets: 2 }];
+    const sets = did('Barra', '2026-11-30', [5, 5]);
+
+    expect(lastTimes([plan('Barra', 4, 3, 5)], light, phase, sets)[0].atTop).toBe(true);
+    expect(lastTimes([plan('Barra', 4, 3, 5)], [], phase, sets)[0].atTop).toBe(false);
+  });
+
+  it('measures a hold in seconds, and shows the load', () => {
+    const hold = { ...plan('Prancha', 2, 0, 0), reps_min: null, reps_max: null };
+    const written = text({
+      plan: [{ ...hold, seconds_min: 45, seconds_max: 60 }, plan('Remada', 2, 10, 15)],
+      sets: [
+        ...did('Prancha', '2026-11-30', [0, 0], { reps: null, seconds: 60 }),
+        ...did('Remada', '2026-11-30', [12, 10], { load: 8 }),
+      ],
+    });
+
+    expect(written).toContain('Prancha 30/11 60,60 de 2x45-60 s');
+    expect(written).toContain('Remada 30/11 12,10 +8 kg de 2x10-15 reps');
+    expect(written).toContain('só neles cabe subir carga: Prancha.');
+  });
+
+  it('does not say again a best set the last time already shows', () => {
+    const written = text({
+      plan: [plan('Barra', 2, 3, 5)],
+      sets: [
+        ...did('Barra', '2026-11-30', [4, 4]),
+        ...did('Pendurado', '2026-11-30', [0], { reps: null, seconds: 35 }),
+      ],
+    });
+
+    expect(written).toContain('Melhor série: Pendurado 35 s (30/11).');
+  });
+
+  it('says nothing about the top when the week changes or the sets did not load', () => {
+    const sets = did('Barra', '2026-11-30', [5, 5]);
+
+    expect(text({ plan: [plan('Barra', 2, 3, 5)], sets, changesUnknown: true })).not.toContain(
+      'teto',
+    );
+    expect(text({ plan: [plan('Barra', 2, 3, 5)], sets: [] })).not.toContain('teto');
   });
 });
