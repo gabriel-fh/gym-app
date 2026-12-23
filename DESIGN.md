@@ -409,14 +409,23 @@ decide se ela existe é o ajuste do Android.
 
 ## Dieta
 
-**A próxima refeição é a única aberta.** As outras três são linhas com hora, nome e
-marca. Quem abre a aba está com fome, não procurando um painel.
+**Cartão é só o que falta comer.** O que já passou vira uma linha de 44 px solta na página,
+com o tique e, logo depois de marcar, "Desfazer". A próxima refeição é o cartão grande, o
+único com Brasa; as seguintes são cartões menores que abrem a folha. Todas penduram na
+mesma coluna de horas. Quem abre a aba está com fome, não procurando um painel.
+
+**"Já comi" está sempre à vista.** Ao abrir e ao marcar, a página desce só o necessário para
+o botão ficar acima da barra. Quando é o relógio que troca a refeição, ela não se mexe.
 
 **Nenhum número julga.** Sem calorias, nota, sequência ou aviso de refeição esquecida.
 O gasto do mês é uma barra neutra contra o teto, sem alerta quando passa.
 
-**A foto é da comida.** Até existir a foto do prato, os alimentos da refeição aparecem
-lado a lado. Nenhum ícone ou ilustração entra no lugar.
+**A foto é da comida.** Até existir a foto do prato, os alimentos aparecem lado a lado numa
+faixa só, um por item, mais largo o que vem em maior quantidade e nunca abaixo de 68 px. A
+quantidade fica em negrito embaixo da foto. Nenhum ícone ou ilustração entra no lugar.
+
+**O detalhe mora na folha.** Receita, peso pronto, motivo e foto do prato ficam a um toque e
+fora do cartão.
 
 **A receita salva vem primeiro.** "Outra ideia" fica ao lado dela e nunca a substitui,
 então sem internet a tela continua inteira.

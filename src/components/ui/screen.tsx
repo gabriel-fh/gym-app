@@ -1,5 +1,5 @@
 import { useSegments } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,17 @@ import { tabBarHeight } from '@/theme/tokens';
 import { useAnyBand } from './top-bands';
 import { Muted, ScreenTitle } from './typography';
 
+/** What a page asks of the screen it scrolls in. */
+export type ScreenHandle = {
+  /** Scrolls down just enough to put the end of a block above the tab bar, never up. */
+  reveal: (block: ComponentRef<typeof View>, animated: boolean) => void;
+};
+
+/** Air between a revealed block and the tab bar. */
+const REVEAL_GAP = 16;
+
 type Props = {
+  handle?: Ref<ScreenHandle>;
   title?: string;
   subtitle?: string;
   children: ReactNode;
@@ -25,6 +35,7 @@ type Props = {
 };
 
 export function Screen({
+  handle,
   title,
   subtitle,
   children,
@@ -45,6 +56,31 @@ export function Screen({
    */
   const banded = useAnyBand();
   const top = inTabs && banded ? 18 : insets.top + 28;
+
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  const viewport = useRef(0);
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      reveal: (block, animated) => {
+        const page = scroller.current?.getInnerViewRef();
+
+        if (!page) {
+          return;
+        }
+        block.measureLayout(page, (_x, y, _width, height) => {
+          const end = y + height + REVEAL_GAP - (viewport.current - bottom);
+
+          if (viewport.current > 0 && end > offset.current) {
+            scroller.current?.scrollTo({ y: end, animated });
+          }
+        });
+      },
+    }),
+    [bottom],
+  );
 
   const header = title ? (
     <View className="gap-2 px-5 pb-7">
@@ -76,6 +112,18 @@ export function Screen({
     <Animated.View className="flex-1 bg-background" style={lift}>
       {scroll ? (
         <ScrollView
+          ref={scroller}
+          onLayout={(event) => {
+            viewport.current = event.nativeEvent.layout.height;
+          }}
+          onScroll={
+            handle
+              ? (event) => {
+                  offset.current = event.nativeEvent.contentOffset.y;
+                }
+              : undefined
+          }
+          scrollEventThrottle={100}
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}

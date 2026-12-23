@@ -80,7 +80,17 @@ describe('the next meal', () => {
     expect(nextMeal(meals, 6 * 60)?.slot).toBe('breakfast');
     expect(nextMeal(meals, 11 * 60)?.slot).toBe('lunch');
     expect(nextMeal(meals, 13 * 60)?.slot).toBe('lunch');
-    expect(nextMeal(meals, 23 * 60)).toBeNull();
+    expect(nextMeal(meals, 14 * 60 + 31)?.slot).toBe('snack');
+  });
+
+  it('keeps the last meal until it is eaten, and then puts none forward', () => {
+    expect(nextMeal(meals, 23 * 60)?.slot).toBe('dinner');
+    expect(
+      nextMeal(
+        meals.map((meal) => ({ ...meal, done: meal.slot === 'dinner' })),
+        23 * 60,
+      ),
+    ).toBe(null);
   });
 
   it('moves on once it is eaten', () => {

@@ -7,7 +7,7 @@ import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Screen } from '@/components/ui/screen';
+import { Screen, type ScreenHandle } from '@/components/ui/screen';
 import { Segments } from '@/components/ui/segments';
 import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
 import { Body, Caption, Muted } from '@/components/ui/typography';
@@ -19,7 +19,7 @@ import { FoodSheet } from '@/features/diet/food-sheet';
 import { HardDay } from '@/features/diet/hard-day';
 import { menuWeek, planOn, type Food, type Meal } from '@/features/diet/model';
 import { MonthSpend } from '@/features/diet/month-spend';
-import { writeHardDay } from '@/features/diet/persist';
+import { markMeal, writeHardDay } from '@/features/diet/persist';
 import { RecipeSheet } from '@/features/diet/recipe-sheet';
 import { scheduleOf, withWorkoutHour } from '@/features/diet/routine';
 import { ShoppingNotice } from '@/features/diet/shopping-notice';
@@ -97,6 +97,10 @@ export default function DietScreen() {
   const recipeSheet = useRef<BottomSheetModal | null>(null);
   const [foods, setFoods] = useState<readonly Food[]>([]);
   const [recipeId, setRecipeId] = useState<string | null>(null);
+  // A meal of the week belongs to another day, so only one opened from Hoje can be marked.
+  const [ofToday, setOfToday] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const screen = useRef<ScreenHandle | null>(null);
 
   const plan = diet ? planOn(diet.phases, diet.plans, today) : null;
   const week = menuWeek(addDays(today, weeksAhead * 7));
@@ -130,8 +134,9 @@ export default function DietScreen() {
     setFoods(next);
     foodSheet.current?.present();
   };
-  const openRecipe = (meal: Meal) => {
+  const openRecipe = (meal: Meal, fromToday: boolean) => {
     setRecipeId(meal.id);
+    setOfToday(fromToday);
     recipeSheet.current?.present();
   };
 
@@ -173,6 +178,11 @@ export default function DietScreen() {
     );
   }
 
+  const mark = (meal: Meal, done: boolean) => {
+    setFresh(done ? meal.id : null);
+    markMeal({ userId, mealId: meal.id, date: today, done });
+  };
+
   const recipe =
     diet.plans.flatMap((row) => row.meals).find((meal) => meal.id === recipeId) ?? null;
 
@@ -205,6 +215,7 @@ export default function DietScreen() {
   return (
     <>
       <Screen
+        handle={screen}
         title={
           part === 'today'
             ? dayTitle(today)
@@ -225,7 +236,7 @@ export default function DietScreen() {
               onPress={() => setPart('shopping')}
             />
             <DietToday
-              userId={userId}
+              screen={screen}
               diet={diet}
               plan={plan}
               today={today}
@@ -235,18 +246,28 @@ export default function DietScreen() {
               )}
               training={trained}
               onFood={openFood}
-              onRecipe={openRecipe}
+              fresh={fresh}
+              onMark={mark}
+              onMeal={(meal) => openRecipe(meal, true)}
               onWorkout={() => router.navigate('/')}
-              onHardDay={() =>
-                writeHardDay(userId, {
-                  date: today,
-                  // Coming back to it keeps what was already ticked.
-                  done: diet.hardDays.find((day) => day.date === today)?.done ?? [],
-                  cancelledAt: null,
-                })
-              }
             />
             <View className="rounded-lg bg-surface px-4">
+              {today >= plan.startDate ? (
+                <>
+                  <LinkRow
+                    label={strings.diet.hard.open}
+                    onPress={() =>
+                      writeHardDay(userId, {
+                        date: today,
+                        // Coming back to it keeps what was already ticked.
+                        done: diet.hardDays.find((day) => day.date === today)?.done ?? [],
+                        cancelledAt: null,
+                      })
+                    }
+                  />
+                  <View className="border-t border-border" />
+                </>
+              ) : null}
               <LinkRow label={strings.diet.rules} onPress={() => router.push('/diet/rules')} />
               <View className="border-t border-border" />
               <LinkRow
@@ -263,7 +284,7 @@ export default function DietScreen() {
             planFor={(date) => planOn(diet.phases, diet.plans, date)}
             training={trainings}
             hard={hard}
-            onRecipe={openRecipe}
+            onRecipe={(meal) => openRecipe(meal, false)}
           />
         ) : (
           <>
@@ -279,7 +300,27 @@ export default function DietScreen() {
       </Screen>
 
       <FoodSheet ref={foodSheet} foods={foods} />
-      <RecipeSheet ref={recipeSheet} userId={userId} meal={recipe} cooked={plan.cooked} />
+      <RecipeSheet
+        ref={recipeSheet}
+        userId={userId}
+        meal={recipe}
+        foods={diet.foods}
+        cooked={plan.cooked}
+        day={
+          recipe && ofToday
+            ? {
+                done: diet.mealLogs.some(
+                  (log) => log.mealId === recipe.id && log.date === today && log.done,
+                ),
+                onMark: (done) => {
+                  recipeSheet.current?.dismiss();
+                  mark(recipe, done);
+                },
+              }
+            : null
+        }
+        onClose={() => recipeSheet.current?.dismiss()}
+      />
     </>
   );
 }
