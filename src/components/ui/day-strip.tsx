@@ -85,7 +85,7 @@ export function DayStrip({ days }: Props) {
               ]
                 .filter(Boolean)
                 .join(', ')}
-              className={`h-10 w-10 items-center justify-center rounded-full ${CELL[day.state]}`}
+              className={`h-9 w-9 items-center justify-center rounded-full ${CELL[day.state]}`}
             >
               <Text
                 style={{ fontVariant: ['tabular-nums'], fontSize: typeScale.body.size }}

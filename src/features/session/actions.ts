@@ -59,6 +59,18 @@ export function plannedLog(exercise: SessionExercise): 'set' | 'left' | 'right' 
 }
 
 /**
+ * What the button of an exercise does from the list. A hold and a set to the maximum are
+ * worth what came out of them, which the list has no way to ask, so it opens the exercise
+ * instead of writing down a number nobody measured.
+ */
+export function listAction(exercise: SessionExercise): 'log' | 'open' | 'rest' | null {
+  if (plannedLog(exercise) === null) {
+    return (exercise.target.restSeconds ?? 0) > 0 ? 'rest' : null;
+  }
+  return exercise.tracking === 'reps' ? 'log' : 'open';
+}
+
+/**
  * True when the next set logged is the one that reaches what the phase asks for. An extra
  * set past it, even after an undo opened the exercise again, closes nothing.
  */
@@ -248,6 +260,48 @@ export function currentExercise(draft: SessionDraft): SessionExercise | null {
   }
 
   return draft.exercises.find((entry) => entry.status === 'pending' && !isComplete(entry)) ?? null;
+}
+
+/**
+ * The exercise the list puts in front: the one resting, or else the one the last set went
+ * to, while it still owes sets. Done out of order, it stays there until it is finished.
+ */
+export function exerciseInHand(draft: SessionDraft): SessionExercise | null {
+  const restingId = draft.rest.status === 'running' ? draft.rest.exerciseId : null;
+  let latest: SessionExercise | null = null;
+  let at = '';
+
+  for (const exercise of draft.exercises) {
+    const last = lastSetOf(draft, exercise.id);
+
+    if (last && last.completedAt >= at) {
+      latest = exercise;
+      at = last.completedAt;
+    }
+  }
+
+  const held = [draft.exercises.find((entry) => entry.id === restingId), latest].find(
+    (entry) => entry && entry.status === 'pending' && !isComplete(entry),
+  );
+
+  return held ?? currentExercise(draft);
+}
+
+export type SessionSections = {
+  settled: SessionExercise[];
+  current: SessionExercise | null;
+  next: SessionExercise[];
+};
+
+/** The list in its three parts, each in the order the phase wrote it. */
+export function sectionsOf(draft: SessionDraft): SessionSections {
+  const current = exerciseInHand(draft);
+
+  return {
+    settled: draft.exercises.filter((entry) => entry.status !== 'pending'),
+    current,
+    next: draft.exercises.filter((entry) => entry.status === 'pending' && entry.id !== current?.id),
+  };
 }
 
 export function focusExercise(draft: SessionDraft, exerciseId: string): SessionDraft {

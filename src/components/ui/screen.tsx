@@ -1,5 +1,5 @@
 import { useSegments } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,12 +9,24 @@ import { tabBarHeight } from '@/theme/tokens';
 import { useAnyBand } from './top-bands';
 import { Muted, ScreenTitle } from './typography';
 
+/** What a page asks of the screen it scrolls in. */
+export type ScreenHandle = {
+  /** Scrolls down just enough to put the end of a block above the tab bar, never up. */
+  reveal: (block: ComponentRef<typeof View>, animated: boolean) => void;
+};
+
+/** Air between a revealed block and the tab bar. */
+const REVEAL_GAP = 16;
+
 type Props = {
+  handle?: Ref<ScreenHandle>;
   title?: string;
   subtitle?: string;
   children: ReactNode;
-  /** Pinned within reach of the thumb. It is held by space, not by a rule. */
+  /** Pinned within reach of the thumb, on a surface of its own so the page ends under it. */
   footer?: ReactNode;
+  /** The footer sits on the page itself, for a field or for actions that bring no block. */
+  plainFooter?: boolean;
   scroll?: boolean;
   /** Something that sits beside the title, such as the step counter. */
   headerRight?: ReactNode;
@@ -25,10 +37,12 @@ type Props = {
 };
 
 export function Screen({
+  handle,
   title,
   subtitle,
   children,
   footer,
+  plainFooter = false,
   scroll = true,
   headerRight,
   above,
@@ -44,11 +58,36 @@ export function Screen({
    * leaves a hole between the band and the title.
    */
   const banded = useAnyBand();
-  const top = inTabs && banded ? 18 : insets.top + 28;
+  const top = inTabs && banded ? 18 : insets.top + (above ? 12 : 28);
+
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  const viewport = useRef(0);
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      reveal: (block, animated) => {
+        const page = scroller.current?.getInnerViewRef();
+
+        if (!page) {
+          return;
+        }
+        block.measureLayout(page, (_x, y, _width, height) => {
+          const end = y + height + REVEAL_GAP - (viewport.current - bottom);
+
+          if (viewport.current > 0 && end > offset.current) {
+            scroller.current?.scrollTo({ y: end, animated });
+          }
+        });
+      },
+    }),
+    [bottom],
+  );
 
   const header = title ? (
-    <View className="gap-2 px-5 pb-7">
-      {above ? <View className="pb-5">{above}</View> : null}
+    <View className="gap-2 px-5 pb-6">
+      {above ? <View className="pb-1">{above}</View> : null}
       <View className="flex-row items-start justify-between gap-4">
         <ScreenTitle className="flex-1">{title}</ScreenTitle>
         {headerRight}
@@ -76,6 +115,18 @@ export function Screen({
     <Animated.View className="flex-1 bg-background" style={lift}>
       {scroll ? (
         <ScrollView
+          ref={scroller}
+          onLayout={(event) => {
+            viewport.current = event.nativeEvent.layout.height;
+          }}
+          onScroll={
+            handle
+              ? (event) => {
+                  offset.current = event.nativeEvent.contentOffset.y;
+                }
+              : undefined
+          }
+          scrollEventThrottle={100}
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -103,7 +154,10 @@ export function Screen({
       ) : null}
 
       {footer ? (
-        <Animated.View className="gap-2 bg-background px-5 pt-3" style={footerBottom}>
+        <Animated.View
+          className={`gap-2 px-5 pt-3 ${plainFooter ? 'bg-background' : 'rounded-t-lg bg-surface'}`}
+          style={footerBottom}
+        >
           {footer}
         </Animated.View>
       ) : null}

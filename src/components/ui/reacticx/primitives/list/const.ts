@@ -1,18 +1,15 @@
 // Adapted from the Reacticx registry to this project's tokens. The metrics are the
-// ones the registry's own settings blocks use, which read correctly on a phone: a
-// 50 dp row, a 19 dp glyph, and a 20 dp corner.
+// app's own: a 56 dp row, a 22 dp glyph in a 28 dp column, and a 20 dp corner.
 import { colors } from '@/theme/tokens';
 
 import type { IListPalette, TListTheme } from './types';
 
-const LIST_ROW_HEIGHT = 50;
+const LIST_ROW_HEIGHT = 56;
 const LIST_ROW_PADDING_X = 16;
 const LIST_CORNER_RADIUS = 20;
 const LIST_SECTION_GAP = 26;
-const LIST_ICON_WIDTH = 19;
-const LIST_ICON_GAP = 13;
-const LIST_SEPARATOR_INSET = LIST_ROW_PADDING_X + LIST_ICON_WIDTH + LIST_ICON_GAP;
-const LIST_SEPARATOR_INSET_ICON = LIST_SEPARATOR_INSET;
+const LIST_ICON_WIDTH = 28;
+const LIST_ICON_GAP = 12;
 
 const LIST_THEME: Record<TListTheme, IListPalette> = {
   dark: {
@@ -48,7 +45,5 @@ export {
   LIST_SECTION_GAP,
   LIST_ICON_WIDTH,
   LIST_ICON_GAP,
-  LIST_SEPARATOR_INSET,
-  LIST_SEPARATOR_INSET_ICON,
   LIST_THEME,
 };

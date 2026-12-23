@@ -1,17 +1,20 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
+import { Muted } from '@/components/ui/typography';
 import { exchangeLink } from '@/features/auth/exchange';
 import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
 
 /** Where the password reset link lands. The session it opens is only good for
  * setting a new password, so it goes straight to that screen. */
 export default function AuthRecoveryScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
+  const colors = useThemeColors();
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,8 +60,8 @@ export default function AuthRecoveryScreen() {
 
   return (
     <View className="flex-1 items-center justify-center gap-4 bg-background">
-      <ActivityIndicator />
-      <Text className="font-sans text-text-muted">{strings.auth.confirming}</Text>
+      <ActivityIndicator color={colors.textMuted} />
+      <Muted accessibilityLiveRegion="polite">{strings.auth.confirming}</Muted>
     </View>
   );
 }

@@ -119,18 +119,22 @@ export function minutesOf(time: Clock): number {
 }
 
 /** How long after its hour a meal is still the one coming up. */
-const STILL_ON_MIN = 90;
+const STILL_ON_MIN = 120;
 
 /**
  * The meal to put forward: the first one not eaten whose hour has not long gone. One
- * whose hour passed only stops being put forward; nothing says it was missed.
+ * whose hour passed only stops being put forward; nothing says it was missed. The last
+ * meal of the day has nothing after it to give way to, so it stays until it is eaten.
  */
 export function nextMeal<T extends { time: Clock; done: boolean }>(
   meals: readonly T[],
   nowMinutes: number,
 ): T | null {
+  const last = meals[meals.length - 1];
+
   return (
-    meals.find((meal) => !meal.done && minutesOf(meal.time) + STILL_ON_MIN >= nowMinutes) ?? null
+    meals.find((meal) => !meal.done && minutesOf(meal.time) + STILL_ON_MIN >= nowMinutes) ??
+    (last && !last.done ? last : null)
   );
 }
 

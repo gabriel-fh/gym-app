@@ -1,6 +1,6 @@
 import React, { Children, isValidElement, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { fontFamily, typeScale } from '@/theme/tokens';
 import { createCompoundComponent } from '@/shared/utils/create-compound-component';
@@ -21,8 +21,6 @@ import {
   LIST_ROW_HEIGHT,
   LIST_ROW_PADDING_X,
   LIST_SECTION_GAP,
-  LIST_SEPARATOR_INSET,
-  LIST_SEPARATOR_INSET_ICON,
   LIST_THEME,
 } from './const';
 import type {
@@ -62,7 +60,7 @@ const ListRoot: React.FC<IListRoot> = ({
 };
 
 const ListSeparator: React.FC<IListSeparator> = ({
-  inset = LIST_SEPARATOR_INSET,
+  inset = LIST_ROW_PADDING_X,
   spacing,
   style,
 }): React.JSX.Element & React.ReactNode => {
@@ -74,7 +72,11 @@ const ListSeparator: React.FC<IListSeparator> = ({
 
   return (
     <View
-      style={[styles.separator, { backgroundColor: palette.separator, marginLeft: inset }, style]}
+      style={[
+        styles.separator,
+        { backgroundColor: palette.separator, marginHorizontal: inset },
+        style,
+      ]}
     />
   );
 };
@@ -85,7 +87,14 @@ const ListSectionTitle: React.FC<IListSectionTitle> = ({
 }): React.JSX.Element & React.ReactNode => {
   const { palette } = useList('List.Section.Title');
 
-  return <Text style={[styles.sectionTitle, { color: palette.header }, style]}>{children}</Text>;
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[styles.sectionTitle, { color: palette.header }, style]}
+    >
+      {children}
+    </Text>
+  );
 };
 
 const ListSectionFooter: React.FC<IListSectionFooter> = ({
@@ -146,7 +155,7 @@ const ListItemContent: React.FC<IListItemContent> = ({ children, style }): React
 
 const ListItemTitle: React.FC<IListItemTitle> = ({
   children,
-  numberOfLines = 1,
+  numberOfLines,
   style,
 }): React.JSX.Element => {
   const { palette } = useList('List.Item.Title');
@@ -171,7 +180,8 @@ const ListItemTitle: React.FC<IListItemTitle> = ({
 
 const ListItemSubtitle: React.FC<IListItemSubtitle> = ({
   children,
-  numberOfLines = 1,
+  numberOfLines,
+  live = false,
   style,
 }): React.JSX.Element => {
   const { palette } = useList('List.Item.Subtitle');
@@ -180,6 +190,7 @@ const ListItemSubtitle: React.FC<IListItemSubtitle> = ({
   return (
     <Text
       numberOfLines={numberOfLines}
+      accessibilityLiveRegion={live ? 'polite' : undefined}
       style={[styles.subtitle, { color: palette.secondaryText }, style]}
     >
       {children}
@@ -196,17 +207,14 @@ const ListItemValue: React.FC<IListItemValue> = ({
   useListItem('List.Item.Value');
 
   return (
-    <Text
-      numberOfLines={numberOfLines}
-      style={[styles.value, { color: palette.secondaryText }, style]}
-    >
+    <Text numberOfLines={numberOfLines} style={[styles.value, { color: palette.text }, style]}>
       {children}
     </Text>
   );
 };
 
 const ListItemChevron: React.FC<IListItemChevron> = ({
-  size = 18,
+  size = 20,
   color,
   style,
 }): React.JSX.Element => {
@@ -214,7 +222,7 @@ const ListItemChevron: React.FC<IListItemChevron> = ({
   useListItem('List.Item.Chevron');
 
   return (
-    <Feather
+    <MaterialCommunityIcons
       name="chevron-right"
       size={size}
       color={color ?? palette.chevron}
@@ -223,16 +231,15 @@ const ListItemChevron: React.FC<IListItemChevron> = ({
   );
 };
 
-const hasIcon = (children: React.ReactNode): boolean =>
-  React.Children.toArray(children).some(
-    (child) => React.isValidElement(child) && child.type === ListItemIcon,
-  );
-
 const ListItem: React.FC<IListItem> = ({
   children,
   onPress,
   disabled = false,
+  busy = false,
   destructive = false,
+  accessibilityRole = 'button',
+  accessibilityState,
+  testID,
   style,
 }): React.JSX.Element => {
   const { palette } = useList('List.Item');
@@ -256,7 +263,10 @@ const ListItem: React.FC<IListItem> = ({
 
   const row = onPress ? (
     <AnimatedPressable
-      disabled={disabled}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={{ disabled: disabled || busy, busy, ...accessibilityState }}
+      disabled={disabled || busy}
+      testID={testID}
       onPress={onPress}
       onPressIn={() => setActive(1)}
       onPressOut={() => setActive(0)}
@@ -269,23 +279,15 @@ const ListItem: React.FC<IListItem> = ({
       {children}
     </AnimatedPressable>
   ) : (
-    <View style={rowStyle}>{children}</View>
+    <View accessible style={rowStyle}>
+      {children}
+    </View>
   );
 
   return (
     <ListItemContext.Provider value={ctx}>
       {row}
-      {isLast ? null : (
-        <View
-          style={[
-            styles.separator,
-            {
-              backgroundColor: palette.separator,
-              marginLeft: hasIcon(children) ? LIST_SEPARATOR_INSET_ICON : LIST_SEPARATOR_INSET,
-            },
-          ]}
-        />
-      )}
+      {isLast ? null : <ListSeparator />}
     </ListItemContext.Provider>
   );
 };
@@ -295,19 +297,18 @@ const styles = StyleSheet.create({
     gap: LIST_SECTION_GAP,
   },
   section: {
-    gap: 9,
+    gap: 8,
   },
   sectionTitle: {
-    fontFamily: fontFamily.semibold,
+    fontFamily: fontFamily.medium,
     fontSize: typeScale.caption.size,
     lineHeight: typeScale.caption.lineHeight,
-    paddingLeft: 2,
+    letterSpacing: typeScale.caption.tracking,
   },
   sectionFooter: {
     fontFamily: fontFamily.regular,
     fontSize: typeScale.caption.size,
     lineHeight: typeScale.caption.lineHeight,
-    paddingLeft: 2,
   },
   // A step in tone lifts the card off the ground. A hairline around it would be the
   // second elevation cue, which this world refuses.
@@ -337,7 +338,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     justifyContent: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
     gap: 1,
   },
   title: {
@@ -353,17 +354,20 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: typeScale.caption.size,
     lineHeight: typeScale.caption.lineHeight,
+    letterSpacing: typeScale.caption.tracking,
   },
   value: {
-    fontFamily: fontFamily.regular,
-    fontSize: 15,
+    fontFamily: fontFamily.semibold,
+    fontSize: typeScale.body.size,
+    letterSpacing: typeScale.body.tracking,
     // Values are read down a column: 18:30 under 178 under 74,5.
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
     marginLeft: 'auto',
   },
+  // The glyph has air inside its box, so it is pulled out to the edge of the card's text.
   chevron: {
-    marginLeft: 2,
+    marginRight: -4,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

@@ -7,19 +7,19 @@ import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Screen } from '@/components/ui/screen';
+import { Screen, type ScreenHandle } from '@/components/ui/screen';
 import { Segments } from '@/components/ui/segments';
-import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
 import { Body, Caption, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { DietShopping } from '@/features/diet/diet-shopping';
+import { DietSkeleton } from '@/features/diet/diet-skeleton';
 import { DietToday } from '@/features/diet/diet-today';
 import { DietWeek } from '@/features/diet/diet-week';
 import { FoodSheet } from '@/features/diet/food-sheet';
 import { HardDay } from '@/features/diet/hard-day';
 import { menuWeek, planOn, type Food, type Meal } from '@/features/diet/model';
 import { MonthSpend } from '@/features/diet/month-spend';
-import { writeHardDay } from '@/features/diet/persist';
+import { markMeal, writeHardDay } from '@/features/diet/persist';
 import { RecipeSheet } from '@/features/diet/recipe-sheet';
 import { scheduleOf, withWorkoutHour } from '@/features/diet/routine';
 import { ShoppingNotice } from '@/features/diet/shopping-notice';
@@ -31,6 +31,7 @@ import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { parseSettings } from '@/features/settings/settings';
 import { usePlan } from '@/features/today/use-today';
+import { isWaiting } from '@/lib/is-waiting';
 import { addDays } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
@@ -76,7 +77,7 @@ function LinkRow({ label, onPress }: { label: string; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className="min-h-14 flex-row items-center gap-3 active:opacity-60"
+      className="min-h-[56px] flex-row items-center gap-3 active:opacity-60"
     >
       <Body className="flex-1">{label}</Body>
       <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
@@ -97,6 +98,10 @@ export default function DietScreen() {
   const recipeSheet = useRef<BottomSheetModal | null>(null);
   const [foods, setFoods] = useState<readonly Food[]>([]);
   const [recipeId, setRecipeId] = useState<string | null>(null);
+  // A meal of the week belongs to another day, so only one opened from Hoje can be marked.
+  const [ofToday, setOfToday] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const screen = useRef<ScreenHandle | null>(null);
 
   const plan = diet ? planOn(diet.phases, diet.plans, today) : null;
   const week = menuWeek(addDays(today, weeksAhead * 7));
@@ -130,20 +135,48 @@ export default function DietScreen() {
     setFoods(next);
     foodSheet.current?.present();
   };
-  const openRecipe = (meal: Meal) => {
+  const openRecipe = (meal: Meal, fromToday: boolean) => {
     setRecipeId(meal.id);
+    setOfToday(fromToday);
     recipeSheet.current?.present();
   };
+
+  const title =
+    part === 'today'
+      ? dayTitle(today)
+      : part === 'week'
+        ? weekTitle(week[0], week[6])
+        : strings.diet.shopping;
+
+  const steps = (
+    <View className="-my-1.5 -mr-3 flex-row">
+      <WeekStep
+        icon="chevron-left"
+        label={strings.diet.previousWeek}
+        onPress={() => setWeeksAhead((now) => now - 1)}
+      />
+      <WeekStep
+        icon="chevron-right"
+        label={strings.diet.nextWeek}
+        onPress={() => setWeeksAhead((now) => now + 1)}
+      />
+    </View>
+  );
+
+  // The lines of today depend on whether there is a workout in it, so they come together.
+  if (isLoading || (diet && part === 'today' && isWaiting(training))) {
+    return (
+      <Screen title={title} headerRight={part === 'week' ? steps : null}>
+        <Segments options={PARTS} selected={part} onSelect={setPart} />
+        <DietSkeleton part={part} />
+      </Screen>
+    );
+  }
 
   if (!diet || !plan || !userId) {
     return (
       <Screen title={strings.tabs.diet}>
-        {isLoading ? (
-          <SkeletonScreen>
-            <Skeleton height={48} radius={14} />
-            <Skeleton height={380} radius={20} />
-          </SkeletonScreen>
-        ) : diet ? (
+        {diet ? (
           <EmptyState title={strings.diet.empty} body={strings.diet.emptyBody} />
         ) : (
           <View className="gap-4">
@@ -152,6 +185,7 @@ export default function DietScreen() {
               label={strings.common.tryAgain}
               variant="secondary"
               size="md"
+              fullWidth={false}
               onPress={() => void refetch()}
             />
           </View>
@@ -173,6 +207,11 @@ export default function DietScreen() {
     );
   }
 
+  const mark = (meal: Meal, done: boolean) => {
+    setFresh(done ? meal.id : null);
+    markMeal({ userId, mealId: meal.id, date: today, done });
+  };
+
   const recipe =
     diet.plans.flatMap((row) => row.meals).find((meal) => meal.id === recipeId) ?? null;
 
@@ -183,35 +222,15 @@ export default function DietScreen() {
       ) : trained.done ? (
         <Caption>{strings.diet.trained}</Caption>
       ) : null}
-      <TrainingTile training={trained} today />
+      <TrainingTile training={trained} today={trained.kind === 'workout'} />
     </View>
   ) : null;
-
-  const steps = (
-    <View className="-mr-2.5 -mt-1.5 flex-row">
-      <WeekStep
-        icon="chevron-left"
-        label={strings.diet.previousWeek}
-        onPress={() => setWeeksAhead((now) => now - 1)}
-      />
-      <WeekStep
-        icon="chevron-right"
-        label={strings.diet.nextWeek}
-        onPress={() => setWeeksAhead((now) => now + 1)}
-      />
-    </View>
-  );
 
   return (
     <>
       <Screen
-        title={
-          part === 'today'
-            ? dayTitle(today)
-            : part === 'week'
-              ? weekTitle(week[0], week[6])
-              : strings.diet.shopping
-        }
+        handle={screen}
+        title={title}
         headerRight={part === 'today' ? badge : part === 'week' ? steps : null}
       >
         <Segments options={PARTS} selected={part} onSelect={setPart} />
@@ -225,7 +244,7 @@ export default function DietScreen() {
               onPress={() => setPart('shopping')}
             />
             <DietToday
-              userId={userId}
+              screen={screen}
               diet={diet}
               plan={plan}
               today={today}
@@ -235,18 +254,28 @@ export default function DietScreen() {
               )}
               training={trained}
               onFood={openFood}
-              onRecipe={openRecipe}
+              fresh={fresh}
+              onMark={mark}
+              onMeal={(meal) => openRecipe(meal, true)}
               onWorkout={() => router.navigate('/')}
-              onHardDay={() =>
-                writeHardDay(userId, {
-                  date: today,
-                  // Coming back to it keeps what was already ticked.
-                  done: diet.hardDays.find((day) => day.date === today)?.done ?? [],
-                  cancelledAt: null,
-                })
-              }
             />
             <View className="rounded-lg bg-surface px-4">
+              {today >= plan.startDate ? (
+                <>
+                  <LinkRow
+                    label={strings.diet.hard.open}
+                    onPress={() =>
+                      writeHardDay(userId, {
+                        date: today,
+                        // Coming back to it keeps what was already ticked.
+                        done: diet.hardDays.find((day) => day.date === today)?.done ?? [],
+                        cancelledAt: null,
+                      })
+                    }
+                  />
+                  <View className="border-t border-border" />
+                </>
+              ) : null}
               <LinkRow label={strings.diet.rules} onPress={() => router.push('/diet/rules')} />
               <View className="border-t border-border" />
               <LinkRow
@@ -260,10 +289,11 @@ export default function DietScreen() {
             key={week[0]}
             dates={week}
             today={today}
+            foods={diet.foods}
             planFor={(date) => planOn(diet.phases, diet.plans, date)}
             training={trainings}
             hard={hard}
-            onRecipe={openRecipe}
+            onRecipe={(meal) => openRecipe(meal, false)}
           />
         ) : (
           <>
@@ -279,7 +309,27 @@ export default function DietScreen() {
       </Screen>
 
       <FoodSheet ref={foodSheet} foods={foods} />
-      <RecipeSheet ref={recipeSheet} userId={userId} meal={recipe} cooked={plan.cooked} />
+      <RecipeSheet
+        ref={recipeSheet}
+        userId={userId}
+        meal={recipe}
+        foods={diet.foods}
+        cooked={plan.cooked}
+        day={
+          recipe && ofToday
+            ? {
+                done: diet.mealLogs.some(
+                  (log) => log.mealId === recipe.id && log.date === today && log.done,
+                ),
+                onMark: (done) => {
+                  recipeSheet.current?.dismiss();
+                  mark(recipe, done);
+                },
+              }
+            : null
+        }
+        onClose={() => recipeSheet.current?.dismiss()}
+      />
     </>
   );
 }

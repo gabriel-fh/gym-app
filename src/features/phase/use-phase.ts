@@ -55,13 +55,18 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
           'id, phase_number, name, goal, coach_notes, starts_on, ends_on, weeks, week_offset, status',
         );
 
-      const { data: program } = phaseId
+      const { data: program, error } = phaseId
         ? await base.eq('id', phaseId).maybeSingle()
         : await base
             .in('status', ['scheduled', 'active'])
             .order('starts_on', { ascending: false })
             .limit(1)
             .maybeSingle();
+
+      // A read that failed is not an account without a phase.
+      if (error) {
+        throw error;
+      }
 
       if (!program) {
         return null;
@@ -104,6 +109,12 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
           .not('value', 'is', null),
       ]);
 
+      for (const part of [workouts, schedule, sessions, report, items, review, finals]) {
+        if (part.error) {
+          throw part.error;
+        }
+      }
+
       const exercises = (workouts.data ?? []).flatMap((workout) =>
         (workout.program_workout_exercises ?? []).map((row) => ({
           id: row.id,
@@ -112,7 +123,7 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
         })),
       );
 
-      const { data: overrides } = exercises.length
+      const { data: overrides, error: overridesError } = exercises.length
         ? await supabase
             .from('program_week_overrides')
             .select('program_workout_exercise_id, week_number, sets, label')
@@ -120,7 +131,11 @@ export function usePhase(userId: string | undefined, phaseId: string | null) {
               'program_workout_exercise_id',
               exercises.map((row) => row.id),
             )
-        : { data: [] };
+        : { data: [], error: null };
+
+      if (overridesError) {
+        throw overridesError;
+      }
 
       const runsPerWeek: Record<string, number> = {};
 

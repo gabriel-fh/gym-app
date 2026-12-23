@@ -13,14 +13,17 @@ import { Keyboard, Pressable, View } from 'react-native';
 
 import { Sheet } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Body, Caption, Headline, Label } from '@/components/ui/typography';
+import { TextAction } from '@/components/ui/text-action';
+import { Body, Caption, Headline, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
+import { writeDecimal } from '@/lib/decimal';
 import { formatMinutes } from '@/lib/duration';
 import { fromLocalDate, localDateToday, type LocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { fontFamily, radius, typeScale } from '@/theme/tokens';
 
+import { DaySkeleton } from './day-skeleton';
 import { HabitRow } from './habit-row';
 import { parseWeight } from './weight';
 import type { QueueDay } from '@/features/today/queue-view';
@@ -30,6 +33,11 @@ import type { Day } from './use-day';
 type Props = {
   date: LocalDate | null;
   day: Day | undefined;
+  /** The day is still being read, and nothing of it is known yet. */
+  waiting: boolean;
+  /** The month already says the day was trained, before the day itself has loaded. */
+  trained: boolean;
+  onRetry: () => void;
   /** The day as the queue sees it; null until the plan is on the phone. */
   queue: QueueDay | null;
   onMarkDone: () => void;
@@ -47,7 +55,7 @@ function title(date: LocalDate): string {
 
 /**
  * The habits of the phase on this day. The counts are held here and written as they
- * change, so a pip fills under the thumb instead of waiting for the server to agree.
+ * change, so a block fills under the thumb instead of waiting for the server to agree.
  */
 function Habits({
   habits,
@@ -66,22 +74,18 @@ function Habits({
   );
 
   return (
-    <View className="gap-3">
-      <Label>{strings.calendar.habits}</Label>
-
-      <View className="gap-1 rounded-md bg-surface-muted px-4 py-1">
-        {habits.map((habit) => (
-          <HabitRow
-            key={habit.id}
-            habit={habit}
-            count={counts[habit.id] ?? habit.count}
-            onChange={(count) => {
-              setCounts((current) => ({ ...current, [habit.id]: count }));
-              onHabit(habit.id, count, habit.id in versions ? versions[habit.id] : habit.version);
-            }}
-          />
-        ))}
-      </View>
+    <View className="gap-4">
+      {habits.map((habit) => (
+        <HabitRow
+          key={habit.id}
+          habit={habit}
+          count={counts[habit.id] ?? habit.count}
+          onChange={(count) => {
+            setCounts((current) => ({ ...current, [habit.id]: count }));
+            onHabit(habit.id, count, habit.id in versions ? versions[habit.id] : habit.version);
+          }}
+        />
+      ))}
     </View>
   );
 }
@@ -101,8 +105,10 @@ function Weight({
   onWeight: (weightKg: number | null, shown: number | null) => void;
 }) {
   const colors = useThemeColors();
-  const [text, setText] = useState(weightKg === null ? '' : String(weightKg));
+  const [text, setText] = useState(weightKg === null ? '' : writeDecimal(weightKg));
   const [invalid, setInvalid] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const input = useRef<{ focus: () => void } | null>(null);
 
   const type = (typed: string) => {
     setText(typed.replace(/[^0-9.,]/g, ''));
@@ -150,36 +156,54 @@ function Weight({
   }, [commit]);
 
   return (
-    <View className="gap-3">
-      <Label>{strings.calendar.body}</Label>
-
-      <View className="flex-row items-center gap-3 rounded-md bg-surface-muted px-4 py-2">
+    <View className="gap-1">
+      {/* The whole line opens the keyboard; a screen reader goes straight to the field. */}
+      <Pressable
+        accessible={false}
+        onPress={() => input.current?.focus()}
+        className="min-h-12 flex-row items-center gap-3"
+      >
         <Body className="flex-1">{strings.calendar.weight}</Body>
 
-        <BottomSheetTextInput
-          value={text}
-          onChangeText={type}
-          onEndEditing={() => commit()}
-          keyboardType="decimal-pad"
-          accessibilityLabel={strings.calendar.weight}
-          style={{
-            width: 76,
-            height: 44,
-            borderRadius: radius.sm,
-            backgroundColor: colors.background,
-            color: colors.text,
-            textAlign: 'center',
-            fontFamily: fontFamily.regular,
-            fontSize: typeScale.body.size,
-          }}
-        />
-
-        <View style={{ width: 24 }}>
-          <Caption>{strings.calendar.weightUnit}</Caption>
+        <View
+          className={`h-12 w-28 flex-row items-center gap-1.5 rounded-md border-2 bg-surface-muted pr-3 ${
+            invalid ? 'border-danger' : focused ? 'border-text' : 'border-transparent'
+          }`}
+        >
+          <BottomSheetTextInput
+            ref={(field) => {
+              // Typed as the component's class, though what arrives is the native field.
+              input.current = field as unknown as { focus: () => void } | null;
+            }}
+            value={text}
+            onChangeText={type}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onEndEditing={() => commit()}
+            keyboardType="decimal-pad"
+            accessibilityLabel={`${strings.calendar.weight}, ${strings.calendar.weightUnit}`}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: '100%',
+              paddingVertical: 0,
+              paddingHorizontal: 0,
+              color: colors.text,
+              textAlign: 'right',
+              fontFamily: fontFamily.semibold,
+              fontSize: typeScale.body.size,
+              fontVariant: ['tabular-nums'],
+            }}
+          />
+          <Muted>{strings.calendar.weightUnit}</Muted>
         </View>
-      </View>
+      </Pressable>
 
-      {invalid ? <Caption className="text-danger">{strings.calendar.weightInvalid}</Caption> : null}
+      {invalid ? (
+        <Caption accessibilityLiveRegion="polite" className="text-right text-danger">
+          {strings.calendar.weightInvalid}
+        </Caption>
+      ) : null}
     </View>
   );
 }
@@ -190,7 +214,20 @@ function Weight({
  * never logged is still a workout that happened.
  */
 export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
-  { date, day, queue, onMarkDone, onUndoSkip, onHabit, onWeight, onAssessment, onDismiss },
+  {
+    date,
+    day,
+    waiting,
+    trained,
+    onRetry,
+    queue,
+    onMarkDone,
+    onUndoSkip,
+    onHabit,
+    onWeight,
+    onAssessment,
+    onDismiss,
+  },
   ref,
 ) {
   const colors = useThemeColors();
@@ -212,11 +249,14 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
   // This morning's weighing belongs to today, so the field opens on today as well.
   const weighable = date !== null && date <= localDateToday();
   const own = queue?.own ?? null;
-  const canMark = past && !day?.session;
+  const canMark = past && (day ? !day.session : !trained);
+  const failed = !day && !waiting;
   // Ahead, a day with no workout marked shows what the rhythm asks of it, and nothing when
   // the day is a day off.
   const queued = !past && day?.kind === 'workout' && !day.session && queue?.programId != null;
-  const offer = queued ? (queue?.offer ?? null) : null;
+  // An ordinary day has nothing written for it, and the letter on the grid is the rhythm's.
+  const ordinary = !past && day?.kind === null && !day.session && own === null;
+  const offer = queued || ordinary ? (queue?.offer ?? null) : null;
   const shownWorkout = offer
     ? {
         code: offer.code,
@@ -228,6 +268,18 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
       ? null
       : (day?.workout ?? null);
 
+  // One line saying what the day was, when no block under it already does.
+  const status = queued
+    ? strings.calendar.noneQueued
+    : day?.kind
+      ? (day.title ?? strings.calendar.dayRest)
+      : day?.session || own?.state === 'skipped'
+        ? null
+        : own?.state === 'rested'
+          ? strings.calendar.rested
+          : strings.calendar.dayNothing;
+  const line = failed ? strings.calendar.dayFailed : waiting || shownWorkout ? null : status;
+
   return (
     <Sheet
       ref={ref}
@@ -238,17 +290,27 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
       handleIndicatorStyle={{ backgroundColor: colors.border }}
     >
       <BottomSheetScrollView keyboardShouldPersistTaps="handled">
-        <View className="gap-5 px-5 pb-10 pt-2">
-          <Headline>{date ? title(date) : ''}</Headline>
+        <View className="gap-4 px-5 pb-10 pt-1">
+          <View>
+            <Headline accessibilityRole="header">{date ? title(date) : ''}</Headline>
+            {line ? <Muted>{line}</Muted> : null}
+          </View>
 
-          {shownWorkout ? (
-            <View className="flex-row items-center gap-4">
-              <WorkoutBadge code={shownWorkout.code} size={44} today={day?.session != null} />
+          {/* Its first bone stands for the line under the date, so it starts right there. */}
+          {waiting ? (
+            <View className="-mt-4">
+              <DaySkeleton weighable={weighable} markable={past && !trained} />
+            </View>
+          ) : failed ? (
+            <View className="items-start">
+              <TextAction label={strings.common.tryAgain} onPress={onRetry} />
+            </View>
+          ) : shownWorkout ? (
+            <View className="flex-row items-center gap-3.5">
+              <WorkoutBadge code={shownWorkout.code} size={48} today={day?.session != null} />
 
               <View className="min-w-0 flex-1 gap-0.5">
-                <Body numberOfLines={2} className="font-medium">
-                  {shownWorkout.name}
-                </Body>
+                <Body className="font-semibold">{shownWorkout.name}</Body>
                 <Caption style={{ fontVariant: ['tabular-nums'] }}>
                   {strings.calendar.dayPlanned
                     .replace('%s', String(shownWorkout.exercises))
@@ -256,53 +318,45 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
                 </Caption>
               </View>
             </View>
-          ) : queued ? (
-            <Caption>{strings.calendar.noneQueued}</Caption>
-          ) : day?.kind ? (
-            <Body>{day.title ?? strings.calendar.dayRest}</Body>
-          ) : own?.state === 'rested' ? null : (
-            <Caption>{strings.calendar.dayNothing}</Caption>
-          )}
+          ) : null}
 
           {day?.session ? (
-            <View className="gap-1.5 rounded-md bg-surface-muted p-4">
-              <Label>
+            <View className="gap-0.5">
+              <Body className="font-semibold">
                 {day.session.status === 'completed'
                   ? strings.calendar.dayDone
                   : strings.calendar.dayPartial}
-              </Label>
+              </Body>
               <Caption style={{ fontVariant: ['tabular-nums'] }}>
                 {strings.calendar.dayResult
                   .replace('%s', String(day.session.setsDone))
                   .replace('%s', formatMinutes(day.session.minutes ?? 0))}
               </Caption>
-              {day.session.notes ? <Body>{day.session.notes}</Body> : null}
+              {day.session.notes ? <Body className="pt-1.5">{day.session.notes}</Body> : null}
             </View>
           ) : null}
 
-          {!day?.session && own?.state === 'skipped' ? (
-            <View className="gap-3 rounded-md bg-surface-muted p-4">
-              <View className="gap-1">
-                <Body className="font-medium">{strings.calendar.skipped}</Body>
+          {!waiting && !day?.session && own?.state === 'skipped' ? (
+            <View className="flex-row items-center gap-4">
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Body className="font-semibold">{strings.calendar.skipped}</Body>
                 <Caption>{strings.calendar.skippedHint}</Caption>
               </View>
               <Button
                 label={strings.calendar.undoSkip}
-                icon="undo-variant"
                 variant="secondary"
                 size="md"
+                fullWidth={false}
                 onPress={onUndoSkip}
               />
             </View>
-          ) : !day?.session && own?.state === 'rested' ? (
-            <Caption>{strings.calendar.rested}</Caption>
           ) : null}
 
           {day?.assessmentKind ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => onAssessment(day.assessmentKind as 'initial' | 'final')}
-              className="flex-row items-center gap-3 rounded-md bg-surface-muted px-4 py-3.5 active:opacity-70"
+              className="min-h-12 flex-row items-center gap-3 active:opacity-70"
             >
               <MaterialCommunityIcons
                 name="clipboard-text-outline"
@@ -331,10 +385,15 @@ export const DaySheet = forwardRef<BottomSheetModal, Props>(function DaySheet(
             <Habits key={`habits-${date ?? 'none'}`} habits={day.habits} onHabit={onHabit} />
           ) : null}
 
-          {canMark ? (
-            <View className="gap-2">
-              <Button label={strings.calendar.markDone} icon="check" onPress={onMarkDone} />
-              <Caption className="text-center">{strings.calendar.markHint}</Caption>
+          {canMark && !waiting ? (
+            <View className="mt-1.5 flex-row items-center gap-4">
+              <Caption className="min-w-0 flex-1">{strings.calendar.markHint}</Caption>
+              <Button
+                label={strings.calendar.markDone}
+                size="md"
+                fullWidth={false}
+                onPress={onMarkDone}
+              />
             </View>
           ) : null}
         </View>

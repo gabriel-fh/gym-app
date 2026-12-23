@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { isWaiting } from '@/lib/is-waiting';
 import { addDays, localDateToday } from '@/lib/local-date';
 import { queryClient } from '@/lib/query-client';
 import { supabase } from '@/lib/supabase';
@@ -58,6 +59,17 @@ export function prefetchHistory(userId: string): void {
     queryFn: fetchHistory,
     staleTime: 60 * 60 * 1000,
   });
+}
+
+/** True while no history is on the phone and one may still arrive. */
+export function useHistoryWaiting(userId: string | undefined): boolean {
+  const query = useQuery({
+    queryKey: historyKey(userId),
+    enabled: Boolean(userId),
+    queryFn: fetchHistory,
+  });
+
+  return isWaiting(query);
 }
 
 /** What came of a movement each time, a workout finished without signal included. */

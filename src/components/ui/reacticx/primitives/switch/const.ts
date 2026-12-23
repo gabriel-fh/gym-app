@@ -1,9 +1,11 @@
 import type { WithSpringConfig } from 'react-native-reanimated';
 
+import { colors, type ColorSchemeName } from '@/theme/tokens';
+
 import type { ISwitchMetrics, ISwitchPalette, TSwitchSize, TSwitchTheme } from './types';
 
 const SWITCH_METRICS: Record<TSwitchSize, ISwitchMetrics> = {
-  sm: buildMetrics(38, 22, 2),
+  sm: buildMetrics(44, 26, 3),
   md: buildMetrics(51, 31, 2),
   lg: buildMetrics(62, 38, 3),
 };
@@ -19,24 +21,30 @@ function buildMetrics(trackWidth: number, trackHeight: number, padding: number):
   };
 }
 
+/**
+ * On takes the colour of the text, not ember: ember is the main action and today, and a
+ * page of settings would be a column of it. Off is an outline, so the two differ in shape
+ * and not only in tone.
+ */
+function buildPalette(scheme: ColorSchemeName): ISwitchPalette {
+  const palette = colors[scheme];
+  return {
+    trackOff: palette.surfaceMuted,
+    trackOn: palette.text,
+    borderOff: palette.textMuted,
+    thumbOff: palette.textMuted,
+    thumbOn: palette.background,
+    label: palette.text,
+    description: palette.textMuted,
+  };
+}
+
 const SWITCH_THEME: Record<TSwitchTheme, ISwitchPalette> = {
-  dark: {
-    trackOff: '#3A3A3C',
-    trackOn: '#34C759',
-    border: 'rgba(255,255,255,0.06)',
-    thumb: '#FFFFFF',
-    label: '#FAFAFA',
-    description: '#A1A1AA',
-  },
-  light: {
-    trackOff: '#E4E4E7',
-    trackOn: '#34C759',
-    border: 'rgba(0,0,0,0.06)',
-    thumb: '#FFFFFF',
-    label: '#18181B',
-    description: '#71717A',
-  },
+  dark: buildPalette('dark'),
+  light: buildPalette('light'),
 };
+
+const SWITCH_BORDER = 1.5;
 
 const SWITCH_SPRING: WithSpringConfig = {
   damping: 20,
@@ -57,6 +65,7 @@ const SWITCH_DISABLED_OPACITY = 0.45;
 export {
   SWITCH_METRICS,
   SWITCH_THEME,
+  SWITCH_BORDER,
   SWITCH_SPRING,
   SWITCH_PRESS_SPRING,
   SWITCH_PRESS_STRETCH,

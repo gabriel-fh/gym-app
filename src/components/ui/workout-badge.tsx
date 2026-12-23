@@ -5,6 +5,8 @@ type Props = {
   size?: number;
   /** The day's workout. Its letter block is the one ember thing on the screen. */
   today?: boolean;
+  /** On the page instead of in a card, where the quiet block needs a tone of its own. */
+  onPage?: boolean;
 };
 
 /**
@@ -16,12 +18,12 @@ type Props = {
  * the page's own colour, the same fill a disabled action takes, so the two read as
  * one material in both themes.
  */
-export function WorkoutBadge({ code, size = 44, today = false }: Props) {
+export function WorkoutBadge({ code, size = 44, today = false, onPage = false }: Props) {
   return (
     <View
       style={{ width: size, height: size }}
       className={`items-center justify-center rounded-sm ${
-        today ? 'bg-accent-fill' : 'bg-background'
+        today ? 'bg-accent-fill' : onPage ? 'bg-surface' : 'bg-background'
       }`}
     >
       <Text

@@ -148,18 +148,12 @@ export function RestPanel({ rest, next, onExtend, onSkip, quiet = false }: Props
 
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Button
-            label={strings.session.restExtend}
-            variant="secondary"
-            icon="timer-plus-outline"
-            onPress={onExtend}
-          />
+          <Button label={strings.session.restExtend} variant="secondary" onPress={onExtend} />
         </View>
         <View className="flex-1">
           <Button
             label={strings.session.restSkipShort}
             variant={quiet ? 'secondary' : 'primary'}
-            icon="skip-next"
             onPress={onSkip}
           />
         </View>

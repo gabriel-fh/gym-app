@@ -3,26 +3,31 @@ import { router } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
-import { Body, Caption, Headline, Label } from '@/components/ui/typography';
+import { Card } from '@/components/ui/card';
+import { Body, Headline, Label, Muted } from '@/components/ui/typography';
 import { WorkoutBadge } from '@/components/ui/workout-badge';
 import { IssueSheet } from '@/features/issues/issue-sheet';
 import { useNoteBug } from '@/features/bugs/use-note-bug';
 import { queueIssue } from '@/features/issues/persist';
-import { currentExercise, isSessionComplete, nextSet, progress } from '@/features/session/actions';
-import { ExerciseBlock } from '@/features/session/exercise-block';
+import { isSessionComplete, nextSet, progress, sectionsOf } from '@/features/session/actions';
+import { CurrentExercise, NextExercise } from '@/features/session/exercise-block';
 import { FinishSheet } from '@/features/session/finish-sheet';
+import type { SessionExercise } from '@/features/session/model';
 import { RestPanel } from '@/features/session/rest-panel';
+import { SettledExercises } from '@/features/session/settled-exercises';
 import { formatClock, formatMinutes } from '@/lib/duration';
 import { REST_EXTEND_SECONDS } from '@/lib/notifications';
 import { useSessionStore } from '@/features/session/store';
 import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
+
+/** A tap this soon after the list moved was aimed at the exercise that stood there before. */
+const STRAY_MS = 400;
 
 /** The time the session has been running, as a clock in the header. */
 function Elapsed({ startedAt }: { startedAt: string }) {
@@ -36,18 +41,15 @@ function Elapsed({ startedAt }: { startedAt: string }) {
   const seconds = Math.max(0, Math.round((now - new Date(startedAt).getTime()) / 1000));
 
   return (
-    <Text
-      style={{ fontSize: typeScale.body.size, fontVariant: ['tabular-nums'] }}
-      className="font-medium text-text-muted"
-    >
+    <Headline accessibilityRole="timer" style={{ fontVariant: ['tabular-nums'] }}>
       {formatClock(seconds)}
-    </Text>
+    </Headline>
   );
 }
 
 function Warmup({ lines, onDone }: { lines: readonly string[]; onDone: () => void }) {
   return (
-    <View className="gap-3.5 rounded-lg bg-surface p-4">
+    <Card>
       <Label>{strings.session.warmup}</Label>
 
       <View className="gap-2">
@@ -56,21 +58,22 @@ function Warmup({ lines, onDone }: { lines: readonly string[]; onDone: () => voi
         ))}
       </View>
 
-      <Button
-        label={strings.session.warmupDone}
-        variant="secondary"
-        size="md"
-        icon="check"
-        onPress={onDone}
-      />
-    </View>
+      <View className="flex-row justify-end">
+        <Button
+          label={strings.session.warmupDone}
+          variant="secondary"
+          fullWidth={false}
+          onPress={onDone}
+        />
+      </View>
+    </Card>
   );
 }
 
 /**
- * The workout of the day, whole, the way a gym app shows it: every exercise on one
- * screen with its prescription and its rest, each one a block you open to work in.
- * The screen is a plan you walk down, not a wizard that decides where you are.
+ * The workout of the day, whole: what is settled as loose lines, the exercise in hand as
+ * the large card, the rest of the phase under it. It is a plan you walk down and not a
+ * wizard, so any exercise can be opened, logged or marked at any moment.
  */
 export default function SessionScreen() {
   useKeepAwake();
@@ -84,6 +87,7 @@ export default function SessionScreen() {
   const issueSheet = useRef<BottomSheetModal | null>(null);
   const noteBug = useNoteBug();
   const [minutes, setMinutes] = useState(0);
+  const movedAt = useRef(0);
 
   // Only once the account is resolved: before that, a workout on the phone is not loaded yet.
   useEffect(() => {
@@ -97,32 +101,48 @@ export default function SessionScreen() {
   }
 
   const counts = progress(draft);
-  // The rest running, wherever it started, stands at the top of the list in the large
-  // count; the blocks below show only what each one asks for.
-  const restOwner = draft.rest.status === 'running' ? draft.rest.exerciseId : null;
-  const resting = draft.rest.status === 'running';
-  const restingExercise = restOwner
-    ? (draft.exercises.find((entry) => entry.id === restOwner) ?? null)
+  const { settled, current, next } = sectionsOf(draft);
+  const { rest } = draft;
+  const resting = rest.status === 'running';
+  const restingNext = current
+    ? `${current.name}, ${strings.session.setOpen
+        .replace('%s', String(nextSet(current).setNumber))
+        .toLowerCase()}`
     : null;
-  const upcoming = restingExercise?.status === 'pending' ? restingExercise : currentExercise(draft);
-  const restingNext =
-    upcoming && upcoming.status === 'pending'
-      ? `${upcoming.name}, ${strings.session.setOpen
-          .replace('%s', String(nextSet(upcoming).setNumber))
-          .toLowerCase()}`
-      : null;
+
+  const open = (exercise: SessionExercise) =>
+    router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } });
+  // A set in or an exercise marked puts another card under the finger, and the second half of
+  // a double tap would log a set of it.
+  const settle = (act: () => void) => {
+    if (Date.now() - movedAt.current < STRAY_MS) {
+      return;
+    }
+    movedAt.current = Date.now();
+    act();
+  };
+  const toggle = (exercise: SessionExercise) =>
+    settle(() =>
+      exercise.status === 'done' ? store.resume(exercise.id) : void store.markDone(exercise.id),
+    );
+  const log = (exercise: SessionExercise) =>
+    settle(() => {
+      haptics.confirm();
+      void store.logPlanned(exercise.id);
+    });
+
   const complete = isSessionComplete(draft);
   // Read when the sheet opens, not on every render: the clock is not a pure value.
   const summary = `${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets} em ${formatMinutes(minutes)}`;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 8 }}>
-      <View className="flex-row items-center gap-3 px-5 pb-1">
+      <View className="flex-row items-center px-5">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={strings.common.back}
           onPress={() => router.back()}
-          className="-ml-2 h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+          className="-ml-4 h-14 w-14 items-center justify-center rounded-md active:opacity-60"
         >
           <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
         </Pressable>
@@ -133,97 +153,89 @@ export default function SessionScreen() {
           accessibilityRole="button"
           accessibilityLabel={strings.bugs.note}
           onPress={() => noteBug?.()}
-          className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+          className="h-14 w-14 items-center justify-center rounded-md active:opacity-60"
         >
-          <MaterialCommunityIcons name="bug-outline" size={21} color={colors.textMuted} />
+          <MaterialCommunityIcons name="bug-outline" size={22} color={colors.textMuted} />
         </Pressable>
 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={strings.issues.title}
           onPress={() => issueSheet.current?.present()}
-          className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
+          className="-mr-4 h-14 w-14 items-center justify-center rounded-md active:opacity-60"
         >
-          <MaterialCommunityIcons name="flag-outline" size={21} color={colors.textMuted} />
+          <MaterialCommunityIcons name="flag-outline" size={22} color={colors.textMuted} />
         </Pressable>
-
-        <Elapsed startedAt={draft.startedAt} />
       </View>
 
-      <View className="flex-row items-center gap-3 px-5 pb-5">
-        {draft.workoutCode ? <WorkoutBadge code={draft.workoutCode} size={40} today /> : null}
+      <View className="flex-row items-center gap-3.5 px-5 pb-3 pt-1">
+        {draft.workoutCode ? <WorkoutBadge code={draft.workoutCode} size={48} today /> : null}
 
-        <View className="min-w-0 flex-1 gap-0.5">
+        <View className="min-w-0 flex-1">
           <Headline numberOfLines={2}>{draft.workoutName ?? ''}</Headline>
-          <Caption style={{ fontVariant: ['tabular-nums'] }}>
-            {`${counts.setsDone} de ${counts.setsPlanned} ${strings.session.sets}`}
-          </Caption>
+          <Muted style={{ fontVariant: ['tabular-nums'] }}>
+            {strings.session.setsProgress
+              .replace('%s', String(counts.setsDone))
+              .replace('%s', String(counts.setsPlanned))}
+          </Muted>
         </View>
+
+        <Elapsed startedAt={draft.startedAt} />
       </View>
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
       >
-        <View className="gap-3 px-5">
+        <SettledExercises exercises={settled} onOpen={open} onToggle={toggle} onRest={log} />
+
+        <View className={`gap-3 ${settled.length > 0 ? 'pt-2' : ''}`}>
           {resting ? (
-            <View className="rounded-lg bg-surface p-5">
+            <Card>
               <RestPanel
-                rest={draft.rest}
+                rest={rest}
                 next={restingNext}
-                onExtend={() => void store.extend(REST_EXTEND_SECONDS, restingExercise?.id ?? null)}
+                onExtend={() => void store.extend(REST_EXTEND_SECONDS, rest.exerciseId)}
                 onSkip={() => void store.stopRest()}
                 quiet
               />
-            </View>
+            </Card>
           ) : null}
 
           {!draft.warmupDone && draft.warmup.length > 0 ? (
             <Warmup lines={draft.warmup} onDone={store.finishWarmup} />
           ) : null}
 
-          {[
-            ...draft.exercises.filter((entry) => entry.status === 'pending'),
-            ...draft.exercises.filter((entry) => entry.status !== 'pending'),
-          ].map((exercise) => (
-            <ExerciseBlock
+          {current ? (
+            <CurrentExercise
+              key={current.id}
+              exercise={current}
+              onOpen={() => open(current)}
+              onToggle={() => toggle(current)}
+              onLog={() => log(current)}
+            />
+          ) : null}
+
+          {next.map((exercise) => (
+            <NextExercise
               key={exercise.id}
               exercise={exercise}
-              onOpen={() =>
-                router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })
-              }
-              onToggle={() =>
-                exercise.status === 'done'
-                  ? store.resume(exercise.id)
-                  : void store.markDone(exercise.id)
-              }
-              rest={resting ? { status: 'idle' } : draft.rest}
-              onStartRest={() => {
-                haptics.confirm();
-                void store.logPlanned(exercise.id);
-              }}
-              onStopRest={() => void store.stopRest()}
+              onOpen={() => open(exercise)}
+              onToggle={() => toggle(exercise)}
+              onLog={() => log(exercise)}
             />
           ))}
         </View>
       </ScrollView>
 
       <View
-        className="gap-3 rounded-t-lg bg-surface px-5 pt-4"
-        style={{
-          paddingBottom: insets.bottom + 14,
-          // The one lifted thing on the screen, so it is allowed a shadow.
-          elevation: 12,
-          shadowColor: '#000',
-          shadowOpacity: 0.1,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: -4 },
-        }}
+        className="rounded-t-lg bg-surface px-5 pt-3.5"
+        style={{ paddingBottom: insets.bottom + 14 }}
       >
         <Button
           label={strings.session.finishDay}
-          icon="flag-checkered"
+          variant={complete ? 'primary' : 'secondary'}
           onPress={() => {
             setMinutes(
               Math.max(0, Math.round((Date.now() - new Date(draft.startedAt).getTime()) / 60000)),

@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated, {
   ReduceMotion,
@@ -11,11 +11,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption } from '@/components/ui/typography';
+import { Body, Caption, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { MAX_QUESTION, askCoach } from '@/features/coach/ask';
+import { ConversationSkeleton, QuestionsSkeleton } from '@/features/coach/coach-skeleton';
+import { Conversation } from '@/features/coach/conversation';
 import {
   confirmThread,
   isNewThread,
@@ -23,7 +26,6 @@ import {
   useCurrentThread,
 } from '@/features/coach/current-thread';
 import { questionsOf } from '@/features/coach/questions';
-import { Thinking } from '@/features/coach/thinking';
 import { ThreadsSheet } from '@/features/coach/threads-sheet';
 import { unstored, type Sent } from '@/features/coach/sent';
 import { useCoach, useCoachThreads } from '@/features/coach/use-coach';
@@ -31,52 +33,10 @@ import { useDictation } from '@/features/coach/use-dictation';
 import { useReading } from '@/features/coach/use-reading';
 import { useProgress } from '@/features/progress/use-progress';
 import { haptics } from '@/lib/haptics';
+import { isWaiting } from '@/lib/is-waiting';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
 import { fontFamily, typeScale } from '@/theme/tokens';
-
-type TurnProps = {
-  role: 'user' | 'assistant';
-  content: string;
-  /** Absent while the answer is still arriving: there is nothing finished to read. */
-  onRead?: () => void;
-  reading?: boolean;
-};
-
-/** One turn. Mine is a filled block; the coach's is the page itself, so it reads long. */
-function Turn({ role, content, onRead, reading = false }: TurnProps) {
-  const colors = useThemeColors();
-
-  if (role === 'assistant') {
-    return (
-      <View className="gap-1 py-1">
-        <Body>{content}</Body>
-
-        {onRead ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={reading ? strings.coach.stopSpeaking : strings.coach.speak}
-            onPress={onRead}
-            hitSlop={10}
-            className="h-8 w-8 items-center justify-center rounded-full active:opacity-60"
-          >
-            <MaterialCommunityIcons
-              name={reading ? 'stop-circle-outline' : 'volume-high'}
-              size={18}
-              color={reading ? colors.accentFill : colors.textMuted}
-            />
-          </Pressable>
-        ) : null}
-      </View>
-    );
-  }
-
-  return (
-    <View className="self-end rounded-lg bg-surface px-4 py-3" style={{ maxWidth: '85%' }}>
-      <Body>{content}</Body>
-    </View>
-  );
-}
 
 export default function CoachScreen() {
   const { session } = useSession();
@@ -87,11 +47,7 @@ export default function CoachScreen() {
   const history = useCoach(userId, threadId);
   const { threads } = useCoachThreads(userId);
   const thread = threads.find((entry) => entry.id === threadId) ?? null;
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const list = useRef<BottomSheetModal>(null);
-  // Set while older messages are added above, so the view stays where it was instead of
-  // jumping to the end.
-  const readingBack = useRef(false);
   // The question that got no answer, with its send id: sent again unchanged to the same
   // conversation, it is the same send, and an answer stored meanwhile is not paid twice.
   const retry = useRef<{ question: string; threadId: string; sendId: string } | null>(null);
@@ -218,11 +174,20 @@ export default function CoachScreen() {
 
   const field = (
     <View className="gap-1.5">
-      {failed ? <Caption className="text-danger">{failed}</Caption> : null}
+      {failed ? (
+        <Caption accessibilityLiveRegion="polite" className="text-danger">
+          {failed}
+        </Caption>
+      ) : null}
       {dictation.listening ? <Caption>{strings.coach.dictating}</Caption> : null}
-      {dictation.error ? <Caption className="text-danger">{dictation.error}</Caption> : null}
+      {dictation.error ? (
+        <Caption accessibilityLiveRegion="polite" className="text-danger">
+          {dictation.error}
+        </Caption>
+      ) : null}
 
-      <View className="flex-row items-end gap-2 rounded-lg bg-surface p-1.5">
+      {/* As wide as the tab bar under it, which stands closer to the edge than the page. */}
+      <View className="-mx-1 flex-row items-end gap-0.5 rounded-lg bg-surface py-1.5 pl-4 pr-1.5">
         <TextInput
           value={text}
           onChangeText={setText}
@@ -235,7 +200,7 @@ export default function CoachScreen() {
             flex: 1,
             minHeight: 44,
             maxHeight: 140,
-            paddingHorizontal: 12,
+            paddingHorizontal: 0,
             paddingVertical: 11,
             color: colors.text,
             fontFamily: fontFamily.regular,
@@ -247,7 +212,7 @@ export default function CoachScreen() {
           <View className="h-11 w-11 items-center justify-center">
             <Animated.View
               pointerEvents="none"
-              className="absolute h-11 w-11 rounded-full bg-accent-fill"
+              className="absolute h-11 w-11 rounded-md bg-accent-fill"
               style={ring}
             />
 
@@ -255,7 +220,7 @@ export default function CoachScreen() {
               accessibilityRole="button"
               accessibilityLabel={strings.coach.stopDictating}
               onPress={dictation.stop}
-              className="h-11 w-11 items-center justify-center rounded-full bg-accent-fill active:opacity-85"
+              className="h-11 w-11 items-center justify-center rounded-md bg-accent-fill active:opacity-85"
             >
               <MaterialCommunityIcons name="stop" size={22} color={colors.onAccent} />
             </Pressable>
@@ -266,9 +231,10 @@ export default function CoachScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={strings.coach.dictate}
+                accessibilityState={{ disabled: asking }}
                 onPress={() => void dictation.start(text)}
                 disabled={asking}
-                className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
+                className="h-11 w-11 items-center justify-center rounded-md active:opacity-60"
                 style={{ opacity: asking ? 0.4 : 1 }}
               >
                 <MaterialCommunityIcons name="microphone" size={22} color={colors.textMuted} />
@@ -281,10 +247,15 @@ export default function CoachScreen() {
               accessibilityState={{ disabled: asking || empty }}
               onPress={send}
               disabled={asking || empty}
-              className="h-11 w-11 items-center justify-center rounded-full bg-accent-fill active:opacity-85"
-              style={{ opacity: asking || empty ? 0.4 : 1 }}
+              className={`h-11 w-11 items-center justify-center rounded-md ${
+                asking || empty ? 'bg-background' : 'bg-accent-fill active:opacity-85'
+              }`}
             >
-              <MaterialCommunityIcons name="arrow-up" size={22} color={colors.onAccent} />
+              <MaterialCommunityIcons
+                name="arrow-up"
+                size={22}
+                color={asking || empty ? colors.textMuted : colors.onAccent}
+              />
             </Pressable>
           </>
         )}
@@ -292,13 +263,18 @@ export default function CoachScreen() {
     </View>
   );
 
-  const blank = messages.length === 0 && shown.length === 0;
+  const nothing = messages.length === 0 && shown.length === 0;
+  // A conversation started here is known to be empty. A saved one that was not read yet is
+  // not: it waits, or says it did not open, and never offers a blank page.
+  const unread = nothing && !isNewThread(threadId) && history.query.data === undefined;
+  const loading = unread && isWaiting(history.query);
+  const blank = nothing && !unread;
   // Only a new conversation needs the numbers the ready questions come from.
-  const progress = useProgress(blank ? userId : undefined).data;
-  const questions = progress?.phase ? questionsOf(progress) : [];
+  const progress = useProgress(blank ? userId : undefined);
+  const questions = progress.data?.phase ? questionsOf(progress.data) : [];
 
   const actions = (
-    <View className="flex-row items-center gap-1">
+    <View className="-mr-2.5 -mt-1.5 flex-row items-center">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={strings.coach.threads}
@@ -306,9 +282,13 @@ export default function CoachScreen() {
         onPress={() => list.current?.present()}
         disabled={asking}
         className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
-        style={{ opacity: asking ? 0.4 : 1 }}
+        style={{ opacity: asking ? 0.55 : 1 }}
       >
-        <MaterialCommunityIcons name="history" size={24} color={colors.text} />
+        <MaterialCommunityIcons
+          name="history"
+          size={24}
+          color={asking ? colors.textMuted : colors.text}
+        />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -320,9 +300,13 @@ export default function CoachScreen() {
         }}
         disabled={asking || blank}
         className="h-11 w-11 items-center justify-center rounded-full active:opacity-60"
-        style={{ opacity: asking || blank ? 0.4 : 1 }}
+        style={{ opacity: asking || blank ? 0.55 : 1 }}
       >
-        <MaterialCommunityIcons name="square-edit-outline" size={22} color={colors.text} />
+        <MaterialCommunityIcons
+          name="square-edit-outline"
+          size={22}
+          color={asking || blank ? colors.textMuted : colors.text}
+        />
       </Pressable>
     </View>
   );
@@ -330,95 +314,83 @@ export default function CoachScreen() {
   return (
     <Screen
       title={strings.tabs.coach}
-      subtitle={thread?.title}
       headerRight={actions}
       scroll={false}
       fill
       footer={field}
+      plainFooter
     >
-      {blank ? (
+      {loading ? (
+        <View className="flex-1 overflow-hidden">
+          <ConversationSkeleton />
+        </View>
+      ) : unread ? (
+        <View className="flex-1 gap-4">
+          <Muted>{strings.coach.loadFailed}</Muted>
+          <Button
+            label={strings.common.tryAgain}
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => void history.query.refetch()}
+          />
+        </View>
+      ) : blank ? (
         <ScrollView
-          className="flex-1"
+          className="-mx-1 flex-1"
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 24, paddingBottom: 16 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'space-between',
+            gap: 24,
+            paddingBottom: 4,
+          }}
         >
-          <EmptyState title={strings.coach.empty} body={strings.coach.emptyHint} items={[]} />
+          <View className="px-1">
+            <EmptyState title={strings.coach.empty} body={strings.coach.emptyHint} />
+          </View>
 
-          {questions.length > 0 ? (
-            <View className="gap-2">
-              {questions.map((question) => (
+          {isWaiting(progress) ? (
+            <QuestionsSkeleton />
+          ) : questions.length > 0 ? (
+            <View className="overflow-hidden rounded-lg bg-surface">
+              {questions.map((question, index) => (
                 // It goes to the field and not out, so it can be changed before it is sent.
                 <Pressable
                   key={question}
                   accessibilityRole="button"
                   accessibilityHint={strings.coach.questionHint}
+                  accessibilityState={{ disabled: dictation.listening }}
                   disabled={dictation.listening}
                   onPress={() => {
                     haptics.select();
                     setText(question);
                   }}
-                  className="min-h-12 justify-center rounded-md bg-surface px-4 py-3 active:opacity-70"
+                  className="px-4 active:opacity-70"
                 >
-                  <Body>{question}</Body>
+                  <View
+                    className={`min-h-14 justify-center py-[11px] ${
+                      index > 0 ? 'border-t border-border' : ''
+                    }`}
+                  >
+                    <Body>{question}</Body>
+                  </View>
                 </Pressable>
               ))}
             </View>
           ) : null}
         </ScrollView>
       ) : (
-        <ScrollView
-          ref={scroller}
-          className="flex-1"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
-          onContentSizeChange={() => {
-            if (readingBack.current) {
-              readingBack.current = false;
-              return;
-            }
-            scroller.current?.scrollToEnd({ animated: true });
-          }}
-        >
-          {history.query.hasNextPage ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                readingBack.current = true;
-                void history.query.fetchNextPage();
-              }}
-              disabled={history.query.isFetchingNextPage}
-              className="min-h-11 items-center justify-center active:opacity-60"
-            >
-              <Caption>{strings.coach.older}</Caption>
-            </Pressable>
-          ) : null}
-
-          {messages.map((message) => (
-            <Turn
-              key={message.id}
-              role={message.role}
-              content={message.content}
-              onRead={
-                message.role === 'assistant'
-                  ? () => reading.toggle(message.id, message.content)
-                  : undefined
-              }
-              reading={reading.speaking === message.id}
-            />
-          ))}
-
-          {/* Until the stored turns arrive; once they do, they are the ones shown. */}
-          {shown.map(({ entry, left }) => (
-            <View key={entry.sendId} className="gap-4">
-              {left.question ? <Turn role="user" content={entry.question} /> : null}
-              {left.answer && entry.answer ? (
-                <Turn role="assistant" content={entry.answer} />
-              ) : null}
-            </View>
-          ))}
-          {waiting && !waiting.answer ? <Thinking /> : null}
-        </ScrollView>
+        <Conversation
+          key={threadId}
+          title={thread?.title}
+          history={history.query}
+          messages={messages}
+          shown={shown}
+          thinking={Boolean(waiting && !waiting.answer)}
+          reading={reading}
+        />
       )}
 
       <ThreadsSheet ref={list} />

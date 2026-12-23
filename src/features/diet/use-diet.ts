@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { z } from 'zod';
 
 import type { PhaseSpan } from '@/features/phase/schedule';
+import { isWaiting } from '@/lib/is-waiting';
 import { addDays, localDateToday, type LocalDate } from '@/lib/local-date';
 import { supabase } from '@/lib/supabase';
 import { writesSince, type SyncOperation, type SyncTable, type Writes } from '@/lib/sync-queue';
@@ -363,5 +364,5 @@ export function useDiet(userId: string | undefined) {
   const saved = query.data;
   const diet = useMemo(() => (saved ? dietWith(saved, writes) : null), [saved, writes]);
 
-  return { diet, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch };
+  return { diet, isLoading: isWaiting(query), isError: query.isError, refetch: query.refetch };
 }

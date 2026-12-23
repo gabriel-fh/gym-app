@@ -110,7 +110,6 @@ export const FinishSheet = forwardRef<BottomSheetModal, Props>(function FinishSh
 
           <Button
             label={strings.session.save}
-            icon="flag-checkered"
             onPress={() => onFinish({ effort, energy, sleep, notes: notes.trim() || null })}
           />
         </View>

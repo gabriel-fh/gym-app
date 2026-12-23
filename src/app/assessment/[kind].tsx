@@ -1,19 +1,22 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { Back } from '@/components/ui/back';
 import { Screen } from '@/components/ui/screen';
-import { Body, Caption, Label } from '@/components/ui/typography';
+import { TextAction } from '@/components/ui/text-action';
+import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { AssessmentSkeleton } from '@/features/assessment/assessment-skeleton';
+import { groupByRest, splitLabel } from '@/features/assessment/groups';
 import { queueResult } from '@/features/assessment/persist';
 import { useAssessment, type AssessmentItem } from '@/features/assessment/use-assessment';
 import { formatClock, formatMinutes } from '@/lib/duration';
+import { isWaiting } from '@/lib/is-waiting';
 import { localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
 import { useThemeColors } from '@/theme';
-import { typeScale } from '@/theme/tokens';
+import { fontFamily, typeScale } from '@/theme/tokens';
 import type { Enums } from '@/types/database';
 
 const UNIT: Record<string, string> = {
@@ -46,44 +49,62 @@ function Row({
   onCommit: () => void;
 }) {
   const colors = useThemeColors();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const [focused, setFocused] = useState(false);
+  const { name, detail } = splitLabel(item.label);
+  const unit = UNIT[item.unit] ?? item.unit;
 
   return (
-    <View className="flex-row items-center gap-3 py-1.5">
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Body numberOfLines={2}>{item.label}</Body>
-        {item.restAfterSeconds ? (
-          <Caption>
-            {strings.assessment.restAfter.replace('%s', restWords(item.restAfterSeconds))}
-          </Caption>
-        ) : null}
+    // The whole line opens the keyboard; a screen reader goes straight to the field.
+    <Pressable
+      accessible={false}
+      onPress={() => input.current?.focus()}
+      className="min-h-16 flex-row items-center gap-3 py-2"
+    >
+      <View className="min-w-0 flex-1">
+        <Body>{name}</Body>
+        {detail ? <Caption>{detail}</Caption> : null}
       </View>
 
-      <TextInput
-        value={value}
-        // Written as it is typed, not on blur: leaving by the back gesture never blurs
-        // a field on Android, and the last number measured is the one most easily lost.
-        onChangeText={(text) => onChange(clean(text))}
-        onBlur={onCommit}
-        keyboardType="decimal-pad"
-        returnKeyType="done"
-        placeholder=""
-        accessibilityLabel={item.label}
-        style={{
-          width: 76,
-          height: 44,
-          fontSize: typeScale.body.size,
-          color: colors.text,
-          textAlign: 'center',
-          fontVariant: ['tabular-nums'],
-        }}
-        className="rounded-sm bg-background font-sans"
-      />
-
-      {/* A fixed width, so every field in the column starts at the same place. */}
-      <View style={{ width: 34 }}>
-        <Caption>{UNIT[item.unit] ?? item.unit}</Caption>
+      <View
+        className={`h-12 w-28 flex-row items-center gap-1.5 rounded-sm border-2 bg-surface-muted pr-3 ${
+          focused ? 'border-text' : 'border-transparent'
+        }`}
+      >
+        <TextInput
+          ref={input}
+          // Kept with a point, the way it is parsed, and written with the comma it is read with.
+          value={value.replace('.', ',')}
+          // Written as it is typed, not on blur: leaving by the back gesture never blurs
+          // a field on Android, and the last number measured is the one most easily lost.
+          onChangeText={(text) => onChange(clean(text))}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            onCommit();
+          }}
+          keyboardType="decimal-pad"
+          returnKeyType="done"
+          accessibilityLabel={`${item.label}, ${unit}`}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: '100%',
+            paddingVertical: 0,
+            paddingLeft: 6,
+            paddingRight: 0,
+            color: colors.text,
+            textAlign: 'right',
+            fontFamily: fontFamily.semibold,
+            fontSize: typeScale.headline.size,
+            letterSpacing: typeScale.headline.tracking,
+            fontVariant: ['tabular-nums'],
+          }}
+        />
+        {/* A floor for the width, so the numbers of a block end on the same line. */}
+        <Caption className="min-w-[28px] text-right">{unit}</Caption>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -108,24 +129,28 @@ export default function AssessmentScreen() {
 
   const back = <Back />;
 
-  if (assessment.isError && !data) {
-    return (
-      <Screen title={title} above={back}>
-        <Caption>{strings.assessment.failed}</Caption>
-      </Screen>
-    );
-  }
+  // With no phase to ask about the query never runs, and waiting on it would never end.
+  const waiting = Boolean(program) && isWaiting(assessment);
 
-  if (!assessment.isLoading && !data) {
+  if (!data && !waiting) {
+    const missing = !program || data === null;
+
     return (
       <Screen title={title} above={back}>
-        <Caption>{strings.assessment.missing}</Caption>
+        <View className="items-start">
+          <Caption>{missing ? strings.assessment.missing : strings.assessment.failed}</Caption>
+          {missing ? null : (
+            <TextAction label={strings.common.tryAgain} onPress={() => void assessment.refetch()} />
+          )}
+        </View>
       </Screen>
     );
   }
 
   const shown = (item: AssessmentItem) =>
     draft[item.key] ?? (item.value === null ? '' : String(item.value));
+  // Counted off the fields: what is typed is saved as it is typed.
+  const done = data ? data.items.filter((item) => shown(item).trim() !== '').length : 0;
 
   const commit = (item: AssessmentItem, typed?: string) => {
     if (!session || !data) {
@@ -164,39 +189,56 @@ export default function AssessmentScreen() {
       subtitle={
         data
           ? strings.assessment.progress
-              .replace('%s', String(data.done))
+              .replace('%s', String(done))
               .replace('%s', String(data.items.length))
-          : undefined
+          : ' '
       }
     >
-      {assessment.isLoading && !data ? <AssessmentSkeleton /> : null}
+      {data ? null : <AssessmentSkeleton />}
 
-      {data ? <Caption>{strings.assessment.hint}</Caption> : null}
-
-      {data ? (
-        <View className="gap-1 rounded-lg bg-surface px-4 py-2">
-          {(data?.items ?? []).map((item) => (
-            <Row
-              key={item.key}
-              item={item}
-              value={shown(item)}
-              onChange={(text) => {
-                setDraft((current) => ({ ...current, [item.key]: text }));
-                setBases((current) =>
-                  item.key in current ? current : { ...current, [item.key]: item.version },
-                );
-                commit(item, text);
-              }}
-              onCommit={() => commit(item)}
-            />
-          ))}
+      {data?.rules ? (
+        <View className="gap-1">
+          <Headline accessibilityRole="header">{strings.assessment.rules}</Headline>
+          <Body>{data.rules}</Body>
         </View>
       ) : null}
 
-      {data?.rules ? (
-        <View className="gap-2">
-          <Label>{strings.assessment.rules}</Label>
-          <Body>{data.rules}</Body>
+      {data ? (
+        <View className="gap-2.5">
+          <Caption>{strings.assessment.hint}</Caption>
+
+          <View className="gap-5">
+            {groupByRest(data.items).map((group) => (
+              <View key={group.items[0].key} className="gap-2">
+                {group.restAfterSeconds ? (
+                  <Label>
+                    {(group.items.length > 1
+                      ? strings.assessment.restAfterEach
+                      : strings.assessment.restAfter
+                    ).replace('%s', restWords(group.restAfterSeconds))}
+                  </Label>
+                ) : null}
+
+                <View className="rounded-lg bg-surface px-4 py-1">
+                  {group.items.map((item) => (
+                    <Row
+                      key={item.key}
+                      item={item}
+                      value={shown(item)}
+                      onChange={(text) => {
+                        setDraft((current) => ({ ...current, [item.key]: text }));
+                        setBases((current) =>
+                          item.key in current ? current : { ...current, [item.key]: item.version },
+                        );
+                        commit(item, text);
+                      }}
+                      onCommit={() => commit(item)}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
     </Screen>

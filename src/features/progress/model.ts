@@ -324,41 +324,39 @@ export function standingOf(input: {
   return { asked, done, behind: Math.max(0, asked - done) };
 }
 
-/** A day of the phase week, as the strip reads it. */
+/** A day of the phase week, in the shape the week strip of Hoje reads. */
 export type PhaseDay = {
   date: LocalDate;
-  /** The letter of the workout trained that day, when there was one. */
+  /** The letter of the workout trained that day, or of the one the day asks for. */
   code: string | null;
-  state: 'done' | 'rest' | 'ahead';
-  /** Today, whatever state it is in. The strip has to say which day owes the workout. */
-  today: boolean;
+  state: 'done' | 'today' | 'planned' | 'rest';
+  /** Trained. Today keeps its own state, so this is what says it is already done. */
+  done: boolean;
 };
 
 /**
  * The seven days of the phase week today falls in. A day trained carries its letter, a
- * day that passed without one was a rest day, and a day still to come is left open:
- * the rhythm is a suggestion and any of those days can still answer it.
+ * day that passed without one was a rest day, and a day still to come carries what the
+ * rhythm asks of it.
  */
 export function phaseDaysOf(input: {
   phase: Phase;
   today: LocalDate;
   /** The workout marked on the day, by its letter. */
   codeOn: (date: LocalDate) => string | null;
+  /** The workout a day not trained yet asks for, or null on a day off. */
+  askedOn: (date: LocalDate) => string | null;
   doneDates: ReadonlySet<LocalDate>;
 }): PhaseDay[] {
   return phaseWeek(input.phase.startsOn, input.today)
     .filter((date) => date >= input.phase.startsOn && date <= input.phase.endsOn)
     .map((date) => {
-      const today = date === input.today;
+      const done = input.doneDates.has(date);
+      const code = done ? input.codeOn(date) : date < input.today ? null : input.askedOn(date);
+      const state =
+        date === input.today ? 'today' : done ? 'done' : code === null ? 'rest' : 'planned';
 
-      return input.doneDates.has(date)
-        ? { date, code: input.codeOn(date), state: 'done' as const, today }
-        : {
-            date,
-            code: null,
-            state: date < input.today ? ('rest' as const) : ('ahead' as const),
-            today,
-          };
+      return { date, code, state, done };
     });
 }
 

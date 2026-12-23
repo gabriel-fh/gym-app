@@ -11,6 +11,7 @@ import Animated, {
 import { createCompoundComponent } from '@/shared/utils/create-compound-component';
 import { SwitchContext, useSwitch } from './context';
 import {
+  SWITCH_BORDER,
   SWITCH_DISABLED_OPACITY,
   SWITCH_METRICS,
   SWITCH_PRESS_SPRING,
@@ -109,6 +110,7 @@ const SwitchRoot: React.FC<ISwitchRoot> = ({
         accessibilityRole="switch"
         accessibilityState={{ checked: isChecked, disabled }}
         disabled={disabled}
+        hitSlop={10}
         onPress={toggle}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
@@ -129,6 +131,7 @@ const SwitchTrack: React.FC<ISwitchTrack> = ({ children, style }): React.JSX.Ele
 
   const animatedStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(progress.value, [0, 1], [palette.trackOff, palette.trackOn]),
+    borderColor: interpolateColor(progress.value, [0, 1], [palette.borderOff, palette.trackOn]),
   }));
 
   return (
@@ -139,8 +142,7 @@ const SwitchTrack: React.FC<ISwitchTrack> = ({ children, style }): React.JSX.Ele
           width: metrics.trackWidth,
           height: metrics.trackHeight,
           borderRadius: metrics.trackHeight / 2,
-          padding: metrics.padding,
-          borderColor: palette.border,
+          padding: metrics.padding - SWITCH_BORDER,
         },
         animatedStyle,
         style,
@@ -160,6 +162,8 @@ const SwitchThumb: React.FC<ISwitchThumb> = ({ children, style }): React.JSX.Ele
     const overflow = (metrics.thumbSize * (stretch - 1)) / 2;
 
     return {
+      backgroundColor:
+        thumbColor ?? interpolateColor(progress.value, [0, 1], [palette.thumbOff, palette.thumbOn]),
       transform: [
         { translateX: progress.value * metrics.travel + anchor * overflow },
         { scaleX: stretch },
@@ -170,12 +174,10 @@ const SwitchThumb: React.FC<ISwitchThumb> = ({ children, style }): React.JSX.Ele
   return (
     <Animated.View
       style={[
-        styles.thumb,
         {
           width: metrics.thumbSize,
           height: metrics.thumbSize,
           borderRadius: metrics.thumbSize / 2,
-          backgroundColor: thumbColor ?? palette.thumb,
         },
         animatedStyle,
         style,
@@ -214,14 +216,7 @@ const styles = StyleSheet.create({
   },
   track: {
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  thumb: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
-    shadowRadius: 3,
-    elevation: 2,
+    borderWidth: SWITCH_BORDER,
   },
   content: {
     flex: 1,

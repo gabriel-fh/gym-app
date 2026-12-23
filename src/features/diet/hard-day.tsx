@@ -1,11 +1,13 @@
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { Tick } from '@/components/ui/tick';
+import { TextAction } from '@/components/ui/text-action';
 import { Body, Headline, Muted } from '@/components/ui/typography';
+import { haptics } from '@/lib/haptics';
 import type { LocalDate } from '@/lib/local-date';
 import { strings } from '@/strings';
 
+import { CheckBox } from './check-box';
 import { writeHardDay } from './persist';
 import { SMALL_THINGS, type SmallThing } from './schema';
 import type { HardDayLog } from './use-diet';
@@ -27,7 +29,8 @@ type Props = {
  * nothing but what was ticked.
  */
 export function HardDay({ userId, day, today, moved }: Props) {
-  const toggle = (thing: SmallThing) =>
+  const toggle = (thing: SmallThing) => {
+    haptics.mark(!day.done.includes(thing));
     writeHardDay(userId, {
       date: today,
       done: day.done.includes(thing)
@@ -35,6 +38,7 @@ export function HardDay({ userId, day, today, moved }: Props) {
         : [...day.done, thing],
       cancelledAt: null,
     });
+  };
 
   return (
     <View className="gap-6">
@@ -51,46 +55,61 @@ export function HardDay({ userId, day, today, moved }: Props) {
         </Muted>
       </View>
 
-      <View className="rounded-lg bg-surface pl-4 pr-1.5">
-        {SMALL_THINGS.map((thing, index) => (
-          <View
-            key={thing}
-            className={`min-h-16 flex-row items-center gap-3 ${
-              index > 0 ? 'border-t border-border' : ''
-            }`}
-          >
-            <Body className="flex-1">{strings.diet.hard.things[thing]}</Body>
-            <Tick
-              checked={day.done.includes(thing)}
-              label={strings.diet.hard.things[thing]}
-              onPress={() => toggle(thing)}
-            />
-          </View>
-        ))}
+      <View className="rounded-lg bg-surface">
+        {SMALL_THINGS.map((thing, index) => {
+          const done = day.done.includes(thing);
+
+          return (
+            <View key={thing}>
+              {index > 0 ? <View className="mx-4 h-px bg-border" /> : null}
+              <Pressable
+                accessible={false}
+                focusable={false}
+                onPress={() => toggle(thing)}
+                className="min-h-16 flex-row items-center pl-4 active:opacity-70"
+              >
+                <Body
+                  importantForAccessibility="no"
+                  className={`flex-1 py-2 ${done ? 'text-text-muted' : 'font-medium'}`}
+                >
+                  {strings.diet.hard.things[thing]}
+                </Body>
+                <CheckBox
+                  checked={done}
+                  label={strings.diet.hard.things[thing]}
+                  onPress={() => toggle(thing)}
+                />
+              </Pressable>
+            </View>
+          );
+        })}
       </View>
 
-      <View className="gap-3">
+      <View className="gap-3.5 rounded-lg bg-surface p-4">
         <Body>{strings.diet.hard.support}</Body>
-        <Button
-          label={strings.diet.hard.call}
-          icon="phone"
-          variant="secondary"
-          onPress={() => void Linking.openURL(SUPPORT_LINE)}
+        <View className="flex-row justify-end">
+          <Button
+            label={strings.diet.hard.call}
+            variant="secondary"
+            size="md"
+            fullWidth={false}
+            onPress={() => void Linking.openURL(SUPPORT_LINE)}
+          />
+        </View>
+      </View>
+
+      <View className="flex-row">
+        <TextAction
+          label={strings.diet.hard.back}
+          onPress={() =>
+            writeHardDay(userId, {
+              date: today,
+              done: day.done,
+              cancelledAt: new Date().toISOString(),
+            })
+          }
         />
       </View>
-
-      <Button
-        label={strings.diet.hard.back}
-        variant="ghost"
-        size="md"
-        onPress={() =>
-          writeHardDay(userId, {
-            date: today,
-            done: day.done,
-            cancelledAt: new Date().toISOString(),
-          })
-        }
-      />
     </View>
   );
 }

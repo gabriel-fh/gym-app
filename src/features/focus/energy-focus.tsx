@@ -4,29 +4,32 @@ import { View } from 'react-native';
 import { BlockHeader } from '@/components/ui/block-header';
 import { Button } from '@/components/ui/button';
 import { Scale } from '@/components/ui/scale';
-import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
-import { Body, Caption, Muted } from '@/components/ui/typography';
+import { Body, Caption } from '@/components/ui/typography';
+import { queueHabit } from '@/features/calendar/persist';
 import { menuWeek } from '@/features/diet/model';
 import { writeCheckin } from '@/features/diet/persist';
-import { useDiet } from '@/features/diet/use-diet';
+import { useDiet, type Habit, type HabitLog } from '@/features/diet/use-diet';
 import { fill } from '@/features/diet/words';
-import { addDays, dayOfMonth } from '@/lib/local-date';
+import { LoadFailed } from '@/features/progress/load-failed';
+import { haptics } from '@/lib/haptics';
+import { addDays, dayOfMonth, type LocalDate } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
 
-import { checkinOf, habitWeeks, RATINGS, type Cell, type Rating } from './energy';
+import { checkinOf, habitWeeks, RATINGS, type HabitWeek, type Rating } from './energy';
+import { EnergySkeleton } from './energy-skeleton';
 
 const INITIALS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 
 /** From 0 to 10 with no word on each: the two ends are said once, above the four bars. */
 const STEPS = Array.from({ length: 11 }, () => '');
 
-const CELL: Record<Cell, string> = {
-  done: 'bg-text',
-  part: 'border-2 border-text',
-  none: 'bg-surface-muted',
+/** An empty part of the day: today is still to be filled, a day ahead has not come. */
+const EMPTY = {
+  past: 'bg-surface-muted',
+  today: 'border-[1.5px] border-text-muted',
   ahead: 'border border-border',
-};
+} as const;
 
 /**
  * One question of the week. The number under the finger is this component's own, so a
@@ -68,6 +71,115 @@ function WeekRating({
 }
 
 /**
+ * The week of one habit, a stack per day with a part for each time the phase asks, so how
+ * much of a day was done is counted and not guessed. Ember is today and no other day.
+ */
+function HabitDays({
+  week,
+  today,
+  entry: { habit, cells, counts },
+}: {
+  week: readonly LocalDate[];
+  today: LocalDate;
+  entry: HabitWeek;
+}) {
+  return (
+    <View className="flex-row">
+      {week.map((date, index) => {
+        const isToday = date === today;
+        const empty = EMPTY[isToday ? 'today' : date > today ? 'ahead' : 'past'];
+
+        return (
+          <View key={date} className="flex-1 items-center gap-2">
+            <Caption className={isToday ? 'font-semibold text-text' : ''}>
+              {INITIALS[index]}
+            </Caption>
+
+            <View
+              accessibilityLabel={fill(
+                strings.focus.cell[cells[index]],
+                habit.name,
+                dayOfMonth(date),
+              )}
+              style={{ gap: 3 }}
+              className="w-8 flex-col-reverse"
+            >
+              {Array.from({ length: habit.times }, (_, part) => (
+                <View
+                  key={part}
+                  style={{ height: 9, borderRadius: 3 }}
+                  className={part < counts[index] ? (isToday ? 'bg-accent' : 'bg-text') : empty}
+                />
+              ))}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Today's count of one habit, a tap for each time it is done. When the day is full the
+ * same place takes the last one back.
+ */
+function HabitToday({
+  userId,
+  today,
+  habit,
+  log,
+}: {
+  userId: string;
+  today: LocalDate;
+  habit: Habit;
+  log: HabitLog | null;
+}) {
+  const count = Math.min(log?.count ?? 0, habit.times);
+  const full = count >= habit.times;
+  const sum = fill(strings.focus.habitToday, count, habit.times);
+  const action = full
+    ? strings.focus.habitUndo
+    : habit.times > 1
+      ? strings.focus.habitDid
+      : strings.focus.habitMark;
+  const each = habit.minutes ? fill(strings.focus.habitMinutes, habit.minutes) : null;
+
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      {/* The button only says what it does, so the habit it is for is said right before it. */}
+      <View
+        accessible
+        accessibilityLabel={[habit.name, sum, each].filter(Boolean).join(', ')}
+        className="shrink"
+      >
+        <Body style={{ fontVariant: ['tabular-nums'] }} className="font-semibold">
+          {sum}
+        </Body>
+        {each ? <Caption>{each}</Caption> : null}
+      </View>
+
+      <Button
+        label={action}
+        accessibilityLabel={`${action}, ${habit.name}`}
+        variant={full ? 'secondary' : 'primary'}
+        size="md"
+        fullWidth={false}
+        onPress={() => {
+          haptics.mark(!full);
+          queueHabit({
+            userId,
+            habitId: habit.id,
+            date: today,
+            count: full ? count - 1 : count + 1,
+            shown: log?.version ?? null,
+          });
+        }}
+      />
+    </View>
+  );
+}
+
+/**
  * Sleep, walks, pelvic floor and how the week felt. It shows what was marked and what was
  * answered, side by side, and draws no conclusion from either.
  */
@@ -78,20 +190,9 @@ export function EnergyFocus({ userId }: { userId: string }) {
 
   if (!diet) {
     return isLoading ? (
-      <SkeletonScreen>
-        <Skeleton height={220} radius={20} />
-        <Skeleton height={320} radius={20} />
-      </SkeletonScreen>
+      <EnergySkeleton />
     ) : (
-      <View className="gap-4">
-        <Muted>{strings.focus.loadFailed}</Muted>
-        <Button
-          label={strings.common.tryAgain}
-          variant="secondary"
-          size="md"
-          onPress={() => void refetch()}
-        />
-      </View>
+      <LoadFailed message={strings.focus.loadFailed} onRetry={() => void refetch()} />
     );
   }
 
@@ -105,59 +206,38 @@ export function EnergyFocus({ userId }: { userId: string }) {
   return (
     <>
       {habits.length > 0 ? (
-        <View className="gap-5 rounded-lg bg-surface p-4">
+        <View className="gap-4 rounded-lg bg-surface p-4">
           <BlockHeader title={strings.calendar.habits} hint={strings.focus.habitsHint} />
 
-          <View className="flex-row">
-            {INITIALS.map((initial, index) => (
-              <Caption
-                key={week[index]}
-                className={`flex-1 text-center ${
-                  week[index] === today ? 'font-semibold text-text' : ''
-                }`}
-              >
-                {initial}
-              </Caption>
+          <View className="gap-7">
+            {habits.map((entry) => (
+              <View key={entry.habit.id} className="gap-4">
+                <Body>{entry.habit.name}</Body>
+                <HabitDays week={week} today={today} entry={entry} />
+                <HabitToday userId={userId} today={today} habit={entry.habit} log={entry.today} />
+              </View>
             ))}
           </View>
-
-          {habits.map(({ habit, cells }) => (
-            <View key={habit.id} className="gap-2">
-              <Body className="font-medium">{habit.name}</Body>
-              <View className="flex-row">
-                {cells.map((cell, index) => (
-                  <View key={week[index]} className="flex-1 items-center">
-                    <View
-                      accessibilityLabel={fill(
-                        strings.focus.cell[cell],
-                        habit.name,
-                        dayOfMonth(week[index]),
-                      )}
-                      className={`h-6 w-6 rounded-full ${CELL[cell]}`}
-                    />
-                  </View>
-                ))}
-              </View>
-            </View>
-          ))}
         </View>
       ) : null}
 
-      <View className="gap-6 rounded-lg bg-surface p-4">
-        <BlockHeader title={strings.focus.checkin} hint={strings.focus.checkinHint} />
+      <View className="gap-4 rounded-lg bg-surface p-4">
+        <BlockHeader title={strings.focus.checkin} hint={strings.focus.checkinHint}>
+          {answered.length > 0 ? (
+            <Caption>{fill(strings.focus.lastWeek, answered.join(', '))}</Caption>
+          ) : null}
+        </BlockHeader>
 
-        {RATINGS.map((rating) => (
-          <WeekRating
-            key={rating}
-            rating={rating}
-            value={now[rating]}
-            onAnswer={(which, value) => writeCheckin(userId, { ...now, [which]: value })}
-          />
-        ))}
-
-        {answered.length > 0 ? (
-          <Caption>{fill(strings.focus.lastWeek, answered.join(', '))}</Caption>
-        ) : null}
+        <View style={{ gap: 18 }}>
+          {RATINGS.map((rating) => (
+            <WeekRating
+              key={rating}
+              rating={rating}
+              value={now[rating]}
+              onAnswer={(which, value) => writeCheckin(userId, { ...now, [which]: value })}
+            />
+          ))}
+        </View>
       </View>
     </>
   );

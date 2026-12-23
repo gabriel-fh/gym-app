@@ -38,6 +38,7 @@ it('gathers sleep, walks and pelvic floor of the phase, and nothing else', () =>
   const rows = habitWeeks(diet, menuWeek('2026-12-22'), '2026-12-22');
   expect(rows.map((row) => row.habit.id)).toEqual(['sleep', 'walk', 'floor']);
   expect(rows[2].cells).toEqual(['part', 'done', 'none', 'ahead', 'ahead', 'ahead', 'ahead']);
+  expect(rows[2].counts).toEqual([1, 2, 0, 0, 0, 0, 0]);
 });
 
 it('leaves blank what was not answered', () => {
