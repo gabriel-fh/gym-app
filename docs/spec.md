@@ -12,26 +12,27 @@ como fase com validade; ter IA para dúvidas e para avaliar a fase.
 
 ## Decisões travadas
 
-| Item                            | Valor                                                                |
-| ------------------------------- | -------------------------------------------------------------------- |
-| applicationId produção          | `com.gabrielfh.gymapp`                                               |
-| applicationId desenvolvimento   | `com.gabrielfh.gymapp.dev`                                           |
-| Nome produção / desenvolvimento | Gym App / Gym App Dev                                                |
-| Scheme                          | `gymapp` / `gymappdev`                                               |
-| Projeto Supabase                | `zhmkabeapfjiltvdaecj`, `https://zhmkabeapfjiltvdaecj.supabase.co`   |
-| Projeto EAS                     | `d06b8ad8-e4e3-4ff3-bcda-4989dfc72c17` (`@gabriel-fh/gym-app`)       |
-| Aparelho de desenvolvimento     | emulador `sdk_gphone16k_x86_64`, Android 17, API 37                  |
-| Aparelho de validação final     | aparelho por USB, só no fim da etapa 2                               |
-| Push remoto por FCM             | fora. O alarme é notificação local                                   |
-| Sentry                          | fora. Anotação de dor é dado de saúde (brief, seção 10)              |
-| Tipografia                      | Space Grotesk, embutida no binário pelo plugin `expo-font`           |
-| Família de ícones               | `MaterialCommunityIcons`, uma só no app inteiro                      |
-| Sessão do Supabase              | MMKV criptografado (AES-256), chave no `expo-secure-store`           |
-| Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`        |
-| Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                     |
-| Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado          |
-| Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano |
-| Assinatura do update            | fora: o EAS só assina update em plano pago                           |
+| Item                            | Valor                                                                 |
+| ------------------------------- | --------------------------------------------------------------------- |
+| applicationId produção          | `com.gabrielfh.gymapp`                                                |
+| applicationId desenvolvimento   | `com.gabrielfh.gymapp.dev`                                            |
+| Nome produção / desenvolvimento | Gym App / Gym App Dev                                                 |
+| Scheme                          | `gymapp` / `gymappdev`                                                |
+| Projeto Supabase                | `zhmkabeapfjiltvdaecj`, `https://zhmkabeapfjiltvdaecj.supabase.co`    |
+| Projeto EAS                     | `d06b8ad8-e4e3-4ff3-bcda-4989dfc72c17` (`@gabriel-fh/gym-app`)        |
+| Aparelho de desenvolvimento     | emulador `sdk_gphone16k_x86_64`, Android 17, API 37                   |
+| Aparelho de validação final     | aparelho por USB, só no fim da etapa 2                                |
+| Push remoto por FCM             | fora. O alarme é notificação local                                    |
+| Sentry                          | fora. Anotação de dor é dado de saúde (brief, seção 10)               |
+| Tipografia                      | Space Grotesk, embutida no binário pelo plugin `expo-font`            |
+| Família de ícones               | `MaterialCommunityIcons`, uma só no app inteiro                       |
+| Sessão do Supabase              | MMKV criptografado (AES-256), chave no `expo-secure-store`            |
+| Fluxo de auth                   | PKCE, com `gymapp://auth/callback` e `gymapp://auth/recovery`         |
+| Nova senha                      | código do e-mail digitado em `/auth/code`; o link antigo segue aceito |
+| Senha mínima                    | 10 caracteres, com maiúscula, minúscula e número                      |
+| Bucket de mídia                 | `exercise-media`, privado, leitura só para quem está logado           |
+| Variáveis do build de produção  | ambiente `production` no EAS, as duas `EXPO_PUBLIC_*` em texto plano  |
+| Assinatura do update            | fora: o EAS só assina update em plano pago                            |
 
 ## Versões
 

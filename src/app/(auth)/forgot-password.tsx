@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -10,38 +9,37 @@ import { FormError } from '@/components/ui/form-error';
 import { Screen } from '@/components/ui/screen';
 import { TextAction } from '@/components/ui/text-action';
 import { TextField } from '@/components/ui/text-field';
-import { Body } from '@/components/ui/typography';
 import { forgotPasswordSchema, type ForgotPasswordValues } from '@/features/auth/credentials';
-import { authErrorMessage } from '@/features/auth/errors';
-import { recoveryRedirectUrl } from '@/features/auth/exchange';
-import { supabase } from '@/lib/supabase';
+import { sendRecoveryCode } from '@/features/auth/recovery';
 import { strings } from '@/strings';
-import { useThemeColors } from '@/theme';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
-  const colors = useThemeColors();
   const [failure, setFailure] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
 
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: '' },
   });
 
-  const submit = form.handleSubmit(async (values) => {
+  const typeCode = (email: string) =>
+    router.push({ pathname: '/auth/code', params: { email: email.trim() } });
+
+  const submit = form.handleSubmit(async ({ email }) => {
     setFailure(null);
+    const message = await sendRecoveryCode(email);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(values.email.trim(), {
-      redirectTo: recoveryRedirectUrl,
-    });
-
-    if (error) {
-      setFailure(authErrorMessage(error));
+    if (message) {
+      setFailure(message);
       return;
     }
 
-    setSent(true);
+    typeCode(email);
+  });
+
+  const skipSending = form.handleSubmit(({ email }) => {
+    setFailure(null);
+    typeCode(email);
   });
 
   return (
@@ -68,28 +66,21 @@ export default function ForgotPasswordScreen() {
         )}
       />
 
-      {sent ? (
-        <View
-          accessibilityLiveRegion="polite"
-          className="flex-row items-start gap-3 rounded-md bg-surface p-4"
-        >
-          <MaterialCommunityIcons name="check" size={20} color={colors.success} />
-          <Body className="flex-1 font-medium">{strings.auth.resetSent}</Body>
-        </View>
-      ) : null}
-
       <FormError message={failure} />
 
-      <View className="flex-row items-center justify-between gap-4">
-        <TextAction label={strings.common.back} onPress={() => router.back()} />
-        {sent ? null : (
+      <View className="gap-3">
+        <View className="flex-row items-center justify-between gap-4">
+          <TextAction label={strings.common.back} onPress={() => router.back()} />
           <Button
-            label={strings.auth.sendResetLink}
+            label={strings.auth.sendCode}
             fullWidth={false}
             onPress={submit}
             loading={form.formState.isSubmitting}
           />
-        )}
+        </View>
+        <View className="flex-row">
+          <TextAction label={strings.auth.haveCode} onPress={() => void skipSending()} />
+        </View>
       </View>
     </Screen>
   );
