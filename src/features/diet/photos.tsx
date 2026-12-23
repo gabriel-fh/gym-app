@@ -17,26 +17,39 @@ export function DietImage({
   path,
   label,
   mark = 'food-outline',
+  fit = 'cover',
+  onRatio,
 }: {
   path: string | null;
   label: string;
   mark?: 'food-outline' | 'image-outline';
+  /** Whole, with whatever is behind the frame showing around it. */
+  fit?: 'cover' | 'contain';
+  /** The width of the picture over its height, once it is known. */
+  onRatio?: (ratio: number) => void;
 }) {
   const colors = useThemeColors();
   const image = useExerciseImage(path);
 
   return (
-    <View className="flex-1 items-center justify-center bg-surface-muted">
+    <View
+      className={`flex-1 items-center justify-center ${fit === 'cover' ? 'bg-surface-muted' : ''}`}
+    >
       {image ? (
         <Image
           source={image.source}
           recyclingKey={image.source.cacheKey ?? image.source.uri}
           accessibilityLabel={label}
           style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
+          contentFit={fit}
           cachePolicy="memory-disk"
           transition={120}
-          onLoad={image.onLoad}
+          onLoad={({ source }) => {
+            image.onLoad();
+            if (source.width > 0 && source.height > 0) {
+              onRatio?.(source.width / source.height);
+            }
+          }}
           onError={image.onError}
         />
       ) : (

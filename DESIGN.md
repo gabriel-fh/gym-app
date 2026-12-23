@@ -385,8 +385,10 @@ hoje e a ação.
 
 **As fotos do corpo são uma linha por mês.** Cabem quantas quiser, e a ordem em que entram é a
 ordem em que ficam: mandando os ângulos sempre na mesma ordem, cada um para embaixo dele mesmo no
-mês anterior. A tela abre com os dois meses mais novos. Foto nova nunca apaga outra; apagar é na
-folha da foto, com confirmação.
+mês anterior. A galeria começa fechada e volta a fechar ao sair da tela, para o corpo não aparecer
+sem ser pedido; aberta, mostra os dois meses mais novos. Tocar numa foto abre o visor em tela
+cheia: passa para o lado com o dedo ou com os botões, e aproxima com dois dedos ou dois toques.
+Foto nova nunca apaga outra; apagar é no visor, com confirmação.
 
 **Trocar a foto não escreve no catálogo.** A imagem que vem com o exercício mostra um
 estranho numa barra que não é a minha, e trocar por uma foto minha grava uma linha

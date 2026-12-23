@@ -1,9 +1,13 @@
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
+import { trackImageWork } from '@/features/exercises/exercise-image';
+import { keepOnDisk } from '@/features/exercises/keep-on-disk';
 import { locate } from '@/features/exercises/media-path';
 import { supabase } from '@/lib/supabase';
 
 import { USER_PHOTOS } from './photo-bucket';
+import { shrinkPhoto } from './shrink-photo';
 
 export type PhotoSource = 'camera' | 'library';
 export type PhotoResult =
@@ -11,7 +15,9 @@ export type PhotoResult =
 
 const OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ['images'],
-  quality: 0.7,
+  // Anything lower makes the picker write each photo again at its full size before handing it
+  // over, which took longer than sending it. It is made smaller here, once.
+  quality: 1,
   exif: false,
 };
 
@@ -36,7 +42,12 @@ async function pick(
   return picked.canceled || picked.assets.length === 0 ? 'cancelled' : picked.assets;
 }
 
-const EXTENSION: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp' };
+/** What the storage takes. A photo of any other kind only goes once made into a JPEG. */
+const EXTENSION: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
 
 let lastStamp = 0;
 
@@ -46,8 +57,21 @@ function stamp(): string {
   return lastStamp.toString(36);
 }
 
+/** The picker hands over a copy at full size, which is not needed once it was sent. */
+function discard(uri: string): void {
+  try {
+    const file = new File(uri);
+
+    if (file.exists) {
+      file.delete();
+    }
+  } catch {
+    // The system empties the cache on its own.
+  }
+}
+
 /**
- * Sends one photo to my own folder, the only one the storage lets this account write or
+ * Sends one photo, made smaller, to my own folder, the only one the storage lets this account write or
  * read. A new name every time: pictures are cached by path, so a reused one would never
  * change.
  */
@@ -56,18 +80,35 @@ async function send(
   name: string,
   asset: ImagePicker.ImagePickerAsset,
 ): Promise<string | null> {
-  const type = asset.mimeType && EXTENSION[asset.mimeType] ? asset.mimeType : 'image/jpeg';
-  const file = `${userId}/${name}-${stamp()}.${EXTENSION[type] ?? 'jpg'}`;
+  // The name is taken before anything waits, so it follows the order of the choosing.
+  const base = `${userId}/${name}-${stamp()}`;
 
   try {
-    const bytes = await (await fetch(asset.uri)).arrayBuffer();
+    const small = await shrinkPhoto(asset.uri);
+    const type = small ? 'image/jpeg' : (asset.mimeType ?? 'image/jpeg');
+    const extension = EXTENSION[type];
+
+    if (!extension) {
+      return null;
+    }
+
+    const file = `${base}.${extension}`;
+    const bytes = small ?? new Uint8Array(await (await fetch(asset.uri)).arrayBuffer());
+
     const { error } = await supabase.storage
       .from(USER_PHOTOS)
-      .upload(file, bytes, { contentType: type });
+      .upload(file, bytes.buffer, { contentType: type });
 
-    return error ? null : file;
+    if (error) {
+      return null;
+    }
+
+    await trackImageWork(keepOnDisk(`${USER_PHOTOS}:${file}`, bytes));
+    return file;
   } catch {
     return null;
+  } finally {
+    discard(asset.uri);
   }
 }
 
@@ -143,9 +184,12 @@ export async function readBodyPhotos(userId: string): Promise<BodyPhoto[]> {
   });
 }
 
+/** Photos on their way at once: enough to fill the connection, few enough for the memory. */
+const AT_ONCE = 3;
+
 /**
- * Adds to the photos of the month, one from the camera or as many as were chosen. They go
- * one after the other, so the names keep the order and a phone never holds them all at once.
+ * Adds to the photos of the month, one from the camera or as many as were chosen. A few go
+ * at a time, each named when its turn comes, so the names keep the order they were chosen in.
  */
 export async function takeBodyPhotos(
   userId: string,
@@ -159,16 +203,27 @@ export async function takeBodyPhotos(
     return { status: assets };
   }
 
-  const photos: BodyPhoto[] = [];
+  const files: (string | null)[] = assets.map(() => null);
+  let next = 0;
+  let settled = 0;
 
-  for (const [index, asset] of assets.entries()) {
-    onSending(index + 1, assets.length);
-    const file = await send(userId, `body/${month}`, asset);
+  const work = async () => {
+    while (next < assets.length) {
+      const index = next;
+      next += 1;
+      files[index] = await send(userId, `body/${month}`, assets[index]);
+      settled += 1;
 
-    if (file) {
-      photos.push({ month, path: `${USER_PHOTOS}:${file}` });
+      if (settled < assets.length) {
+        onSending(settled + 1, assets.length);
+      }
     }
-  }
+  };
+
+  onSending(1, assets.length);
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, assets.length) }, work));
+
+  const photos = files.flatMap((file) => (file ? [{ month, path: `${USER_PHOTOS}:${file}` }] : []));
 
   return photos.length === 0
     ? { status: 'failed' }

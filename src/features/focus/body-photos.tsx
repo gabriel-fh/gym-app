@@ -1,6 +1,7 @@
-import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { BlockHeader } from '@/components/ui/block-header';
@@ -8,8 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
 import { TextAction } from '@/components/ui/text-action';
-import { Caption, Headline } from '@/components/ui/typography';
-import { DietSheet } from '@/features/diet/diet-sheet';
+import { Body, Caption, Muted } from '@/components/ui/typography';
 import {
   readBodyPhotos,
   removeBodyPhoto,
@@ -23,7 +23,10 @@ import { TextBone } from '@/features/progress/text-bone';
 import { isWaiting } from '@/lib/is-waiting';
 import { localDateToday } from '@/lib/local-date';
 import { strings } from '@/strings';
+import { useThemeColors } from '@/theme';
 import { radius } from '@/theme/tokens';
+
+import { PhotoViewer } from './photo-viewer';
 
 const WIDTH = 96;
 const HEIGHT = 128;
@@ -51,13 +54,15 @@ function label(month: string): string {
 }
 
 /**
- * The photos of each month in a row of their own, so the same angle, sent in the same order,
+ * Closed until it is asked for, so the photos never show just because the screen was opened.
+ * Inside, the photos of each month in a row of their own, so the same angle, sent in the same order,
  * stands under itself from one month to the next.
  */
 export function BodyPhotos({ userId }: { userId: string }) {
   const client = useQueryClient();
-  const sheet = useRef<BottomSheetModal | null>(null);
-  const [open, setOpen] = useState<BodyPhoto | null>(null);
+  const colors = useThemeColors();
+  const [shown, setShown] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -69,6 +74,20 @@ export function BodyPhotos({ userId }: { userId: string }) {
   const photos = useQuery({ queryKey: key, queryFn: () => readBodyPhotos(userId) });
   const waiting = isWaiting(photos);
   const months = monthsOf(photos.data ?? []);
+  const all = months.flatMap((row) => row.photos);
+  const count =
+    all.length === 1 ? strings.focus.photoCountOne : fill(strings.focus.photoCount, all.length);
+
+  // The tab stays mounted, so leaving it is what closes the photos for the next visit.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setShown(false);
+        setOlder(false);
+      },
+      [],
+    ),
+  );
 
   /** What changed here is drawn at once, and the folder is read again to settle it. */
   const change = (next: (now: BodyPhoto[]) => BodyPhoto[]) => {
@@ -78,7 +97,7 @@ export function BodyPhotos({ userId }: { userId: string }) {
 
   const take = async (source: PhotoSource) => {
     setSending(true);
-    setNote(null);
+    setNote(strings.focus.photosPreparing);
     const result = await takeBodyPhotos(userId, month, source, (index, total) =>
       setNote(
         total === 1 ? strings.diet.photoSending : fill(strings.focus.photosSending, index, total),
@@ -88,7 +107,13 @@ export function BodyPhotos({ userId }: { userId: string }) {
 
     if (result.status === 'done') {
       const { photos: sent, failed } = result;
-      setNote(failed > 0 ? fill(strings.focus.photosPartial, failed, failed + sent.length) : null);
+      setNote(
+        failed > 0
+          ? fill(strings.focus.photosPartial, failed, failed + sent.length)
+          : sent.length === 1
+            ? strings.focus.photoSent
+            : fill(strings.focus.photosSent, sent.length),
+      );
       change((now) => [...now, ...sent]);
       return;
     }
@@ -111,7 +136,10 @@ export function BodyPhotos({ userId }: { userId: string }) {
 
     if (gone) {
       change((now) => now.filter((other) => other.path !== photo.path));
-      sheet.current?.dismiss();
+
+      if (all.length === 1) {
+        setOpen(null);
+      }
     }
   };
 
@@ -135,13 +163,8 @@ export function BodyPhotos({ userId }: { userId: string }) {
       {waiting ? (
         <SkeletonScreen>
           <View className="gap-4">
-            <View className="gap-1.5">
-              <TextBone width={110} step="caption" />
-              <View className="flex-row gap-2">
-                {[0, 1, 2].map((photo) => (
-                  <Skeleton key={photo} width={WIDTH} height={HEIGHT} tone="muted" />
-                ))}
-              </View>
+            <View className="min-h-[48px] justify-center">
+              <TextBone width={110} />
             </View>
             <View className="flex-row items-center justify-between gap-4">
               <TextBone width={130} />
@@ -151,7 +174,30 @@ export function BodyPhotos({ userId }: { userId: string }) {
         </SkeletonScreen>
       ) : null}
 
-      {(older ? months : months.slice(0, SHOWN)).map((row) => (
+      {all.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: shown }}
+          accessibilityLabel={`${shown ? strings.focus.closeGallery : strings.focus.openGallery}, ${count}`}
+          onPress={() => {
+            setShown(!shown);
+            setNote(sending ? note : null);
+          }}
+          className="min-h-[48px] flex-row items-center gap-3 active:opacity-60"
+        >
+          <Body className="flex-1 font-medium">
+            {shown ? strings.focus.closeGallery : strings.focus.openGallery}
+          </Body>
+          <Muted>{count}</Muted>
+          <MaterialCommunityIcons
+            name={shown ? 'chevron-up' : 'chevron-down'}
+            size={22}
+            color={colors.textMuted}
+          />
+        </Pressable>
+      ) : null}
+
+      {(!shown ? [] : older ? months : months.slice(0, SHOWN)).map((row) => (
         <View key={row.month} className="gap-1.5">
           <Caption>{label(row.month)}</Caption>
           <ScrollView
@@ -166,9 +212,8 @@ export function BodyPhotos({ userId }: { userId: string }) {
                 accessibilityRole="button"
                 accessibilityLabel={fill(strings.focus.openPhoto, index + 1, label(row.month))}
                 onPress={() => {
-                  setOpen(photo);
+                  setOpen(all.indexOf(photo));
                   setDeleteFailed(false);
-                  sheet.current?.present();
                 }}
                 style={{ width: WIDTH, height: HEIGHT }}
                 className="overflow-hidden rounded-sm active:opacity-80"
@@ -180,7 +225,7 @@ export function BodyPhotos({ userId }: { userId: string }) {
         </View>
       ))}
 
-      {months.length > SHOWN && !older ? (
+      {shown && months.length > SHOWN && !older ? (
         <View className="flex-row">
           <TextAction
             label={strings.focus.olderPhotos}
@@ -210,31 +255,18 @@ export function BodyPhotos({ userId }: { userId: string }) {
 
       {note ? <Caption accessibilityLiveRegion="polite">{note}</Caption> : null}
 
-      <DietSheet ref={sheet}>
-        {open ? (
-          <View className="gap-4 px-5 pt-3">
-            <Headline>{label(open.month)}</Headline>
-            <View style={{ aspectRatio: 3 / 4 }} className="overflow-hidden rounded-md">
-              <DietImage path={open.path} label={label(open.month)} mark="image-outline" />
-            </View>
-            <View>
-              <View className="flex-row">
-                <TextAction
-                  label={strings.focus.deletePhoto}
-                  tone="danger"
-                  disabled={deleting}
-                  onPress={() => askToRemove(open)}
-                />
-              </View>
-              {deleteFailed ? (
-                <Caption accessibilityLiveRegion="polite" className="text-danger">
-                  {strings.focus.deletePhotoFailed}
-                </Caption>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-      </DietSheet>
+      {open !== null ? (
+        <PhotoViewer
+          photos={all}
+          first={open}
+          monthLabel={label}
+          deleting={deleting}
+          deleteFailed={deleteFailed}
+          onDelete={askToRemove}
+          onTurn={() => setDeleteFailed(false)}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </Card>
   );
 }
