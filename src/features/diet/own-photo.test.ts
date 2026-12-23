@@ -7,6 +7,11 @@ let mockListed: { name: string }[] = [];
 let mockPicked = 1;
 let mockRefused: number[] = [];
 let mockRemoved = true;
+let mockShrinks = true;
+let mockDiscarded = 0;
+let mockType = 'image/jpeg';
+const mockKept: string[] = [];
+const mockSizes: number[] = [];
 
 jest.mock('expo-image-picker', () => {
   const ask = async () => ({ granted: mockGranted });
@@ -14,7 +19,7 @@ jest.mock('expo-image-picker', () => {
     canceled: false,
     assets: Array.from({ length: mockPicked }, () => ({
       uri: 'file:///photo.jpg',
-      mimeType: 'image/jpeg',
+      mimeType: mockType,
     })),
   });
   return {
@@ -24,6 +29,25 @@ jest.mock('expo-image-picker', () => {
     launchImageLibraryAsync: pick,
   };
 });
+
+jest.mock('expo-file-system', () => ({
+  File: class {
+    exists = true;
+    delete = () => {
+      mockDiscarded += 1;
+    };
+  },
+}));
+
+jest.mock('./shrink-photo', () => ({
+  shrinkPhoto: async () => (mockShrinks ? new Uint8Array(7) : null),
+}));
+
+jest.mock('@/features/exercises/keep-on-disk', () => ({
+  keepOnDisk: async (path: string, bytes: Uint8Array) => {
+    mockKept.push(`${path.replace(/-[a-z0-9]+\.jpg$/, '.jpg')} ${bytes.length}`);
+  },
+}));
 
 jest.mock('@/lib/supabase', () => {
   const update = {
@@ -35,7 +59,8 @@ jest.mock('@/lib/supabase', () => {
     supabase: {
       storage: {
         from: (bucket: string) => ({
-          upload: async (file: string) => {
+          upload: async (file: string, bytes: ArrayBuffer) => {
+            mockSizes.push(bytes.byteLength);
             mockCalls.push(`up ${bucket} ${file.replace(/-[a-z0-9]+\.jpg$/, '.jpg')}`);
             return { error: mockRefused.includes(mockCalls.length) ? new Error('no') : null };
           },
@@ -59,6 +84,11 @@ beforeEach(() => {
   mockPicked = 1;
   mockRefused = [];
   mockRemoved = true;
+  mockShrinks = true;
+  mockDiscarded = 0;
+  mockType = 'image/jpeg';
+  mockKept.length = 0;
+  mockSizes.length = 0;
   globalThis.fetch = (async () => ({
     arrayBuffer: async () => new ArrayBuffer(1),
   })) as unknown as typeof fetch;
@@ -102,14 +132,37 @@ it('adds all the photos chosen and takes none of the month away', async () => {
   expect(mockCalls).toEqual(Array(3).fill('up user-photos me/body/2026-12.jpg'));
 });
 
+it('sends the smaller photo and keeps it, so it is not downloaded back', async () => {
+  await takeBodyPhotos('me', '2026-12', 'camera', () => undefined);
+  expect(mockSizes).toEqual([7]);
+  expect(mockDiscarded).toBe(1);
+  expect(mockKept).toEqual(['user-photos:me/body/2026-12.jpg 7']);
+});
+
+it('sends the photo as it came when it could not be made smaller', async () => {
+  mockShrinks = false;
+  const result = await takeBodyPhotos('me', '2026-12', 'camera', () => undefined);
+  expect(result.status).toBe('done');
+  expect(mockSizes).toEqual([1]);
+});
+
+it('does not send a kind the storage refuses as if it were a JPEG', async () => {
+  mockShrinks = false;
+  mockType = 'image/heic';
+  expect(await takeBodyPhotos('me', '2026-12', 'library', () => undefined)).toEqual({
+    status: 'failed',
+  });
+  expect(mockCalls).toEqual([]);
+});
+
 it('gives each photo a name of its own, in order, even in the same instant', async () => {
-  mockPicked = 3;
+  mockPicked = 8;
   const now = jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
   const result = await takeBodyPhotos('me', '2026-12', 'library', () => undefined);
   now.mockRestore();
 
   const paths = result.status === 'done' ? result.photos.map((photo) => photo.path) : [];
-  expect(new Set(paths).size).toBe(3);
+  expect(new Set(paths).size).toBe(8);
   expect([...paths].sort()).toEqual(paths);
 });
 

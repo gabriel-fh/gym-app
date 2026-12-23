@@ -1,12 +1,12 @@
-import { File, Paths } from 'expo-file-system';
-import { Image } from 'expo-image';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
 import { enqueue } from '@/lib/sync-queue';
 import { supabase } from '@/lib/supabase';
 
-import { cacheKeyOfPath, imageEpoch, imagesPaused, trackImageWork } from './exercise-image';
+import { trackImageWork } from './exercise-image';
 import { encodeGif, type GifFrame } from './gif-encode';
+import { keepOnDisk } from './keep-on-disk';
 import { EXERCISE_BUCKET } from './media';
 import { readVideoFrames, VideoUnreadableError } from './video-frames';
 
@@ -167,34 +167,6 @@ export type VideoResult =
   | { status: 'cancelled' | 'unreadable' | 'tooBig' | 'failed' };
 
 class Cancelled extends Error {}
-
-/**
- * The GIF was just made here, so it goes into the picture cache under its path and the
- * screen does not download what the phone sent a moment ago.
- */
-async function keepOnDisk(path: string, bytes: Uint8Array): Promise<void> {
-  if (imagesPaused()) {
-    return;
-  }
-
-  const owner = imageEpoch();
-  const key = cacheKeyOfPath(path);
-  const file = new File(Paths.cache, `made-${key.replace(/\W/g, '_')}`);
-
-  try {
-    file.write(bytes);
-
-    if (owner === imageEpoch()) {
-      await Image.writeToCacheAsync(file.uri, key);
-    }
-  } catch {
-    // It is fetched like any other picture then.
-  } finally {
-    if (file.exists) {
-      file.delete();
-    }
-  }
-}
 
 /**
  * Turns a clip of mine into the movement's picture: a GIF that loops in the open
