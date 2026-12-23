@@ -7,6 +7,7 @@ import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Segments } from '@/components/ui/segments';
+import { TextAction } from '@/components/ui/text-action';
 import { Body, Caption, Headline, Label } from '@/components/ui/typography';
 import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
@@ -32,19 +33,6 @@ function Steps({ steps }: { steps: readonly string[] }) {
         </View>
       ))}
     </View>
-  );
-}
-
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      className="min-h-[48px] justify-center active:opacity-60"
-    >
-      <Body className="font-medium">{label}</Body>
-    </Pressable>
   );
 }
 
@@ -158,9 +146,9 @@ export function Recipe({ userId, meal, foods, cooked, day, onClose }: RecipeProp
         ) : null}
         <Button
           label={asking ? strings.diet.ideaAsking : strings.diet.ideaAsk}
-          icon="refresh"
           variant="secondary"
           size="md"
+          fullWidth={false}
           disabled={asking || offline}
           onPress={() => void ask()}
         />
@@ -184,10 +172,10 @@ export function Recipe({ userId, meal, foods, cooked, day, onClose }: RecipeProp
       {day ? (
         <>
           <DishPhoto userId={userId} meal={meal} />
-          <View className="flex-row items-center justify-between">
-            <TextButton label={strings.common.close} onPress={onClose} />
+          <View className="flex-row items-center justify-between gap-4">
+            <TextAction label={strings.common.close} onPress={onClose} />
             {day.done ? (
-              <TextButton label={strings.diet.undo} onPress={() => day.onMark(false)} />
+              <TextAction label={strings.diet.undo} onPress={() => day.onMark(false)} />
             ) : (
               <Button
                 label={strings.diet.markDone}

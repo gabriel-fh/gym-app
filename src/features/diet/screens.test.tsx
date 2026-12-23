@@ -10,6 +10,7 @@ import { writeHardDay, writeShopping } from './persist';
 import { scheduleOf } from './routine';
 import { askIdea, patchMeal } from './idea';
 import { takeDishPhoto } from './own-photo';
+import { withPictures } from './photos';
 import { Recipe } from './recipe-sheet';
 import { ShoppingNotice } from './shopping-notice';
 import type { Diet } from './use-diet';
@@ -147,6 +148,7 @@ it('Semana opens a day on its four meals', async () => {
     <DietWeek
       dates={dates}
       today="2026-12-22"
+      foods={foods}
       planFor={() => plan}
       training={
         new Map([['2026-12-23', { kind: 'workout', workoutId: 'a', code: 'A', done: false }]])
@@ -158,15 +160,24 @@ it('Semana opens a day on its four meals', async () => {
 
   expect(screen.getByText('Domingo, 20/12')).toBeTruthy();
   expect(screen.getByText('Sábado, 26/12')).toBeTruthy();
-  expect(screen.getAllByText('O plano começa em 22/12.')).toHaveLength(2);
-  expect(screen.getByText(/^Treino A\. /)).toBeTruthy();
+  expect(screen.getAllByText('O plano começa em 22/12.')).toHaveLength(1);
+  // The letter on the tile says it on screen; the words are for whoever hears it.
+  expect(screen.queryByText(/Treino A/)).toBeNull();
+  expect(screen.getByLabelText(/^Quarta, 23\/12\. Treino A\. 12:30, /)).toBeTruthy();
+  expect(screen.queryByText('06:30')).toBeNull();
 
   await act(async () => {
     fireEvent.press(screen.getByText('Quarta, 23/12'));
   });
-  for (const time of ['06:30', '12:30', '16:00', '19:30']) {
+  // Breakfast and snack are only on the open day; the others still sum up their two.
+  for (const time of ['06:30', '16:00']) {
     expect(screen.getByText(time)).toBeTruthy();
   }
+
+  await act(async () => {
+    fireEvent.press(screen.getByText('Quinta, 24/12'));
+  });
+  expect(screen.getAllByText('06:30')).toHaveLength(2);
 });
 
 describe('Compras', () => {
@@ -187,6 +198,68 @@ describe('Compras', () => {
     expect(writeShopping).toHaveBeenLastCalledWith('me', [
       { itemId: 'Ovos', weekStart: '2026-12-19', checked: true, leftover: null, paid: 23.9 },
     ]);
+  });
+
+  const logged = () => (writeShopping as jest.Mock).mock.calls.flatMap(([, logs]) => logs);
+  const names = (screen: Awaited<ReturnType<typeof render>>) =>
+    screen.getAllByRole('checkbox').map((box) => box.props.accessibilityLabel);
+
+  it('keeps a marked row under the finger before it goes down to what was bought', async () => {
+    at('2026-12-22T10:00:00');
+    const screen = await render(shopping('2026-12-22'));
+    const before = names(screen);
+    const first = before[0].replace('Comprado: ', '');
+    expect(screen.queryByText('Comprado')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText(first));
+    });
+    expect(logged()).toEqual([expect.objectContaining({ itemId: first, checked: true })]);
+
+    await screen.rerender(shopping('2026-12-22', logged()));
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(names(screen)).toEqual(before);
+
+    await act(async () => jest.advanceTimersByTime(200));
+    expect(names(screen)).toEqual([...before.slice(1), before[0]]);
+    expect(screen.getByText('Comprado')).toBeTruthy();
+
+    // Aimed at the row that just left, this tap lands on the one that took its place.
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(before[1]));
+    });
+    expect(logged()).toHaveLength(1);
+
+    await act(async () => jest.advanceTimersByTime(400));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(before[1]));
+    });
+    expect(logged()).toHaveLength(2);
+  });
+
+  it('holds the row while its price is being typed', async () => {
+    at('2026-12-22T10:00:00');
+    const screen = await render(shopping('2026-12-22'));
+    const before = names(screen);
+    const eggs = () => screen.getByLabelText('Preço pago: Ovos');
+
+    await act(async () => {
+      fireEvent(eggs(), 'focus');
+    });
+    await act(async () => {
+      fireEvent.changeText(eggs(), '23,90');
+    });
+    await screen.rerender(shopping('2026-12-22', logged()));
+    await act(async () => jest.advanceTimersByTime(3000));
+    expect(names(screen)).toEqual(before);
+    expect(eggs().props.value).toBe('23,90');
+
+    await act(async () => {
+      fireEvent(eggs(), 'blur');
+    });
+    await act(async () => jest.advanceTimersByTime(700));
+    expect(names(screen).at(-1)).toBe('Comprado: Ovos');
+    expect(eggs().props.value).toBe('R$ 23,90');
   });
 
   it('asks what was left before the list of a Saturday', async () => {
@@ -330,4 +403,13 @@ describe('the sheet of a meal of today', () => {
     });
     expect(patchMeal).toHaveBeenCalledWith({}, 'me', '2-dinner', { imagePath: 'user-photos:me/x' });
   });
+});
+
+it('the strip of the week leaves out what has no picture', () => {
+  const meal = plan.meals.find((row) => row.id === '2-dinner')!;
+  expect(withPictures(meal, foods)).toBeNull();
+
+  const [slug] = meal.items[0].foods;
+  const some = foods.map((food) => (food.slug === slug ? { ...food, imagePath: 'a.webp' } : food));
+  expect(withPictures(meal, some)?.items.map((item) => item.text)).toEqual([meal.items[0].text]);
 });

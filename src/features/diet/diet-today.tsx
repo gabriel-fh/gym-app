@@ -1,12 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { View } from 'react-native';
-import Animated, {
-  FadeIn,
-  LayoutAnimationConfig,
-  LinearTransition,
-  ReduceMotion,
-  useReducedMotion,
-} from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 
 import { Card } from '@/components/ui/card';
 import type { ScreenHandle } from '@/components/ui/screen';
@@ -18,6 +12,7 @@ import { strings } from '@/strings';
 
 import { EatenRow, MealCard, NextMealCard, type DayMeal } from './meal-card';
 import { minutesOf, nextMeal, walkMinutes, type Food, type Meal, type MealPlan } from './model';
+import { APPEAR, MOVE } from './motion';
 import { dayLines, type RoutineLine, type Schedule } from './routine';
 import { RoutineRow } from './routine-row';
 import type { Training } from './training';
@@ -41,10 +36,6 @@ type Props = {
 
 /** The habits the routine reads, by the word that names each in the phase. */
 const HABIT_WORD: Partial<Record<RoutineLine, string>> = { walk: 'caminhada', sleep: 'sono' };
-
-/** A line that stays slides to its new place; one that changed shape comes up in it. */
-const MOVE = LinearTransition.duration(200).reduceMotion(ReduceMotion.System);
-const APPEAR = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 /**
  * The day in the order of the clock. What is behind is a line, what is ahead is a card,
@@ -146,20 +137,25 @@ export function DietToday({
     );
   };
 
+  const shaped = lines.map((line) => {
+    const meal = line.kind === 'meal' ? mealOf(line.meal) : null;
+    const shape = !meal ? 'line' : meal.done ? 'eaten' : meal.id === nextId ? 'next' : 'card';
+    return { line, meal, shape, flat: shape === 'line' || shape === 'eaten' };
+  });
+
   return (
     <LayoutAnimationConfig skipEntering>
       <View>
-        {lines.map((line, index) => {
-          const meal = line.kind === 'meal' ? mealOf(line.meal) : null;
-          const shape = !meal ? 'line' : meal.done ? 'eaten' : meal.id === nextId ? 'next' : 'card';
-          const flat = shape === 'line' || shape === 'eaten';
+        {shaped.map(({ line, meal, shape, flat }, index) => {
+          // Lines follow one another with no air; a card keeps it on both sides.
+          const apart = index > 0 && !(flat && shaped[index - 1].flat);
 
           return (
             <Animated.View
               key={`${line.slot}:${shape}`}
               layout={MOVE}
               entering={APPEAR}
-              className={flat ? '' : index === 0 ? 'pb-2' : 'py-1.5'}
+              className={apart ? 'pt-2.5' : ''}
             >
               {line.kind === 'routine' || !meal ? (
                 routineRow(line.slot as RoutineLine, line.time)

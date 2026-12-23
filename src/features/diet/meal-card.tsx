@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { TextAction } from '@/components/ui/text-action';
 import { Body, Headline, Muted } from '@/components/ui/typography';
 import { haptics } from '@/lib/haptics';
 import { strings } from '@/strings';
@@ -37,15 +38,17 @@ export function MealCard({
 
   return (
     <Card onPress={onOpen} accessibilityLabel={spoken(meal)}>
-      <View className="flex-row">
-        <Muted style={[{ width: TIME_WIDTH }, TABULAR]}>{meal.time}</Muted>
-        <View className="flex-1">
-          <Body className="font-medium">{strings.diet.slots[meal.slot]}</Body>
-          <Body>{meal.title}</Body>
+      <View className="gap-3">
+        <View className="flex-row">
+          <Muted style={[{ width: TIME_WIDTH }, TABULAR]}>{meal.time}</Muted>
+          <View className="flex-1">
+            <Body className="font-medium">{strings.diet.slots[meal.slot]}</Body>
+            <Body>{meal.title}</Body>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
         </View>
-        <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+        <MealStrip meal={meal} foods={foods} height={72} />
       </View>
-      <MealStrip meal={meal} foods={foods} height={72} />
     </Card>
   );
 }
@@ -78,15 +81,8 @@ export function NextMealCard({ meal, foods, onDone, onOpen, onFood }: NextProps)
       <MealStrip meal={meal} foods={foods} height={128} onFood={onFood} />
       <MealCaptions meal={meal} />
 
-      <View className="flex-row items-center justify-between pt-3.5">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={strings.diet.seeRecipe}
-          onPress={onOpen}
-          className="min-h-[48px] justify-center active:opacity-60"
-        >
-          <Body className="font-medium">{strings.diet.seeRecipe}</Body>
-        </Pressable>
+      <View className="flex-row items-center justify-between gap-4 pt-3.5">
+        <TextAction label={strings.diet.seeRecipe} onPress={onOpen} />
         <Button
           label={strings.diet.markDone}
           size="md"

@@ -9,10 +9,10 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen, type ScreenHandle } from '@/components/ui/screen';
 import { Segments } from '@/components/ui/segments';
-import { Skeleton, SkeletonScreen } from '@/components/ui/skeleton';
 import { Body, Caption, Muted } from '@/components/ui/typography';
 import { useSession } from '@/features/auth/session-provider';
 import { DietShopping } from '@/features/diet/diet-shopping';
+import { DietSkeleton } from '@/features/diet/diet-skeleton';
 import { DietToday } from '@/features/diet/diet-today';
 import { DietWeek } from '@/features/diet/diet-week';
 import { FoodSheet } from '@/features/diet/food-sheet';
@@ -31,6 +31,7 @@ import { useImagesReady } from '@/features/exercises/exercise-image';
 import { prefetchExerciseImages } from '@/features/exercises/prefetch-images';
 import { parseSettings } from '@/features/settings/settings';
 import { usePlan } from '@/features/today/use-today';
+import { isWaiting } from '@/lib/is-waiting';
 import { addDays } from '@/lib/local-date';
 import { useLocalDate } from '@/lib/use-local-date';
 import { strings } from '@/strings';
@@ -140,15 +141,42 @@ export default function DietScreen() {
     recipeSheet.current?.present();
   };
 
+  const title =
+    part === 'today'
+      ? dayTitle(today)
+      : part === 'week'
+        ? weekTitle(week[0], week[6])
+        : strings.diet.shopping;
+
+  const steps = (
+    <View className="-my-1.5 -mr-3 flex-row">
+      <WeekStep
+        icon="chevron-left"
+        label={strings.diet.previousWeek}
+        onPress={() => setWeeksAhead((now) => now - 1)}
+      />
+      <WeekStep
+        icon="chevron-right"
+        label={strings.diet.nextWeek}
+        onPress={() => setWeeksAhead((now) => now + 1)}
+      />
+    </View>
+  );
+
+  // The lines of today depend on whether there is a workout in it, so they come together.
+  if (isLoading || (diet && part === 'today' && isWaiting(training))) {
+    return (
+      <Screen title={title} headerRight={part === 'week' ? steps : null}>
+        <Segments options={PARTS} selected={part} onSelect={setPart} />
+        <DietSkeleton part={part} />
+      </Screen>
+    );
+  }
+
   if (!diet || !plan || !userId) {
     return (
       <Screen title={strings.tabs.diet}>
-        {isLoading ? (
-          <SkeletonScreen>
-            <Skeleton height={48} radius={14} />
-            <Skeleton height={380} radius={20} />
-          </SkeletonScreen>
-        ) : diet ? (
+        {diet ? (
           <EmptyState title={strings.diet.empty} body={strings.diet.emptyBody} />
         ) : (
           <View className="gap-4">
@@ -157,6 +185,7 @@ export default function DietScreen() {
               label={strings.common.tryAgain}
               variant="secondary"
               size="md"
+              fullWidth={false}
               onPress={() => void refetch()}
             />
           </View>
@@ -193,36 +222,15 @@ export default function DietScreen() {
       ) : trained.done ? (
         <Caption>{strings.diet.trained}</Caption>
       ) : null}
-      <TrainingTile training={trained} today />
+      <TrainingTile training={trained} today={trained.kind === 'workout'} />
     </View>
   ) : null;
-
-  const steps = (
-    <View className="-mr-2.5 -mt-1.5 flex-row">
-      <WeekStep
-        icon="chevron-left"
-        label={strings.diet.previousWeek}
-        onPress={() => setWeeksAhead((now) => now - 1)}
-      />
-      <WeekStep
-        icon="chevron-right"
-        label={strings.diet.nextWeek}
-        onPress={() => setWeeksAhead((now) => now + 1)}
-      />
-    </View>
-  );
 
   return (
     <>
       <Screen
         handle={screen}
-        title={
-          part === 'today'
-            ? dayTitle(today)
-            : part === 'week'
-              ? weekTitle(week[0], week[6])
-              : strings.diet.shopping
-        }
+        title={title}
         headerRight={part === 'today' ? badge : part === 'week' ? steps : null}
       >
         <Segments options={PARTS} selected={part} onSelect={setPart} />
@@ -281,6 +289,7 @@ export default function DietScreen() {
             key={week[0]}
             dates={week}
             today={today}
+            foods={diet.foods}
             planFor={(date) => planOn(diet.phases, diet.plans, date)}
             training={trainings}
             hard={hard}
